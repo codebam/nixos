@@ -1365,7 +1365,8 @@ let
       ${calendarMcp.name} = {
         command = calendarMcp.launcher;
       };
-
+    }
+    // lib.optionalAttrs hasViewportMcp {
       # Viewport desktop control (home/viewport-mcp.nix): the stdio server
       # pins the session's own `viewport msg` client and grim, so it can drive
       # the real desktop without depending on the harness shell's PATH. The
@@ -1581,9 +1582,19 @@ let
   # that service runs.
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
 
-  # Rootless podman exists on desktop and laptop, the two hosts that also carry
-  # the interactive dsh profile files below.
+  # Headless server hosts (no compositor/graphical session) keep the CLI
+  # harnesses and headless browser/MCP tools, while dropping desktop GUIs
+  # (opencode-desktop-beta) and Viewport compositor control (viewport MCP,
+  # dsh-tool-viewport).
+  isHeadless = !(osConfig.programs.sway.enable or false);
+  hasViewportMcp = !isHeadless;
+
+  # Rootless podman exists on desktop and laptop; headless server hosts also
+  # carry the interactive dsh profile files and `dsh-tool-nu`, while the Steam
+  # Deck keeps dsh's default state.
   podmanEnabled = osConfig.virtualisation.podman.enable or false;
+  hasInteractiveDsh = podmanEnabled || isHeadless;
+  hasDshViewport = podmanEnabled && !isHeadless;
 
   # The interactive dsh profiles share the hand-written OpenCode Go route
   # rows (`opencode-go-deepseek`, `opencode-go-union-alpha`,
@@ -1830,7 +1841,7 @@ let
               - id: tool-skill
                 name: '@deepseek-ai/dsh-tool-skill'
   ''
-  + lib.optionalString podmanEnabled ''
+  + lib.optionalString hasInteractiveDsh ''
     # @codebam/dsh-tool-nu: the model-facing `nu` tool, beside `bash`. It
     # consumes the mounted ctx.shell provider, so do NOT disable or replace
     # bash-sandbox / tool-bash; the stock bash tool and world are unchanged.
@@ -1841,7 +1852,8 @@ let
           config:
             executable: ${pkgs.nushell}/bin/nu
             enableRunInBackground: true
-
+  ''
+  + lib.optionalString hasDshViewport ''
     # @codebam/dsh-tool-viewport: see and drive the Viewport desktop —
     # screenshot, pointer, click, scroll, type, keys — through the trusted
     # `viewport msg` client. Captures go through grim.
@@ -3063,7 +3075,8 @@ let
           command = calendarMcp.launcher;
           timeoutSeconds = 180;
         };
-
+      }
+      // lib.optionalAttrs hasViewportMcp {
         ${viewportMcp.name} = {
           command = builtins.head viewportMcp.argv;
           args = builtins.tail viewportMcp.argv;
@@ -3085,10 +3098,12 @@ in
       # environment would only offer a pay-per-token path off the subscription
       # the CLI is installed for.
       pkgs.antigravity-cli
-      opencode-desktop-beta
       opencode
       dshInstalled
       dshSubscription
+    ]
+    ++ lib.optionals (!isHeadless) [
+      opencode-desktop-beta
     ]
     ++ lib.optionals isDesktop [
       dshWebUrl
@@ -3165,7 +3180,7 @@ in
       # module would look for @deepseek-ai/* next to the store directory
       # instead of the profile's node_modules. Same gate as the profile patch
       # it rides with (desktop and laptop).
-      dshToolNu = lib.mkIf podmanEnabled (
+      dshToolNu = lib.mkIf hasInteractiveDsh (
         lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           run ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/.dsh/profiles/tool-nu"
           run ${pkgs.coreutils}/bin/cp -f ${pkgs.dsh-tool-nu}/lib/dsh-tool-nu/index.mjs "$HOME/.dsh/profiles/tool-nu/index.mjs"
@@ -3184,7 +3199,7 @@ in
       # @codebam/dsh-tool-viewport is published from its own repository,
       # pinned in pkgs/dsh-tool-viewport.nix. Copy it into $DSH_HOME rather
       # than symlinking, for the same Node module-resolution reason as above.
-      dshToolViewport = lib.mkIf podmanEnabled (
+      dshToolViewport = lib.mkIf hasDshViewport (
         lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           run ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/.dsh/profiles/viewport-tool"
           run ${pkgs.coreutils}/bin/cp -f ${pkgs.dsh-tool-viewport}/lib/dsh-tool-viewport/index.mjs "$HOME/.dsh/profiles/viewport-tool/index.mjs"
@@ -3330,10 +3345,11 @@ in
         <!-- MEMORY_START -->
         ${memoryGuidance}
         <!-- MEMORY_END -->
-        <!-- VIEWPORT_START -->
-        ${viewportMcp.guidance}
-        <!-- VIEWPORT_END -->
-        <!-- CF_START -->
+        ${lib.optionalString hasViewportMcp ''
+          <!-- VIEWPORT_START -->
+          ${viewportMcp.guidance}
+          <!-- VIEWPORT_END -->
+        ''}<!-- CF_START -->
         ${cfCli.guidance}
         <!-- CF_END -->
         <!-- ASSISTED_BY_START -->
@@ -3364,9 +3380,11 @@ in
 
         ${zgGuidance}
         <!-- ZVEC_GREP_END -->
-        <!-- VIEWPORT_START -->
-        ${viewportMcp.guidance}
-        <!-- VIEWPORT_END -->
+        ${lib.optionalString hasViewportMcp ''
+          <!-- VIEWPORT_START -->
+          ${viewportMcp.guidance}
+          <!-- VIEWPORT_END -->
+        ''}
       '';
 
       # dsh reads exactly one user-global instruction file, `$DSH_HOME/AGENTS.md`,
@@ -3538,7 +3556,7 @@ in
       ".npm/.keep".text = "";
       ".zvec-grep/.keep".text = "";
     }
-    // lib.optionalAttrs podmanEnabled {
+    // lib.optionalAttrs hasInteractiveDsh {
       # Both interactive dsh surfaces get the shared hand-written patch,
       # including the llm-pi-ai provider set the 0.2.x profile import cannot
       # write into a store symlink; the deck keeps dsh's own default state.
@@ -3675,7 +3693,8 @@ in
             enabled = true;
             timeout = 180000;
           };
-
+        }
+        // lib.optionalAttrs hasViewportMcp {
           # Viewport computer use (home/viewport-mcp.nix): the same stdio
           # server Qwen and pi mount. Its launcher pins the session's
           # own `viewport msg` client and grim, so opencode needs no desktop
@@ -3686,7 +3705,6 @@ in
             enabled = true;
             timeout = viewportMcp.timeoutMs;
           };
-
         };
 
         # Models picked from the TUI's model list (`/models`) live in opencode's
@@ -3868,10 +3886,11 @@ in
         <!-- MEMORY_START -->
         ${memoryGuidance}
         <!-- MEMORY_END -->
-        <!-- VIEWPORT_START -->
-        ${viewportMcp.guidance}
-        <!-- VIEWPORT_END -->
-        <!-- CF_START -->
+        ${lib.optionalString hasViewportMcp ''
+          <!-- VIEWPORT_START -->
+          ${viewportMcp.guidance}
+          <!-- VIEWPORT_END -->
+        ''}<!-- CF_START -->
         ${cfCli.guidance}
         <!-- CF_END -->
         <!-- ASSISTED_BY_START -->
@@ -4017,7 +4036,8 @@ in
               "decision"
             ];
           };
-
+        }
+        // lib.optionalAttrs hasViewportMcp {
           # Viewport computer use: reached through the same lazy proxy, so the
           # tool costs no context until a search names it. The keywords carry
           # the words a task uses when the model needs to see or drive the
@@ -4042,7 +4062,6 @@ in
               "gui"
             ];
           };
-
         };
       };
     };

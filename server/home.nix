@@ -1,0 +1,453 @@
+# Headless home-manager profile for `nixos-server`. Paired with
+# ../home/agents.nix and ../home/rewrite.nix in flake.nix so the coding agents,
+# model catalogs, MCP servers, and skills stay single-sourced while all
+# graphical/desktop apps, compositors, audio, and theming are excluded.
+{
+  config,
+  lib,
+  pkgs,
+  osConfig,
+  ...
+}:
+{
+  home = {
+    username = "codebam";
+    homeDirectory = "/home/codebam";
+    stateVersion = "26.05";
+
+    sessionPath = [
+      "${config.home.homeDirectory}/.local/bin"
+      "${config.home.homeDirectory}/.cargo/bin"
+      "${config.home.homeDirectory}/.npm-global/bin"
+      "${config.home.homeDirectory}/.kimi-code/bin"
+    ];
+
+    shell.enableShellIntegration = true;
+
+    sessionVariables = {
+      EDITOR = "hx";
+    };
+
+    # Keep running tmux servers synced with store-path bindings after rebuilds.
+    activation.reloadTmux = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if ${pkgs.tmux}/bin/tmux list-sessions > /dev/null 2>&1; then
+        run ${pkgs.tmux}/bin/tmux source-file ${config.xdg.configHome}/tmux/tmux.conf || true
+      fi
+    '';
+
+    file.".gitignore".text = ''
+      Session.vim
+      .claude/
+    '';
+
+    packages = with pkgs; [
+      (writeShellApplication {
+        name = "vim";
+        runtimeInputs = [ helix ];
+        text = ''hx "$@"'';
+      })
+      (writeShellApplication {
+        name = "hxg";
+        runtimeInputs = [
+          ripgrep
+          helix
+          findutils
+        ];
+        text = ''
+          set -euo pipefail
+          if [[ $# -eq 0 ]]; then
+            echo "Usage: $(basename "$0") <pattern>"
+            echo "Searches for a pattern and opens ALL matches in Helix."
+            exit 1
+          fi
+          rg --vimgrep "$1" | cut -d ':' -f 1-3 | xargs --no-run-if-empty hx
+        '';
+      })
+      (writeShellApplication {
+        name = "trace";
+        runtimeInputs = [ curl ];
+        text = "curl https://www.cloudflare.com/cdn-cgi/trace";
+      })
+      (writeShellApplication {
+        name = "sretry";
+        runtimeInputs = [ coreutils ];
+        text = ''until "$@"; do sleep 1; done'';
+      })
+      (writeShellApplication {
+        name = "spaste";
+        runtimeInputs = [ curl ];
+        text = "curl -X POST --data-binary @- https://paste.codebam.ca";
+      })
+
+      agent-overview
+      bat
+      cloudflared
+      dust
+      lazygit
+      nil
+      nixfmt
+      nixd
+      nodejs_latest
+      pnpm
+      rcm
+      ripgrep
+      jq
+      zvec-grep
+      ripwire
+      agent-browser
+      playwright-mcp
+      cf
+      mcp-server-memory
+      mcp-proxy
+      python3
+    ];
+  };
+
+  xdg = {
+    enable = true;
+    # gh rewrites config.yml on most invocations; force keeps activation from failing.
+    configFile."gh/config.yml".force = true;
+  };
+
+  programs = {
+    # Included for headless browser automation (`agent-browser` / direct headless
+    # runs); Playwright MCP ships its own Chromium farm alongside this.
+    chromium = {
+      enable = true;
+      package = pkgs.ungoogled-chromium;
+    };
+
+    bash.enable = true;
+
+    fish = {
+      enable = true;
+      functions.agent = {
+        description = "Attach or create a detached-safe tmux session for this repo";
+        body = ''
+          set -l root (git rev-parse --show-toplevel 2>/dev/null)
+          test -n "$root"; or set root $PWD
+          set -l name agent-(basename $root)
+          test (count $argv) -gt 0; and set name $name-(basename $argv[1])
+
+          if set -q TMUX
+            tmux has-session -t "=$name" 2>/dev/null
+            or tmux new-session -d -s $name -c $root $argv
+            tmux switch-client -t "=$name"
+          else
+            tmux new-session -A -s $name -c $root $argv
+          end
+        '';
+      };
+      interactiveShellInit = ''
+        set fish_greeting ""
+      '';
+    };
+
+    carapace = {
+      enable = true;
+      enableNushellIntegration = true;
+    };
+
+    zoxide = {
+      enable = true;
+      enableBashIntegration = true;
+      enableFishIntegration = true;
+      enableNushellIntegration = true;
+    };
+
+    direnv = {
+      enable = true;
+      enableBashIntegration = true;
+      nix-direnv.enable = true;
+    };
+
+    nushell = {
+      enable = true;
+      loadSessionVariables = true;
+      # Do not clobber SSH_AUTH_SOCK with gpgconf: forwarded SSH agents should
+      # keep working cleanly on a headless server without a YubiKey.
+      extraConfig = ''
+        $env.config = {
+         show_banner: false,
+        }
+        $env.PATH = ($env.PATH |
+        split row (char esep) |
+        prepend ${config.home.homeDirectory}/.local/bin |
+        append /usr/bin/env
+        )
+      '';
+    };
+
+    starship = {
+      enable = true;
+      enableBashIntegration = true;
+      enableFishIntegration = true;
+      enableNushellIntegration = true;
+      settings = {
+        add_newline = false;
+        git_metrics.disabled = false;
+        gcloud.disabled = true;
+        scan_timeout = 10;
+        status = {
+          disabled = false;
+          format = "exited with code [$status](bold red) ";
+        };
+        character = {
+          success_symbol = "\\$(bold green)";
+          error_symbol = "[\\$](bold red)";
+        };
+      };
+    };
+
+    tmux = {
+      enable = true;
+      terminal = "tmux-256color";
+      prefix = "C-a";
+      mouse = true;
+      keyMode = "vi";
+      clock24 = true;
+      # Same agent ergonomics as home/shell-common.nix, using OSC 52 clipboard
+      # (`set-clipboard on` + plain copy-pipe-and-cancel) instead of wl-copy.
+      extraConfig = ''
+        set -ga terminal-overrides ",*256col*:Tc"
+        bind-key C-a last-window
+        bind-key a send-prefix
+        bind-key b set status
+        bind s split-window -v
+        bind v split-window -h
+        bind h select-pane -L
+        bind j select-pane -D
+        bind k select-pane -U
+        bind l select-pane -R
+
+        set -sg escape-time 100
+        set-option -g status-interval 5
+        set-option -g automatic-rename on
+        set-option -g automatic-rename-format '#{b:pane_current_path}'
+
+        set -g history-limit 100000
+        set -g allow-passthrough on
+        set -s set-clipboard on
+        set -g focus-events on
+        set -g extended-keys on
+        set -g extended-keys-format csi-u
+
+        bind -T copy-mode-vi v send-keys -X begin-selection
+        bind -T copy-mode-vi C-v send-keys -X rectangle-toggle
+        bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel
+        bind -T copy-mode-vi Y send-keys -X copy-pipe-line-and-cancel
+        bind -T copy-mode-vi Escape send-keys -X cancel
+        bind -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel
+
+        set -g monitor-activity on
+        set -g monitor-bell on
+        set -g activity-action other
+        set -g visual-activity off
+
+        set -g pane-border-status top
+        set -g pane-border-format ' #{pane_index} #{?pane_title,#{pane_title},#{pane_current_command}} '
+        bind T command-prompt -p title 'select-pane -T "%%"'
+
+        bind g display-popup -E -w 90% -h 90% "${pkgs.lazygit}/bin/lazygit"
+        bind - display-popup -E -w 80% -h 70% "$SHELL"
+        bind A display-popup -E -w 90% -h 50% "${pkgs.agent-overview}/bin/agent-overview --watch"
+
+        bind S set-window-option synchronize-panes \; display "sync #{?pane_synchronized,on,off}"
+        bind r respawn-pane -k
+        bind C-l select-layout main-vertical
+        set -g main-pane-width 60%
+      '';
+      plugins = with pkgs.tmuxPlugins; [
+        {
+          plugin = resurrect;
+          extraConfig = ''
+            set -g @resurrect-strategy-vim 'session'
+            set -g @resurrect-strategy-nvim 'session'
+            set -g @resurrect-capture-pane-contents 'on'
+            set -g @resurrect-processes '"~vi->vi -S" "~hx" "~e"'
+          '';
+        }
+        {
+          plugin = continuum;
+          extraConfig = ''
+            set -g @continuum-restore 'on'
+            set -g @continuum-save-interval '10'
+          '';
+        }
+      ];
+    };
+
+    fd = {
+      enable = true;
+      hidden = true;
+      ignores = [
+        ".git/"
+        "*.bak"
+      ];
+    };
+
+    git = {
+      enable = true;
+      signing = {
+        key = "B475B689B9EE5168";
+        signByDefault = true;
+      };
+      settings = {
+        user = {
+          email = "codebam@riseup.net";
+          name = "Sean Behan";
+        };
+        pull.rebase = true;
+        push = {
+          default = "simple";
+          autoSetupRemote = true;
+        };
+        init.defaultBranch = "main";
+        core = {
+          editor = "hx";
+          autocrlf = "input";
+          excludesfile = "~/.gitignore";
+        };
+        diff.colorMoved = "default";
+        branch = {
+          autosetupmerge = "always";
+          autosetuprebase = "always";
+        };
+      };
+    };
+
+    gh = {
+      enable = true;
+      settings = {
+        git_protocol = "ssh";
+        prompt = "enabled";
+        aliases = {
+          co = "pr checkout";
+        };
+      };
+    };
+
+    helix = {
+      enable = true;
+      defaultEditor = true;
+      languages = {
+        language = [
+          {
+            name = "nix";
+            auto-format = true;
+            formatter.command = "${pkgs.nixfmt}/bin/nixfmt";
+            language-servers = [ "nixd" ];
+          }
+        ];
+        language-server.nixd = {
+          command = "${pkgs.nixd}/bin/nixd";
+          config.nixd = {
+            nixpkgs.expr = "import (builtins.getFlake \"/etc/nixos\").inputs.nixpkgs { }";
+            options.nixos.expr = "(builtins.getFlake \"/etc/nixos\").nixosConfigurations.${osConfig.networking.hostName}.options";
+          };
+        };
+      };
+      settings = {
+        theme = lib.mkForce "default";
+        editor = {
+          lsp.display-inlay-hints = true;
+          end-of-line-diagnostics = "hint";
+          inline-diagnostics.cursor-line = "warning";
+          bufferline = "multiple";
+        };
+        keys.normal = {
+          X = "select_line_above";
+          x = "select_line_below";
+        };
+      };
+    };
+
+    fastfetch = {
+      enable = true;
+      settings = {
+        logo = {
+          source = "nixos";
+          padding.right = 1;
+        };
+        modules = [
+          "title"
+          "separator"
+          "os"
+          "host"
+          "kernel"
+          "uptime"
+          "packages"
+          "shell"
+          "cpu"
+          "memory"
+          "disk"
+          "colors"
+        ];
+      };
+    };
+
+    gpg = {
+      enable = true;
+      settings = {
+        personal-digest-preferences = "SHA512";
+        personal-cipher-preferences = "AES256";
+        default-preference-list = "SHA512 SHA384 SHA256 AES256 AES192 AES CAMELLIA256 CAMELLIA192 CAMELLIA128 ZLIB BZIP2 ZIP Uncompressed";
+        use-agent = true;
+      };
+    };
+  };
+
+  services.gpg-agent = {
+    enable = true;
+    # Keep SSH auth on the forwarded SSH agent rather than shadowing SSH_AUTH_SOCK.
+    enableSshSupport = false;
+    pinentry.package = pkgs.pinentry-tty;
+  };
+
+  systemd.user.services = {
+    antigravity-cli-daemon = {
+      Unit = {
+        Description = "antigravity remote-control daemon";
+        After = [ "network.target" ];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        # Matches `agy remote-control start`, pinned to the active store path so
+        # GC after upgrades never leaves a stale imperative unit behind.
+        ExecStart = "${lib.getExe pkgs.antigravity-cli} remote-control serve";
+        Restart = "on-failure";
+        RestartSec = "10s";
+        RestartPreventExitStatus = 3;
+        TimeoutStopSec = "30s";
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    tmux = {
+      Unit = {
+        Description = "Tmux server";
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        Environment = [
+          "TERM=xterm-256color"
+          "COLORTERM=truecolor"
+        ];
+        ExecStart = "${pkgs.writeShellScript "tmux-server-start" ''
+          sock=$1
+          ${pkgs.coreutils}/bin/mkdir -p -m 0700 "$(${pkgs.coreutils}/bin/dirname "$sock")"
+          if ${lib.getExe pkgs.tmux} -S "$sock" has-session -t default 2>/dev/null; then
+            exit 0
+          fi
+          exec ${lib.getExe pkgs.tmux} -S "$sock" new-session -d -s default
+        ''} /run/user/%U/tmux-%U/default";
+        Restart = "on-failure";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+  };
+}

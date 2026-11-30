@@ -3,6 +3,7 @@ keys:
   - &yubikey-5c-nfc age1yubikey1qww4auye54gu430kzf37jww93aqt2gr4qx7d4xm2ukturxlr5uglgypnr2s
   - &desktop age13w2w4cf8trwllcdmcukc2xx3gny7rgggy4vh2eqhgqwfe0a5nqzsw9rapv
   - &phone age189wm4hu8m82mmantwfnxpj3p4687e6q49aqg2yvzr3v3p7v0zgrsg0t4rx
+  - &server age1kp8se7mspn3d7e397wnsu3sdr7jvzgctusjm2f4hlhwgwg4xpu3stkshna
 creation_rules:
   - path_regex: secrets/.*\.yaml$
     key_groups:
@@ -11,3 +12,4 @@ creation_rules:
           - *yubikey-5c
           - *yubikey-5c-nfc
           - *phone
+          - *server

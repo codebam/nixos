@@ -1,0 +1,57 @@
+{ pkgs, ... }:
+{
+  services = {
+    # Netcup SCP uses qemu-guest-agent for graceful shutdown/reboot and IP reporting.
+    qemuGuest.enable = true;
+
+    # Declarative user/group management matching the rest of the fleet. Also
+    # puts sops-nix on its systemd service unit so first boot succeeds cleanly
+    # before the server's age key is enrolled in `.sops.yaml`.
+    userborn.enable = true;
+
+    tailscale = {
+      enable = true;
+      # Open UDP 41641 on a public VPS so Tailscale establishes direct WireGuard
+      # tunnels instead of relaying through DERP.
+      openFirewall = true;
+      useRoutingFeatures = "client";
+      extraSetFlags = [ "--operator=codebam" ];
+    };
+
+    networkd-dispatcher = {
+      enable = true;
+      rules."50-tailscale" = {
+        onState = [ "routable" ];
+        script = ''
+          NETDEV=$(${pkgs.iproute2}/bin/ip -o route get 8.8.8.8 2>/dev/null | cut -d ' ' -f 5)
+          if [ -n "$NETDEV" ]; then
+            ${pkgs.ethtool}/bin/ethtool -K "$NETDEV" rx-udp-gro-forwarding on rx-gro-list off 2>/dev/null || true
+          fi
+        '';
+      };
+    };
+
+    resolved = {
+      enable = true;
+      settings.Resolve = {
+        DNS = "1.1.1.1#cloudflare-dns.com 9.9.9.9#dns.quad9.net";
+        FallbackDNS = "8.8.8.8#dns.google";
+        DNSSEC = "allow-downgrade";
+        DNSOverTLS = "true";
+      };
+    };
+
+    openssh = {
+      enable = true;
+      # Key-only SSH stays reachable on the uplink so first boot can be
+      # reached to run `tailscale up` and enroll the server's age key; lock
+      # this to false once tailnet access is verified if desired.
+      openFirewall = true;
+      settings = {
+        PasswordAuthentication = false;
+        PermitRootLogin = "no";
+        KbdInteractiveAuthentication = false;
+      };
+    };
+  };
+}

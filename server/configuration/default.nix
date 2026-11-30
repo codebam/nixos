@@ -1,0 +1,24 @@
+{ modulesPath, ... }:
+{
+  imports = [
+    (modulesPath + "/profiles/qemu-guest.nix")
+
+    ../../modules/system/nixpkgs.nix
+    ../../modules/system/nix.nix
+    ../../modules/system/journald.nix
+    ../../modules/system/sysctl.nix
+    ../../modules/system/time.nix
+    ../../modules/system/zram.nix
+    ../../modules/programs/pass-sops.nix
+    ../../modules/lix.nix
+
+    ./boot.nix
+    ./networking.nix
+    ./services.nix
+    ./security.nix
+    ./environment.nix
+    ./users.nix
+    ./sops.nix
+    ./system.nix
+  ];
+}

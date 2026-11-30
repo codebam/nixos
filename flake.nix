@@ -313,6 +313,39 @@
             { home-manager.users.codebam.imports = [ ./steamdeck/home.nix ]; }
           ];
         };
+        # Minimal headless server variant for Netcup KVM (UEFI). Composed
+        # directly rather than via mkNixosSystem so disko, lanzaboote,
+        # preservation, stylix, chaotic, voxtype, and the desktop ./home tree
+        # stay out of the closure while home/agents.nix and home/rewrite.nix
+        # stay single-sourced. Build the uploadable UEFI qcow2 image with:
+        #   nix build .#nixosConfigurations.nixos-server.config.system.build.images.netcup
+        nixos-server = nixpkgs.lib.nixosSystem {
+          specialArgs = { inherit inputs; };
+          modules = [
+            { nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux"; }
+            inputs.sops-nix.nixosModules.sops
+            inputs.home-manager.nixosModules.home-manager
+            inputs.nix-index-database.nixosModules.nix-index
+            ./server/configuration
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                backupFileExtension = "hm-backup";
+                overwriteBackup = true;
+                extraSpecialArgs = { inherit inputs; };
+                users.codebam.imports = [
+                  ./server/home.nix
+                  ./home/agents.nix
+                  ./home/rewrite.nix
+                ];
+                sharedModules = [
+                  inputs.sops-nix.homeManagerModules.sops
+                ];
+              };
+            }
+          ];
+        };
       };
 
       # The Android Linux Terminal VM on the phone (`droid@debian`): a Debian
