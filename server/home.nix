@@ -28,12 +28,19 @@
       EDITOR = "hx";
     };
 
-    # Keep running tmux servers synced with store-path bindings after rebuilds.
-    activation.reloadTmux = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      if ${pkgs.tmux}/bin/tmux list-sessions > /dev/null 2>&1; then
-        run ${pkgs.tmux}/bin/tmux source-file ${config.xdg.configHome}/tmux/tmux.conf || true
-      fi
-    '';
+    activation = {
+      # Ensure ~/git exists before dsh-web.service chdirs into it.
+      ensureGitDir = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/git"
+      '';
+
+      # Keep running tmux servers synced with store-path bindings after rebuilds.
+      reloadTmux = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        if ${pkgs.tmux}/bin/tmux list-sessions > /dev/null 2>&1; then
+          run ${pkgs.tmux}/bin/tmux source-file ${config.xdg.configHome}/tmux/tmux.conf || true
+        fi
+      '';
+    };
 
     file.".gitignore".text = ''
       Session.vim

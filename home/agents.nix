@@ -4169,9 +4169,10 @@ in
         Service = {
           Type = "simple";
           # dsh's built-in sandbox-local uses process.cwd() as the
-          # workspace-write root. The web front door exists to work on this
-          # flake, so root it there; any other project gets its own workspace.
-          WorkingDirectory = if isDesktop then "/persistent/etc/nixos" else "/etc/nixos";
+          # workspace-write root. Desktop roots it at the flake checkout;
+          # nixos-server roots it at ~/git (created by server/home.nix).
+          WorkingDirectory =
+            if isDesktop then "/persistent/etc/nixos" else "${config.home.homeDirectory}/git";
           # The plugin is installed by dsh's plugin manager, so Nix cannot name
           # its revision in the unit text. Restart this unit after
           # `dsh plugin --profile web add` or an upgrade so the long-lived web
