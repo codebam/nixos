@@ -43,10 +43,9 @@
 
     openssh = {
       enable = true;
-      # Key-only SSH stays reachable on the uplink so first boot can be
-      # reached to run `tailscale up` and enroll the server's age key; lock
-      # this to false once tailnet access is verified if desired.
-      openFirewall = true;
+      # Tailnet-only: tailscale0 is trusted in networking.firewall; public 22
+      # stays closed now that Tailscale is enrolled (matches modules/services).
+      openFirewall = false;
       settings = {
         PasswordAuthentication = false;
         PermitRootLogin = "no";
