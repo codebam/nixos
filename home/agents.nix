@@ -1577,10 +1577,11 @@ let
   dshWebBackendPort = 3080;
   dshWebProxyPort = 8443;
 
-  # dsh-web is a desktop concern: the matching Tailscale Serve unit lives in
-  # desktop/configuration/systemd.nix, and the helper only makes sense where
-  # that service runs.
+  # dsh-web runs on the desktop (on-demand) and nixos-server (autostarted on
+  # boot), paired with each host's `tailscale-serve-dsh-web` system unit.
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
+  isServer = osConfig.networking.hostName == "nixos-server";
+  hasDshWeb = isDesktop || isServer;
 
   # Headless server hosts (no compositor/graphical session) keep the CLI
   # harnesses and headless browser/MCP tools, while dropping desktop GUIs
@@ -3105,7 +3106,7 @@ in
     ++ lib.optionals (!isHeadless) [
       opencode-desktop-beta
     ]
-    ++ lib.optionals isDesktop [
+    ++ lib.optionals hasDshWeb [
       dshWebUrl
     ];
 
@@ -4153,39 +4154,40 @@ in
     };
 
     # dsh-web is kept here rather than in home/services.nix because its
-    # ExecStart has to name the wrapped package defined above; it is gated to
-    # the desktop, which is where the matching Tailscale Serve unit exists.
-    #
-    # Intentionally has no Install.WantedBy: home-manager generates no
-    # default.target.wants symlink, so the UI no longer runs at login. Start it
-    # on demand with `systemctl --user start dsh-web.service`; `dsh-web-url`
-    # still prints the tokenized front-door URL. The Tailscale Serve unit in
-    # desktop/configuration/systemd.nix is unaffected and keeps its route.
-    dsh-web = lib.mkIf isDesktop {
-      Unit = {
-        Description = "DeepSeek Harness web UI";
-        # The service has to survive a boot where tailscaled is not ready to
-        # answer `tailscale status` yet; disable the default restart-rate limit.
-        StartLimitIntervalSec = 0;
-      };
-      Service = {
-        Type = "simple";
-        # dsh's built-in sandbox-local uses process.cwd() as the
-        # workspace-write root. The web front door exists to work on this
-        # flake, so root it there; any other project gets its own workspace.
-        WorkingDirectory = "/persistent/etc/nixos";
-        # The plugin is installed by dsh's plugin manager, so Nix cannot name
-        # its revision in the unit text. Restart this unit after
-        # `dsh plugin --profile web add` or an upgrade so the long-lived web
-        # process loads the new module.
-        ExecStart = lib.getExe dshWebServe;
-        Restart = "always";
-        RestartSec = 2;
-        TimeoutStopSec = 10;
-        StandardOutput = "journal";
-        StandardError = "journal";
-      };
-    };
+    # ExecStart has to name the wrapped package defined above; it runs on the
+    # desktop (on-demand, no Install.WantedBy) and nixos-server (autostarted on
+    # boot via default.target + user linger), paired with each host's
+    # `tailscale-serve-dsh-web` unit.
+    dsh-web = lib.mkIf hasDshWeb (
+      {
+        Unit = {
+          Description = "DeepSeek Harness web UI";
+          # The service has to survive a boot where tailscaled is not ready to
+          # answer `tailscale status` yet; disable the default restart-rate limit.
+          StartLimitIntervalSec = 0;
+        };
+        Service = {
+          Type = "simple";
+          # dsh's built-in sandbox-local uses process.cwd() as the
+          # workspace-write root. The web front door exists to work on this
+          # flake, so root it there; any other project gets its own workspace.
+          WorkingDirectory = if isDesktop then "/persistent/etc/nixos" else "/etc/nixos";
+          # The plugin is installed by dsh's plugin manager, so Nix cannot name
+          # its revision in the unit text. Restart this unit after
+          # `dsh plugin --profile web add` or an upgrade so the long-lived web
+          # process loads the new module.
+          ExecStart = lib.getExe dshWebServe;
+          Restart = "always";
+          RestartSec = 2;
+          TimeoutStopSec = 10;
+          StandardOutput = "journal";
+          StandardError = "journal";
+        };
+      }
+      // lib.optionalAttrs isServer {
+        Install.WantedBy = [ "default.target" ];
+      }
+    );
 
   };
 }

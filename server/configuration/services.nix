@@ -1,5 +1,30 @@
-{ pkgs, ... }:
 {
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  # Expose the loopback dsh-web user unit (home/agents.nix) over Tailscale
+  # Serve on 8443, matching desktop/configuration/systemd.nix and `dsh-web-url`.
+  systemd.services.tailscale-serve-dsh-web = {
+    description = "Expose the dsh web UI over Tailscale Serve";
+    after = [ "tailscaled.service" ];
+    requires = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    unitConfig = {
+      StartLimitIntervalSec = 300;
+      StartLimitBurst = 10;
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = 5;
+      ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=8443 http://127.0.0.1:3080";
+    };
+  };
+
   services = {
     # Netcup SCP uses qemu-guest-agent for graceful shutdown/reboot and IP reporting.
     qemuGuest.enable = true;
