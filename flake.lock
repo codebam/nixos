@@ -531,11 +531,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1784829133,
-        "narHash": "sha256-uSMY8PZfJs6gLanioutmQUbmEErmv/re+gEiN20wD5o=",
+        "lastModified": 1796023698,
+        "narHash": "sha256-BcOIvEXYz4ALjsRRDk0RI0MvU2c6QOCyBKOA7DbmAS4=",
         "owner": "codebam",
         "repo": "sops-pass",
-        "rev": "5b01f162cba16b4b6ab63e5631d9a0550b07d640",
+        "rev": "04460313546d4597692d17ea0fe909ca12f03e1c",
         "type": "github"
       },
       "original": {
