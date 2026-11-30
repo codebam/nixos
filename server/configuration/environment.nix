@@ -20,6 +20,9 @@
       curl
       dig
       file
+      # Headless SSH clients running Ghostty export TERM=xterm-ghostty; ship
+      # only the 4.7 KB terminfo output (zero GUI deps) so tmux/hx/ncurses work.
+      ghostty.terminfo
       git
       nix-output-monitor
       nushell
