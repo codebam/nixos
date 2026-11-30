@@ -7,19 +7,15 @@ let
 in
 {
   # Mount the coding-agent and MCP secrets from secrets/secrets.yaml.
-  # generateKey stays false so nixos-install never bakes a world-readable age
-  # private key into the store image; sshd-keygen generates a unique host key
-  # on first boot on Netcup, and sops-nix derives the age key from
-  # /etc/ssh/ssh_host_ed25519_key (enroll `ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`
-  # in `.sops.yaml` + `sops updatekeys secrets/secrets.yaml`, or place an age
-  # key at `/var/lib/sops-nix/key.txt` and restart sops-install-secrets).
+  # Derive directly from /etc/ssh/ssh_host_ed25519_key (generated on first boot
+  # by sshd-keygen, never baked into the store image) without setting keyFile,
+  # which sops-install-secrets requires to exist when generateKey is false.
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
     defaultSopsFormat = "yaml";
 
     age = {
       sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-      keyFile = "/var/lib/sops-nix/key.txt";
       generateKey = false;
     };
 
