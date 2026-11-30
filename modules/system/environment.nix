@@ -27,7 +27,6 @@
       git
       gparted
       libnotify
-      nh
       nix-output-monitor
       nushell
       rclone
