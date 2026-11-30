@@ -189,9 +189,6 @@ in
       # on PATH as well so it is usable outside tmux.
       lazygit
       nvtop
-      # Discord Rich Presence server for vesktop (ArRPC); drop together
-      # with vesktop if that ever goes.
-      arrpc
       grim
       nil
       nixfmt
@@ -236,7 +233,7 @@ in
       # clients negotiate transparently.
       mcp-server-memory
       mcp-proxy
-      vesktop
+      discord
       python3
     ];
 

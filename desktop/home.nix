@@ -53,6 +53,87 @@ let
       fi
     '';
   };
+
+  # Isolated Google Chrome instance dedicated to YouTube Music. A separate
+  # --user-data-dir keeps it out of the main Chrome process (so tabs never share
+  # an AudioService), and PULSE_PROP_OVERRIDE overrides Chromium's hardcoded
+  # "Google Chrome" PulseAudio identity so desktop/configuration/services.nix
+  # routes it unconditionally to `private_music` (off-stream).
+  youtubeMusic = pkgs.writeShellApplication {
+    name = "youtube-music";
+    runtimeInputs = [ pkgs.google-chrome ];
+    text = ''
+      export PULSE_SINK="private_music"
+      export PULSE_PROP_OVERRIDE='application.name="YouTube Music" media.role="music"'
+      export PIPEWIRE_PROPS='{ application.name = "YouTube Music" media.role = "Music" }'
+      exec google-chrome-stable \
+        --user-data-dir="$HOME/.config/google-chrome-ytmusic" \
+        --class="youtube-music" \
+        --app="https://music.youtube.com" \
+        "$@"
+    '';
+  };
+
+  # Generic off-stream launcher for any other audio player (e.g. `private-audio mpv ...`).
+  privateAudio = pkgs.writeShellApplication {
+    name = "private-audio";
+    text = ''
+      if [ "$#" -eq 0 ]; then
+        echo "usage: private-audio <command> [args...]" >&2
+        exit 2
+      fi
+      export PULSE_SINK="private_music"
+      export PULSE_PROP_OVERRIDE='media.role="music"'
+      export PIPEWIRE_PROPS='{ media.role = "Music" }'
+      exec "$@"
+    '';
+  };
+
+  # Quick pre-stream check: confirms the PipeWire private_music bus has no path
+  # into stream_mix and that OBS DesktopAudioDevice1 is pinned to stream_mix.monitor.
+  streamAudioCheck = pkgs.writeShellApplication {
+    name = "stream-audio-check";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gawk
+      pkgs.gnugrep
+      pkgs.jq
+      pkgs.pipewire
+    ];
+    text = ''
+      status=0
+      links="$(pw-link -l 2>/dev/null || true)"
+      if ! printf '%s\n' "$links" | grep -q '^stream_mix'; then
+        echo "FAIL: PipeWire node 'stream_mix' not found (have you switched/restarted pipewire?)"
+        status=1
+      fi
+      if ! printf '%s\n' "$links" | grep -q '^private_music'; then
+        echo "FAIL: PipeWire node 'private_music' not found"
+        status=1
+      fi
+      if printf '%s\n' "$links" | awk '/^private_music/{p=1; next} /^[^ ]/{p=0} p && /stream_mix/{found=1} END{exit !found}'; then
+        echo "FAIL: private_music is linked into stream_mix!"
+        status=1
+      else
+        echo "OK: private_music has no link into stream_mix"
+      fi
+
+      obs_dir="$HOME/.config/obs-studio/basic/scenes"
+      if [ -d "$obs_dir" ]; then
+        for scene in "$obs_dir"/*.json; do
+          [ -f "$scene" ] || continue
+          dev="$(jq -r '.DesktopAudioDevice1.settings.device_id // "none"' "$scene" 2>/dev/null || echo "unknown")"
+          if [ "$dev" = "stream_mix.monitor" ]; then
+            echo "OK: $(basename "$scene") DesktopAudioDevice1 = $dev"
+          else
+            echo "WARN: $(basename "$scene") DesktopAudioDevice1 = $dev (expected stream_mix.monitor)"
+            status=1
+          fi
+        done
+      fi
+      exit "$status"
+    '';
+  };
 in
 {
 
@@ -69,7 +150,26 @@ in
       # to use it.
       # Launches the vendor AppImage kept at ~/Downloads (pkgs/polariumcode).
       polariumcode
+      youtubeMusic
+      privateAudio
+      streamAudioCheck
     ];
+  };
+
+  xdg.desktopEntries.youtube-music = {
+    name = "YouTube Music (Off-Stream)";
+    comment = "Isolated Google Chrome YouTube Music routed to Private Music (Off-Stream)";
+    exec = "${lib.getExe youtubeMusic} %U";
+    icon = "google-chrome";
+    terminal = false;
+    categories = [
+      "AudioVideo"
+      "Audio"
+      "Music"
+    ];
+    settings = {
+      StartupWMClass = "youtube-music";
+    };
   };
 
   wayland.windowManager.sway.config = {

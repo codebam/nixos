@@ -6,20 +6,6 @@
 }:
 
 let
-  # arRPC's bridge WebSocket takes a port from the environment but no address,
-  # so upstream binds every interface. tailscale0 and virbr0 are both in
-  # firewall.trustedInterfaces, which made your Discord activity readable by
-  # anything on the tailnet or in a libvirt guest. There is no config knob for
-  # this — the host has to be patched in. The IPC transport is a unix socket
-  # and the other WebSocket already pins 127.0.0.1, so this is the only one.
-  arrpc-loopback = pkgs.arrpc.overrideAttrs (old: {
-    postPatch = (old.postPatch or "") + ''
-      substituteInPlace src/bridge.js \
-        --replace-fail "new WebSocketServer({ port })" \
-                       "new WebSocketServer({ port, host: '127.0.0.1' })"
-    '';
-  });
-
   # nixpkgs' default crate overrides force AWS_LC_SYS_USE_SYSTEM=1 for
   # aws-lc-sys >= 0.42, but a cargo build ignores a crate override's
   # buildInputs, so the crate looks for a system AWS-LC that the derivation
@@ -28,6 +14,238 @@ let
   mprisence = pkgs.mprisence.overrideAttrs (old: {
     buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.aws-lc ];
   });
+
+  # Stereo user-facing PipeWire bus. Keeping every visible Audio/Sink strictly
+  # 2-channel prevents PulseAudio clients (Chrome, Electron, 5.1 games) from
+  # negotiating 4 channels directly against a ducker and bleeding into its
+  # RL/RR sidechain inputs. priority.session = 0 keeps WirePlumber's default
+  # sink pinned to a real hardware DAC/headset so the bus outputs follow
+  # headphone switches without creating a feedback loop.
+  mkStereoBus =
+    {
+      name,
+      description,
+      target ? null,
+    }:
+    {
+      name = "libpipewire-module-loopback";
+      args = {
+        "node.description" = description;
+        "capture.props" = {
+          "node.name" = name;
+          "node.description" = description;
+          "media.class" = "Audio/Sink";
+          "audio.channels" = 2;
+          "audio.position" = [
+            "FL"
+            "FR"
+          ];
+          "priority.session" = 0;
+        };
+        "playback.props" = {
+          "node.name" = "${name}_out";
+          "node.description" = "${description} Out";
+          "audio.channels" = 2;
+          "audio.position" = [
+            "FL"
+            "FR"
+          ];
+          "stream.dont-remix" = true;
+          "channelmix.upmix" = false;
+        }
+        // lib.optionalAttrs (target != null) {
+          "node.target" = target;
+          "target.object" = target;
+        };
+      };
+    };
+
+  # Passive sidechain tap: copies a clean 2-channel bus monitor into channels
+  # 3-4 (RL/RR) of an internal ducker without keeping the target awake.
+  mkSidechainTap =
+    {
+      name,
+      description,
+      source,
+      target,
+    }:
+    {
+      name = "libpipewire-module-loopback";
+      args = {
+        "node.description" = description;
+        "capture.props" = {
+          "node.name" = "${name}_in";
+          "node.target" = source;
+          "target.object" = source;
+          "stream.capture.sink" = true;
+          "stream.dont-remix" = true;
+          "audio.channels" = 2;
+          "audio.position" = [
+            "FL"
+            "FR"
+          ];
+        };
+        "playback.props" = {
+          "node.name" = "${name}_out";
+          "node.target" = target;
+          "target.object" = target;
+          "node.passive" = true;
+          "stream.dont-remix" = true;
+          "channelmix.upmix" = false;
+          "audio.channels" = 2;
+          "audio.position" = [
+            "RL"
+            "RR"
+          ];
+        };
+      };
+    };
+
+  # Internal 4-channel sidechain compressor (FL/FR = program, RL/RR = sidechain).
+  # Audio/Sink/Internal stays linkable by WirePlumber via target.object while
+  # remaining hidden from PulseAudio, pwvucontrol, OBS, and default-sink selection.
+  mkDucker =
+    {
+      name,
+      description,
+      target ? null,
+      attack ? 20.0,
+      release ? 150.0,
+      ratio ? 4.0,
+    }:
+    {
+      name = "libpipewire-module-filter-chain";
+      args = {
+        "node.description" = description;
+        "filter.graph" = {
+          nodes = [
+            {
+              type = "lv2";
+              name = "ducker";
+              plugin = "http://lsp-plug.in/plugins/lv2/sc_compressor_stereo";
+              control = {
+                "sct" = 2.0; # External sidechain
+                "scm" = 0.0; # Peak
+                "scs" = 0.0; # Middle
+                "scp" = 1.0; # Sidechain preamp 0 dB
+                "scr" = 10.0; # Reactivity 10 ms
+                "sla" = 5.0; # Lookahead 5 ms
+                "al" = 0.0316; # Threshold -30 dB
+                "at" = attack;
+                "rt" = release;
+                "cr" = ratio;
+                "kn" = 0.501; # Knee -6 dB
+                "mk" = 1.0; # Makeup 0 dB
+              };
+            }
+          ];
+          inputs = [
+            "ducker:in_l"
+            "ducker:in_r"
+            "ducker:sc_l"
+            "ducker:sc_r"
+          ];
+          outputs = [
+            "ducker:out_l"
+            "ducker:out_r"
+          ];
+        };
+        "capture.props" = {
+          "node.name" = name;
+          "node.description" = description;
+          "media.class" = "Audio/Sink/Internal";
+          "audio.channels" = 4;
+          "audio.position" = [
+            "FL"
+            "FR"
+            "RL"
+            "RR"
+          ];
+          "channelmix.upmix" = false;
+        };
+        "playback.props" = {
+          "node.name" = "${name}_out";
+          "node.description" = "${description} Out";
+          "audio.channels" = 2;
+          "audio.position" = [
+            "FL"
+            "FR"
+          ];
+          "stream.dont-remix" = true;
+          "channelmix.upmix" = false;
+        }
+        // lib.optionalAttrs (target != null) {
+          "node.target" = target;
+          "target.object" = target;
+        };
+      };
+    };
+
+  # Shared match/action table for playback stream routing. Evaluated top-to-bottom
+  # so later, more specific tiers override the Stream Media catch-all.
+  mkRoutingRules = extraMatch: [
+    # Tier 3a (default): normal apps go to Stream Media (on-stream, ducked by Voice + Game).
+    {
+      matches = [
+        (extraMatch // { "application.name" = "~.*"; })
+      ];
+      actions = {
+        "update-props" = {
+          "node.target" = "stream_media";
+          "target.object" = "stream_media";
+        };
+      };
+    }
+    # Tier 2: games go to Game Audio (on-stream, ducked by Voice, ducks Media + Music).
+    {
+      matches = [
+        (extraMatch // { "application.name" = "~(?i)(SDL Application.*|cs2.*)"; })
+        (extraMatch // { "media.role" = "~(?i)game"; })
+      ];
+      actions = {
+        "update-props" = {
+          "node.target" = "game_audio";
+          "target.object" = "game_audio";
+        };
+      };
+    }
+    # Tier 1: Discord / voice comms go to Voice / Comms (on-stream, never ducked,
+    # ducks Game + Media + Music). Regular Discord emits both "Discord" and
+    # "WEBRTC VoiceEngine" streams from the Discord binary.
+    {
+      matches = [
+        (extraMatch // { "application.process.binary" = "~(?i)discord"; })
+        (extraMatch // { "application.name" = "~(?i)(discord|webrtc voiceengine|teamspeak|mumble)"; })
+        (extraMatch // { "media.role" = "~(?i)communication"; })
+      ];
+      actions = {
+        "update-props" = {
+          "node.target" = "voice_comms";
+          "target.object" = "voice_comms";
+        };
+      };
+    }
+    # Tier 3b: isolated music players (including the desktop `youtube-music`
+    # Chrome wrapper) go to Private Music (off-stream, ducked by Voice + Game,
+    # never enters Stream Mix).
+    {
+      matches = [
+        (
+          extraMatch
+          // {
+            "application.name" = "~(?i)(youtube music.*|private-music|spotify|feishin|supersonic|mpv-music)";
+          }
+        )
+        (extraMatch // { "media.role" = "~(?i)music"; })
+      ];
+      actions = {
+        "update-props" = {
+          "node.target" = "private_music";
+          "target.object" = "private_music";
+        };
+      };
+    }
+  ];
 in
 {
 
@@ -36,22 +254,6 @@ in
       SPA_PLUGIN_DIR = lib.mkForce "${pkgs.pipewire}/lib/spa-0.2";
       LADSPA_PATH = lib.mkForce "${pkgs.lsp-plugins}/lib/ladspa:${pkgs.ladspaPlugins}/lib/ladspa:${pkgs.deepfilternet}/lib/ladspa";
       LV2_PATH = lib.mkForce "/run/current-system/sw/lib/lv2";
-    };
-
-    arrpc = {
-      description = "arRPC - Discord RPC Bridge";
-      unitConfig = {
-        Requires = [ "dbus.socket" ];
-        After = [
-          "dbus.socket"
-          "graphical-session.target"
-        ];
-      };
-      serviceConfig = {
-        ExecStart = "${arrpc-loopback}/bin/arrpc";
-        Restart = "always";
-      };
-      wantedBy = [ "default.target" ];
     };
 
     mprisence = {
@@ -237,36 +439,6 @@ in
       };
     };
     pipewire.wireplumber.extraConfig = {
-      "99-media-stereo" = {
-        "node.rules" = [
-          {
-            matches = [
-              { "application.name" = "~.*"; }
-            ];
-            actions = {
-              "update-props" = {
-                "audio.channels" = 2;
-                "audio.position" = "[ FL, FR ]";
-              };
-            };
-          }
-        ];
-      };
-      "99-game-stereo" = {
-        "node.rules" = [
-          {
-            matches = [
-              { "application.name" = "~(SDL Application.*|cs2.*)"; }
-            ];
-            actions = {
-              "update-props" = {
-                "audio.channels" = 6; # Assuming games want 5.1, or let them decide
-                "audio.position" = null; # Reset to default
-              };
-            };
-          }
-        ];
-      };
       "10-disable-suspend" = {
         "monitor.alsa.rules" = [
           {
@@ -282,35 +454,58 @@ in
           }
         ];
       };
+      # Never restore a previously-dragged target for private music streams:
+      # restarting YouTube Music must always land back on private_music
+      # (off-stream), even if it was moved once in pwvucontrol.
+      "99-private-music-no-restore" = {
+        "stream.rules" = [
+          {
+            matches = [
+              {
+                "media.class" = "Stream/Output/Audio";
+                "application.name" = "~(?i)(youtube music.*|private-music|spotify|feishin|supersonic|mpv-music)";
+              }
+              {
+                "media.class" = "Stream/Output/Audio";
+                "media.role" = "~(?i)music";
+              }
+            ];
+            actions = {
+              "update-props" = {
+                "state.restore-target" = false;
+              };
+            };
+          }
+        ];
+      };
     };
     pipewire = {
       extraConfig = {
         pipewire-pulse = {
           "99-routing" = {
-            "pulse.rules" = [
+            # pulse.rules runs at client connect (before media.class exists).
+            # Leave OBS and mixer UIs untouched so their capture/monitoring
+            # streams keep whatever explicit device OBS selects.
+            "pulse.rules" = (mkRoutingRules { }) ++ [
               {
                 matches = [
-                  { "application.name" = "~.*"; }
+                  { "application.name" = "~(?i)(obs|pwvucontrol|pavucontrol).*"; }
                 ];
                 actions = {
                   "update-props" = {
-                    "node.target" = "media_ducker";
-                    "target.object" = "media_ducker";
-                  };
-                };
-              }
-              {
-                matches = [
-                  { "application.name" = "~(SDL Application.*|cs2.*)"; }
-                ];
-                actions = {
-                  "update-props" = {
-                    "node.target" = "game_listen";
-                    "target.object" = "game_listen";
+                    "node.target" = null;
+                    "target.object" = null;
                   };
                 };
               }
             ];
+          };
+        };
+        client = {
+          "99-routing" = {
+            "stream.rules" = mkRoutingRules {
+              "media.class" = "Stream/Output/Audio";
+            };
           };
         };
         pipewire = {
@@ -358,146 +553,102 @@ in
               }
             ];
           };
-          "99-routing" = {
-            "node.rules" = [
-              {
-                matches = [
-                  { "application.name" = "~.*"; }
-                ];
-                actions = {
-                  "update-props" = {
-                    "node.target" = "media_ducker";
-                    "target.object" = "media_ducker";
-                  };
-                };
-              }
-              {
-                matches = [
-                  { "application.name" = "~(SDL Application.*|cs2.*)"; }
-                  { "node.name" = "~(SDL Application.*|cs2.*)"; }
-                ];
-                actions = {
-                  "update-props" = {
-                    "node.target" = "game_listen";
-                    "target.object" = "game_listen";
-                  };
-                };
-              }
-            ];
-          };
-          "99-game-ducking-system" = {
+          # 3-tier priority ducking + fail-closed OBS stream bus:
+          #   Tier 1: Voice / Comms      -> Stream Mix (OBS); ducks Game, Media, Private Music
+          #   Tier 2: Game Audio         -> Game Ducker -> Stream Mix (OBS); ducked by Voice, ducks Media, Private Music
+          #   Tier 3a: Stream Media      -> Stream Media Ducker -> Stream Mix (OBS); ducked by Voice + Game
+          #   Tier 3b: Private Music     -> Private Music Ducker -> Hardware DAC directly (NEVER enters Stream Mix)
+          #   Master:  Stream Mix (OBS)  -> Hardware DAC (OBS Desktop Audio captures ONLY this sink's monitor)
+          "99-audio-ducking-and-stream-bus" = {
             "context.modules" = [
-              # 1. Game Listen Sink: Direct to DAC
-              {
-                name = "libpipewire-module-loopback";
-                args = {
-                  "node.description" = "Game Listen";
-                  "capture.props" = {
-                    "node.name" = "game_listen";
-                    "media.class" = "Audio/Sink";
-                    "audio.position" = [
-                      "FL"
-                      "FR"
-                    ];
-                  };
-                  "playback.props" = {
-                    "node.name" = "game_listen_out";
-                    "stream.dont-remix" = true;
-                    "channelmix.upmix" = false;
-                  };
-                };
-              }
-              # 2. Sidechain Tap: Copies Game into Ducker channels 3-4 (Passive)
-              {
-                name = "libpipewire-module-loopback";
-                args = {
-                  "node.description" = "Game Sidechain Tap";
-                  "capture.props" = {
-                    "node.target" = "game_listen";
-                    "stream.capture.sink" = true;
-                    "stream.dont-remix" = true;
-                  };
-                  "playback.props" = {
-                    "node.target" = "media_ducker";
-                    "node.passive" = true;
-                    "stream.dont-remix" = true;
-                    "audio.position" = [
-                      "RL"
-                      "RR"
-                    ];
-                  };
-                };
-              }
-              # 3. The Ducker: 4-channel sink that only plays back channels 1-2
-              {
-                name = "libpipewire-module-filter-chain";
-                args = {
-                  "node.description" = "Media Ducker";
-                  "filter.graph" = {
-                    nodes = [
-                      {
-                        type = "lv2";
-                        name = "ducker";
-                        plugin = "http://lsp-plug.in/plugins/lv2/sc_compressor_stereo";
-                        control = {
-                          "sct" = 2.0;
-                          "scm" = 0.0;
-                          "scs" = 0.0;
-                          "scp" = 1.0;
-                          "scr" = 10.0;
-                          "sla" = 5.0;
-                          "al" = 0.0316;
-                          "at" = 20.0;
-                          "rt" = 100.0;
-                          "cr" = 4.0;
-                          "kn" = 0.501;
-                          "mk" = 1.0;
-                        };
-                      }
-                    ];
-                    inputs = [
-                      "ducker:in_l"
-                      "ducker:in_r"
-                      "ducker:sc_l"
-                      "ducker:sc_r"
-                    ];
-                    outputs = [
-                      "ducker:out_l"
-                      "ducker:out_r"
-                    ];
-                  };
-                  "capture.props" = {
-                    "node.name" = "media_ducker";
-                    "media.class" = "Audio/Sink";
-                    "audio.channels" = 4;
-                    "audio.position" = [
-                      "FL"
-                      "FR"
-                      "RL"
-                      "RR"
-                    ];
-                    "channelmix.upmix" = false; # Prevent media from bleeding into sidechain
-                  };
-                  "playback.props" = {
-                    "node.name" = "media_ducker_out";
-                    "stream.dont-remix" = true;
-                    "channelmix.matrix" = [
-                      [
-                        1
-                        0
-                        0
-                        0
-                      ]
-                      [
-                        0
-                        1
-                        0
-                        0
-                      ]
-                    ];
-                  };
-                };
-              }
+              # Master stream bus (OBS captures stream_mix.monitor; plays to default hardware DAC)
+              (mkStereoBus {
+                name = "stream_mix";
+                description = "Stream Mix (OBS)";
+              })
+
+              # Tier 1: Voice / Comms (Discord) -> Stream Mix
+              (mkStereoBus {
+                name = "voice_comms";
+                description = "Voice / Comms";
+                target = "stream_mix";
+              })
+
+              # Tier 2: Game Audio -> Game Ducker (ducked by Voice) -> Stream Mix
+              (mkDucker {
+                name = "game_ducker";
+                description = "Game Ducker (Internal)";
+                target = "stream_mix";
+                attack = 15.0;
+                release = 250.0;
+                ratio = 3.0;
+              })
+              (mkStereoBus {
+                name = "game_audio";
+                description = "Game Audio";
+                target = "game_ducker";
+              })
+
+              # Tier 3a: Stream Media -> Stream Media Ducker (ducked by Voice + Game) -> Stream Mix
+              (mkDucker {
+                name = "stream_media_ducker";
+                description = "Stream Media Ducker (Internal)";
+                target = "stream_mix";
+                attack = 20.0;
+                release = 150.0;
+                ratio = 4.0;
+              })
+              (mkStereoBus {
+                name = "stream_media";
+                description = "Stream Media";
+                target = "stream_media_ducker";
+              })
+
+              # Tier 3b: Private Music -> Private Music Ducker (ducked by Voice + Game) -> Hardware DAC directly
+              (mkDucker {
+                name = "private_music_ducker";
+                description = "Private Music Ducker (Internal)";
+                attack = 20.0;
+                release = 150.0;
+                ratio = 4.0;
+              })
+              (mkStereoBus {
+                name = "private_music";
+                description = "Private Music (Off-Stream)";
+                target = "private_music_ducker";
+              })
+
+              # Sidechain taps (all passive, clean stereo -> RL/RR of target duckers)
+              (mkSidechainTap {
+                name = "sc_voice_to_game";
+                description = "Sidechain: Voice -> Game";
+                source = "voice_comms";
+                target = "game_ducker";
+              })
+              (mkSidechainTap {
+                name = "sc_voice_to_stream_media";
+                description = "Sidechain: Voice -> Stream Media";
+                source = "voice_comms";
+                target = "stream_media_ducker";
+              })
+              (mkSidechainTap {
+                name = "sc_game_to_stream_media";
+                description = "Sidechain: Game -> Stream Media";
+                source = "game_audio";
+                target = "stream_media_ducker";
+              })
+              (mkSidechainTap {
+                name = "sc_voice_to_private_music";
+                description = "Sidechain: Voice -> Private Music";
+                source = "voice_comms";
+                target = "private_music_ducker";
+              })
+              (mkSidechainTap {
+                name = "sc_game_to_private_music";
+                description = "Sidechain: Game -> Private Music";
+                source = "game_audio";
+                target = "private_music_ducker";
+              })
             ];
           };
           "92-low-latency" = {

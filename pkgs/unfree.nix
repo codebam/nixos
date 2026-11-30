@@ -5,6 +5,8 @@
 [
   "antigravity-cli"
   "claude-code"
+  "discord"
+  "discord-unwrapped"
   "google-chrome"
   "google-chrome-unstable"
   "libretro-fbneo"

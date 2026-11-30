@@ -116,6 +116,14 @@ in
               directory = ".config/google-calendar-mcp";
               mode = "0700";
             }
+            # Dedicated Google Chrome profile for the off-stream `youtube-music`
+            # launcher (desktop/home.nix). Isolated from `.config/google-chrome`
+            # so YouTube Music runs in its own browser + audio process and routes
+            # unconditionally to PipeWire's `private_music` sink.
+            {
+              directory = ".config/google-chrome-ytmusic";
+              mode = "0700";
+            }
           ];
         };
         makano = {
