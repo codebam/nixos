@@ -177,7 +177,7 @@ is a sed program, not a derivation.
 | `preservation` | nix-community/preservation |
 | `nix-index-database` | nix-community/nix-index-database |
 | `lsfg-vk-flake` | pabloaul/lsfg-vk-flake (Steam Deck) |
-| `voxtype` | peteonrails/voxtype v1.0.1 |
+| `voxtype` | peteonrails/voxtype v1.3.2 |
 | `sops-pass` | codebam/sops-pass |
 | `viewport` | codebam/viewport (compositor; default `servoshell` backend) |
 

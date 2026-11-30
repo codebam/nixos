@@ -699,11 +699,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795972655,
-        "narHash": "sha256-JxpG+TV3QHCC21SFbamxYMajZYwq5Dn7QYEtJDbSdCg=",
+        "lastModified": 1796017632,
+        "narHash": "sha256-JsBZw8HfVJOyzp2tNUODvw1VcO3IDQWvHbrzvniL6nc=",
         "owner": "codebam",
         "repo": "viewport",
-        "rev": "39c02af968f4401bbc894fae34e71e95f6154faa",
+        "rev": "65c3077a91eb5e772ff043114cf277c34623d0cb",
         "type": "github"
       },
       "original": {
@@ -720,16 +720,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1788215696,
-        "narHash": "sha256-OT0tVSi9x3U7NwgZU00mojXk3RRWxuFoezpdSknLmmU=",
+        "lastModified": 1795832040,
+        "narHash": "sha256-PtnVXhyOqUb11bmpwGBY9l5e3fDbkPQfDr7/lHaplZ0=",
         "owner": "peteonrails",
         "repo": "voxtype",
-        "rev": "dda37ca72b71294d08b0c5bb49c5b24ca590d847",
+        "rev": "7e856650c75f0a04ca3218be4c3562c85c61fa69",
         "type": "github"
       },
       "original": {
         "owner": "peteonrails",
-        "ref": "v1.0.1",
+        "ref": "v1.3.2",
         "repo": "voxtype",
         "type": "github"
       }
