@@ -188,7 +188,7 @@ in
       # Bound to a tmux popup in home/shell-common.nix by store path;
       # on PATH as well so it is usable outside tmux.
       lazygit
-      nvtopPackages.amd
+      nvtop
       # Discord Rich Presence server for vesktop (ArRPC); drop together
       # with vesktop if that ever goes.
       arrpc
