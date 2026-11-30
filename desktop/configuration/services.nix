@@ -109,9 +109,14 @@ let
       name,
       description,
       target ? null,
-      attack ? 20.0,
-      release ? 150.0,
-      ratio ? 4.0,
+      threshold ? 0.0631, # -24 dBFS (linear gain 10^(dB/20))
+      ratio ? 3.5,
+      knee ? 0.5012, # -6 dB soft knee
+      attack ? 15.0,
+      hold ? 250.0,
+      release ? 400.0,
+      reactivity ? 25.0,
+      scHpfHz ? null,
     }:
     {
       name = "libpipewire-module-filter-chain";
@@ -125,17 +130,22 @@ let
               plugin = "http://lsp-plug.in/plugins/lv2/sc_compressor_stereo";
               control = {
                 "sct" = 2.0; # External sidechain
-                "scm" = 0.0; # Peak
-                "scs" = 0.0; # Middle
+                "scm" = 1.0; # RMS (tracks perceived loudness instead of transients)
+                "scs" = 5.0; # Max of L/R (hard-panned game audio triggers equally)
                 "scp" = 1.0; # Sidechain preamp 0 dB
-                "scr" = 10.0; # Reactivity 10 ms
+                "scr" = reactivity; # RMS window (ms)
                 "sla" = 5.0; # Lookahead 5 ms
-                "al" = 0.0316; # Threshold -30 dB
-                "at" = attack;
-                "rt" = release;
-                "cr" = ratio;
-                "kn" = 0.501; # Knee -6 dB
+                "al" = threshold; # Attack threshold (linear gain)
+                "at" = attack; # Attack time (ms)
+                "hold" = hold; # Hold time (ms) prevents word/burst pumping
+                "rt" = release; # Release time (ms)
+                "cr" = ratio; # Ratio
+                "kn" = knee; # Soft knee (linear gain)
                 "mk" = 1.0; # Makeup 0 dB
+              }
+              // lib.optionalAttrs (scHpfHz != null) {
+                "shpm" = 1.0; # 12 dB/oct sidechain high-pass filter
+                "shpf" = scHpfHz;
               };
             }
           ];
@@ -438,48 +448,189 @@ in
         };
       };
     };
-    pipewire.wireplumber.extraConfig = {
-      "10-disable-suspend" = {
-        "monitor.alsa.rules" = [
-          {
-            matches = [
-              { "node.name" = "~alsa_output.*"; }
-              { "node.name" = "~alsa_input.*"; }
-            ];
-            actions = {
-              update-props = {
-                "session.suspend-timeout-seconds" = 0;
-              };
-            };
-          }
-        ];
-      };
-      # Never restore a previously-dragged target for private music streams:
-      # restarting YouTube Music must always land back on private_music
-      # (off-stream), even if it was moved once in pwvucontrol.
-      "99-private-music-no-restore" = {
-        "stream.rules" = [
-          {
-            matches = [
-              {
-                "media.class" = "Stream/Output/Audio";
-                "application.name" = "~(?i)(youtube music.*|private-music|spotify|feishin|supersonic|mpv-music)";
-              }
-              {
-                "media.class" = "Stream/Output/Audio";
-                "media.role" = "~(?i)music";
-              }
-            ];
-            actions = {
-              "update-props" = {
-                "state.restore-target" = false;
-              };
-            };
-          }
-        ];
-      };
-    };
     pipewire = {
+      wireplumber = {
+        extraScripts."linking/route-audio-buses.lua" = ''
+          -- Server-side playback router running inside host WirePlumber.
+          -- Containerized/native PipeWire clients (e.g. CS2 inside Steam Sniper,
+          -- Proton/SDL games, Flatpaks) cannot read host /etc/pipewire/client.conf.d
+          -- and SDL often passes the hardware default sink explicitly as
+          -- target.object. Routing here catches them before find-defined-target
+          -- while still honouring live moves in pwvucontrol (default metadata) and
+          -- explicit selections of our virtual buses.
+          lutils = require ("linking-utils")
+          cutils = require ("common-utils")
+          log = Log.open_topic ("s-linking")
+
+          local function lower (v)
+            return v and string.lower (tostring (v)) or ""
+          end
+
+          local function pick_bus (props)
+            local app = lower (props ["application.name"])
+            local bin = lower (props ["application.process.binary"])
+            local node = lower (props ["node.name"])
+            local role = lower (props ["media.role"])
+
+            -- Internal PipeWire loopbacks/filters have no application.name; leave
+            -- them and OBS/mixer UIs to their own explicit targets.
+            if app == "" then
+              return nil
+            end
+            if app == "obs" or app:find ("^obs ") or app:find ("obs studio")
+                or app:find ("pwvucontrol") or app:find ("pavucontrol") then
+              return nil
+            end
+
+            -- Tier 3b: Private Music (Off-Stream)
+            if role == "music"
+                or app:find ("youtube music")
+                or app:find ("private%-music")
+                or app:find ("spotify")
+                or app:find ("feishin")
+                or app:find ("supersonic")
+                or app:find ("mpv%-music") then
+              return "private_music"
+            end
+
+            -- Tier 1: Voice / Comms
+            if role == "communication"
+                or bin:find ("discord")
+                or app:find ("discord")
+                or app:find ("webrtc voiceengine")
+                or app:find ("teamspeak")
+                or app:find ("mumble") then
+              return "voice_comms"
+            end
+
+            -- Tier 2: Game Audio
+            if role == "game"
+                or app:find ("cs2")
+                or app:find ("sdl application")
+                or node:find ("cs2")
+                or node:find ("sdl application") then
+              return "game_audio"
+            end
+
+            -- Tier 3a: Stream Media (default)
+            return "stream_media"
+          end
+
+          SimpleEventHook {
+            name = "linking/route-audio-buses",
+            before = "linking/find-defined-target",
+            interests = {
+              EventInterest {
+                Constraint { "event.type", "=", "select-target" },
+              },
+            },
+            execute = function (event)
+              local _, om, si, si_props, si_flags, target =
+                  lutils:unwrap_select_target_event (event)
+
+              if target or si_props ["media.class"] ~= "Stream/Output/Audio" then
+                return
+              end
+
+              -- Respect manual moves done in pwvucontrol (stored in default metadata).
+              local metadata = Settings.get_boolean ("linking.allow-moving-streams") and
+                  cutils.get_default_metadata_object ()
+              if metadata and not cutils.parseBool (si_props ["node.dont-move"]) then
+                local mid = metadata:find (si_props ["node.id"], "target.object")
+                    or metadata:find (si_props ["node.id"], "target.node")
+                if mid ~= nil and mid ~= "-1" then
+                  return
+                end
+              end
+
+              -- Honour an app explicitly targeting one of our virtual buses.
+              local explicit = si_props ["target.object"] or si_props ["node.target"]
+              if explicit == "voice_comms"
+                  or explicit == "game_audio"
+                  or explicit == "stream_media"
+                  or explicit == "private_music"
+                  or explicit == "stream_mix" then
+                return
+              end
+
+              local bus_name = pick_bus (si_props)
+              if not bus_name then
+                return
+              end
+
+              for lnkbl in om:iterate { type = "SiLinkable" } do
+                local tprops = lnkbl.properties
+                if tprops ["node.name"] == bus_name
+                    and tprops ["item.node.direction"] == cutils.getTargetDirection (si_props)
+                    and lutils.canLink (si_props, lnkbl) then
+                  log:info (si, string.format ("... routed to audio bus: %s (%s)",
+                      bus_name, tostring (tprops ["node.id"])))
+                  si_flags.has_defined_target = true
+                  si_flags.has_node_defined_target = true
+                  si_flags.can_passthrough = false
+                  event:set_data ("target", lnkbl)
+                  return
+                end
+              end
+            end
+          }:register ()
+        '';
+        extraConfig = {
+          "99-route-audio-buses" = {
+            "wireplumber.components" = [
+              {
+                name = "linking/route-audio-buses.lua";
+                type = "script/lua";
+                provides = "custom.route-audio-buses";
+              }
+            ];
+            "wireplumber.profiles" = {
+              main = {
+                "custom.route-audio-buses" = "required";
+              };
+            };
+          };
+          "10-disable-suspend" = {
+            "monitor.alsa.rules" = [
+              {
+                matches = [
+                  { "node.name" = "~alsa_output.*"; }
+                  { "node.name" = "~alsa_input.*"; }
+                ];
+                actions = {
+                  update-props = {
+                    "session.suspend-timeout-seconds" = 0;
+                  };
+                };
+              }
+            ];
+          };
+          # Never restore a previously-dragged target for private music streams:
+          # restarting YouTube Music must always land back on private_music
+          # (off-stream), even if it was moved once in pwvucontrol.
+          "99-private-music-no-restore" = {
+            "stream.rules" = [
+              {
+                matches = [
+                  {
+                    "media.class" = "Stream/Output/Audio";
+                    "application.name" = "~(?i)(youtube music.*|private-music|spotify|feishin|supersonic|mpv-music)";
+                  }
+                  {
+                    "media.class" = "Stream/Output/Audio";
+                    "media.role" = "~(?i)music";
+                  }
+                ];
+                actions = {
+                  "update-props" = {
+                    "state.restore-target" = false;
+                  };
+                };
+              }
+            ];
+          };
+        };
+      };
       extraConfig = {
         pipewire-pulse = {
           "99-routing" = {
@@ -575,13 +726,20 @@ in
               })
 
               # Tier 2: Game Audio -> Game Ducker (ducked by Voice) -> Stream Mix
+              # ~3.6-7.2 dB dip on normal Discord speech (-18..-12 dBFS RMS); 100 Hz
+              # sidechain HPF ignores desk bumps/mic rumble.
               (mkDucker {
                 name = "game_ducker";
                 description = "Game Ducker (Internal)";
                 target = "stream_mix";
-                attack = 15.0;
-                release = 250.0;
-                ratio = 3.0;
+                threshold = 0.0631; # -24 dBFS
+                ratio = 2.5;
+                knee = 0.5012; # -6 dB
+                attack = 10.0;
+                hold = 200.0;
+                release = 350.0;
+                reactivity = 25.0;
+                scHpfHz = 100.0;
               })
               (mkStereoBus {
                 name = "game_audio";
@@ -590,13 +748,18 @@ in
               })
 
               # Tier 3a: Stream Media -> Stream Media Ducker (ducked by Voice + Game) -> Stream Mix
+              # ~4.3-11.4 dB dip under Voice/Game (-18..-8 dBFS RMS).
               (mkDucker {
                 name = "stream_media_ducker";
                 description = "Stream Media Ducker (Internal)";
                 target = "stream_mix";
-                attack = 20.0;
-                release = 150.0;
-                ratio = 4.0;
+                threshold = 0.0631; # -24 dBFS
+                ratio = 3.5;
+                knee = 0.5012; # -6 dB
+                attack = 15.0;
+                hold = 250.0;
+                release = 400.0;
+                reactivity = 25.0;
               })
               (mkStereoBus {
                 name = "stream_media";
@@ -605,12 +768,17 @@ in
               })
 
               # Tier 3b: Private Music -> Private Music Ducker (ducked by Voice + Game) -> Hardware DAC directly
+              # ~6-13.5 dB dip under Voice/Game (-18..-8 dBFS RMS) with slower musical recovery.
               (mkDucker {
                 name = "private_music_ducker";
                 description = "Private Music Ducker (Internal)";
-                attack = 20.0;
-                release = 150.0;
+                threshold = 0.0501; # -26 dBFS
                 ratio = 4.0;
+                knee = 0.3548; # -9 dB
+                attack = 15.0;
+                hold = 350.0;
+                release = 600.0;
+                reactivity = 30.0;
               })
               (mkStereoBus {
                 name = "private_music";
