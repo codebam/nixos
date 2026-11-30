@@ -54,6 +54,11 @@ rec {
   # pkgs/zvec-grep.nix for why the install script must run.
   zvec-grep = pkgs.callPackage ./zvec-grep.nix { };
 
+  # Stdio -> Streamable HTTP MCP bridge for Agentic Inbox / mailflare
+  # (mcp-bridge.mjs + mcp-tool-manifest.json), consumed by home/email-mcp.nix
+  # so every host gets the bridge declaratively without a local repo checkout.
+  email-mcp = pkgs.callPackage ./email-mcp.nix { };
+
   # nspady's Google Calendar MCP server (@cocal/google-calendar-mcp): the
   # stdio server behind the google-calendar tools the harnesses mount. The
   # registry tarball ships a prebuilt build/ and no lockfile, so like

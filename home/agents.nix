@@ -2330,7 +2330,7 @@ let
   # dsh, and opencode registrations below, the Telegram channel guardrail,
   # and the .dsh/AGENTS.md and opencode/AGENTS.md guardrails, so the bridge
   # path, URL, server name, and send policy stay in one place.
-  emailMcp = import ./email-mcp.nix { inherit config pkgs; };
+  emailMcp = import ./email-mcp.nix { inherit pkgs; };
 
   # Google Calendar MCP: one definition shared by the qwen, dsh, and opencode
   # registrations below, so the launcher -- which points the server at the

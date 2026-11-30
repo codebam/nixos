@@ -4,7 +4,7 @@
 # and the .dsh/AGENTS.md and opencode/AGENTS.md guardrails), so the bridge
 # path, endpoint, server name, and send authorization rule cannot drift
 # between the harnesses.
-{ config, pkgs }:
+{ pkgs }:
 
 let
   # The `email-api-key` sops secret holds a mail-scoped MCP API key minted in
@@ -19,16 +19,15 @@ let
   exportEmailApiKey = true;
 in
 {
-  # The stdio -> Streamable HTTP bridge built in the agentic-inbox checkout.
-  # It reads its bearer from MCP_AUTH_TOKEN when the launcher below has
-  # exported the `email-api-key` sops secret, and otherwise falls back to
-  # running `wrangler auth token` itself; either way no Cloudflare credential
-  # is stored in this file or in the Nix store. On a fallback host, first run
-  # from that checkout:
+  # Declaratively packaged stdio -> Streamable HTTP bridge (pkgs/email-mcp.nix,
+  # pinned to codebam/agentic-inbox-codebam with its sibling tool manifest).
+  # Reads its bearer from MCP_AUTH_TOKEN when the launcher below has exported
+  # the `email-api-key` sops secret, and otherwise falls back to running
+  # `wrangler auth token`. On a fallback host, first run:
   #   npx wrangler login
   # The OAuth token lands in ~/.config/.wrangler, which
   # modules/system/preservation.nix preserves across the root wipe.
-  bridge = "${config.home.homeDirectory}/Documents/git/agentic-inbox/scripts/mcp-bridge.mjs";
+  bridge = "${pkgs.email-mcp}/share/email-mcp/mcp-bridge.mjs";
 
   # Launcher shared by the qwen/dsh/opencode stdio MCP clients.
   # Node is addressed by store path, and its bin directory is prepended to
