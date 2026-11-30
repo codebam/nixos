@@ -26,15 +26,16 @@
   autoPatchelfHook,
 }:
 let
-  version = "1.5.18";
+  version = "1.5.20";
 
   sources = {
     x86_64-linux = fetchurl {
       url = "https://github.com/google-antigravity/antigravity-cli/releases/download/${version}/agy_cli_linux_x64.tar.gz";
-      hash = "sha256-pJYHI+2c9bWscu1UHbjfTWJ0F5UmHrk6RoEAbMsj1a0=";
+      hash = "sha256-einVWf7YlkcahG4GcCPu6E5L7WBlTx3QyeAPcGcVZes=";
     };
     aarch64-linux = fetchurl {
       url = "https://github.com/google-antigravity/antigravity-cli/releases/download/${version}/agy_cli_linux_arm64.tar.gz";
+      # TODO: fix this hash
       hash = "sha256-l3mauskboLKbd1mLYvkDuGZGHaF2gCY6GC/vLLeWqw0=";
     };
   };
