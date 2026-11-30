@@ -89,13 +89,4 @@
       dates = [ "weekly" ];
     };
   };
-
-  programs.nh = {
-    enable = true;
-    # Off because nix.gc.automatic above owns garbage collection; the nh module
-    # warns when both are enabled. nix-collect-garbage prunes all profiles
-    # (system and per-user), which is the hygiene nh clean was kept for.
-    clean.enable = false;
-    flake = "/persistent/etc/nixos";
-  };
 }

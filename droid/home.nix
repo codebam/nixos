@@ -303,10 +303,5 @@
         identityFile = "${config.home.homeDirectory}/.ssh/id_ed25519";
       };
     };
-
-    nh = {
-      enable = true;
-      flake = "${config.home.homeDirectory}/nixos";
-    };
   };
 }
