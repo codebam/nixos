@@ -34,9 +34,8 @@ rec {
   ssg = pkgs.callPackage ./ssg.nix { };
 
   # Google's Antigravity CLI (`agy`). Closed-source Go binary from the
-  # upstream release tarballs; this pin carries 1.5.13 while upstream is
-  # 1.5.18, so the derivation pins the newer release. See
-  # pkgs/antigravity-cli.nix.
+  # upstream release tarballs; the derivation tracks the upstream release
+  # directly rather than a nixpkgs pin. See pkgs/antigravity-cli.nix.
   antigravity-cli = pkgs.callPackage ./antigravity-cli.nix { };
 
   # Zero-dependency C++23 CLI + MCP server that hands coding agents a ranked,

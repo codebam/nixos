@@ -5,10 +5,10 @@
 # So this fetches the release tarballs, the same artifact the official
 # install.sh drops in ~/.local/bin, and packages them the way nixpkgs does.
 #
-# The pin carries antigravity-cli 1.5.13; this follows upstream 1.5.18 for the
-# reason pkgs/qwen-code.nix does -- the closed binary ships fixes that are
-# worth more than waiting for a nixpkgs bump. The release assets are
-# version-addressed, so unlike the nixpkgs recipe (which walks the GCS
+# nixpkgs carries an older antigravity-cli; this tracks the upstream release
+# directly for the reason pkgs/qwen-code.nix does -- the closed binary ships
+# fixes that are worth more than waiting for a nixpkgs bump. The release assets
+# are version-addressed, so unlike the nixpkgs recipe (which walks the GCS
 # `latest` manifest for a build id) a bump here only moves `version` and the
 # two hashes.
 #
@@ -26,17 +26,16 @@
   autoPatchelfHook,
 }:
 let
-  version = "1.5.20";
+  version = "1.5.21";
 
   sources = {
     x86_64-linux = fetchurl {
       url = "https://github.com/google-antigravity/antigravity-cli/releases/download/${version}/agy_cli_linux_x64.tar.gz";
-      hash = "sha256-einVWf7YlkcahG4GcCPu6E5L7WBlTx3QyeAPcGcVZes=";
+      hash = "sha256-RcmSrHoIR1/olaT8fLuGX2LYRUAn8vUXSlkCxGIbQms=";
     };
     aarch64-linux = fetchurl {
       url = "https://github.com/google-antigravity/antigravity-cli/releases/download/${version}/agy_cli_linux_arm64.tar.gz";
-      # TODO: fix this hash
-      hash = "sha256-l3mauskboLKbd1mLYvkDuGZGHaF2gCY6GC/vLLeWqw0=";
+      hash = "sha256-4S0bJuDaABCw/hqD9ZNOOjNb4ofNkJEo+B2R7LBHNAA=";
     };
   };
 in
