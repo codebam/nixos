@@ -27,7 +27,7 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "cf";
-  version = "1.0.0-rc.1";
+  version = "1.0.0-rc.7";
 
   # cf is pre-1.0 and publishes often. When bumping: regenerate
   # pkgs/cf/package-lock.json from the new tarball (drop devDependencies as
@@ -36,7 +36,7 @@ buildNpmPackage (finalAttrs: {
   # hash-mismatch message for the npm-deps one).
   src = fetchzip {
     url = "https://registry.npmjs.org/cf/-/cf-${finalAttrs.version}.tgz";
-    hash = "sha256-bz6pc+ZXwKhd7CD3Vt815DzsoPCuSkEs2PA8GWK76zA=";
+    hash = "sha256-OdgBDGEVjpgNZsIQmspaUO+zGTtqPS1cG3vZxlj4JfA=";
   };
 
   # buildNpmPackage forwards postPatch to fetchNpmDeps but not nativeBuildInputs,
@@ -47,7 +47,7 @@ buildNpmPackage (finalAttrs: {
     inherit (finalAttrs) src;
     nativeBuildInputs = [ nodejs ];
     postPatch = patchManifest;
-    hash = "sha256-YT/5zHan8Zvw/6bwSdMBgc3LWto7L4C/2oSCfireHzs=";
+    hash = "sha256-vUObadGBxU13JNbOu+97gagsvEatVvzS2Wv64ViQrBc=";
   };
 
   postPatch = patchManifest;
