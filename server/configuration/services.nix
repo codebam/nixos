@@ -39,7 +39,14 @@
       # Open UDP 41641 on a public VPS so Tailscale establishes direct WireGuard
       # tunnels instead of relaying through DERP.
       openFirewall = true;
-      useRoutingFeatures = "client";
+      # "both", not "client": this host relays for the tailnet as a subnet
+      # router/exit node, and only "server"/"both" make the module enable
+      # IPv4 and IPv6 forwarding (net.*.conf.all.forwarding) at boot. It is
+      # still a tailnet client too -- MagicDNS, Serve -- hence "both" rather
+      # than bare "server". Forwarding alone is not enough to serve: routes
+      # and exit-node status are still advertised with `tailscale set
+      # --advertise-routes=...` / `--advertise-exit-node`.
+      useRoutingFeatures = "both";
       extraSetFlags = [ "--operator=codebam" ];
     };
 

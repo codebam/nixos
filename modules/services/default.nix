@@ -39,8 +39,9 @@
     tailscale = {
       enable = true;
       # Client-only by default: subnet-router/exit-node ("both") plus
-      # an open firewall hole belongs on the desktop alone, which
-      # overrides these in desktop/configuration/networking.nix.
+      # an open firewall hole belongs only on the hosts that relay for the
+      # tailnet -- the desktop (desktop/configuration/networking.nix) and the
+      # server (server/configuration/services.nix) override these.
       # Leaving "both" on the laptop/Deck needlessly exposes UDP 41641
       # on whatever WAN they sit behind.
       openFirewall = lib.mkDefault false;
