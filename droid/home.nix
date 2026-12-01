@@ -131,10 +131,12 @@
         $env.config = {
          show_banner: false,
         }
+        # Never append /usr/bin/env: it is a file, not a directory, and a
+        # non-directory PATH entry makes a child-process spawn that resolves a
+        # missing command past it fail with ENOTDIR instead of ENOENT.
         $env.PATH = ($env.PATH |
         split row (char esep) |
-        prepend ${config.home.homeDirectory}/.local/bin |
-        append /usr/bin/env
+        prepend ${config.home.homeDirectory}/.local/bin
         )
       '';
     };
