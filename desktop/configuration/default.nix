@@ -3,7 +3,6 @@
     ../hardware-configuration.nix
     ./sops.nix
     ./boot.nix
-    ./codedash.nix
     ./cloudflared.nix
     ./environment.nix
     ./flaresolverr.nix

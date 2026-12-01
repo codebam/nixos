@@ -93,26 +93,6 @@
         "type": "github"
       }
     },
-    "codedash": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795904811,
-        "narHash": "sha256-8N6q4a5ibfNk4beafj4IeEFcyKll4q2ZCYlUKoqRw9g=",
-        "owner": "codebam",
-        "repo": "codedash",
-        "rev": "1840bdaa5299701ba0c27b6d58832fa833eff413",
-        "type": "github"
-      },
-      "original": {
-        "owner": "codebam",
-        "repo": "codedash",
-        "type": "github"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1793836618,
@@ -468,7 +448,6 @@
     "root": {
       "inputs": {
         "chaotic": "chaotic",
-        "codedash": "codedash",
         "disko": "disko",
         "home-manager": "home-manager",
         "lanzaboote": "lanzaboote",
