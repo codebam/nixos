@@ -10,9 +10,9 @@ broader file is dropped before a more specific one when the budget is hit.
 
 ## Hard rules
 
-- **Never switch, boot, or test the system.** Do not run `nh os switch`,
-  `nixos-rebuild switch`, `nixos-rebuild boot`, or `nixos-rebuild test`.
-  Build and report; activation is the human's call.
+- **Never switch, boot, or test the system.** Do not run `nixos-rebuild switch`,
+  `nixos-rebuild boot`, or `nixos-rebuild test`, directly or through any
+  wrapper. Build and report; activation is the human's call.
 - **Verify with a build before claiming success.** Evaluate and build a host
   without activating it:
   `nixos-rebuild build --flake .#nixos-desktop` (also `.#nixos-laptop`,
