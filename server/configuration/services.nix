@@ -43,11 +43,17 @@
       # router/exit node, and only "server"/"both" make the module enable
       # IPv4 and IPv6 forwarding (net.*.conf.all.forwarding) at boot. It is
       # still a tailnet client too -- MagicDNS, Serve -- hence "both" rather
-      # than bare "server". Forwarding alone is not enough to serve: routes
-      # and exit-node status are still advertised with `tailscale set
-      # --advertise-routes=...` / `--advertise-exit-node`.
+      # than bare "server".
       useRoutingFeatures = "both";
-      extraSetFlags = [ "--operator=codebam" ];
+      # Forwarding alone does not make the host serve: the advertisement is a
+      # tailscaled pref that otherwise lives only in /var/lib/tailscale, so a
+      # reprovision from the Netcup image would silently drop it. Declaring it
+      # here makes the module run `tailscale set` in a oneshot after tailscaled
+      # starts. --operator lets user codebam drive the CLI without root.
+      extraSetFlags = [
+        "--operator=codebam"
+        "--advertise-exit-node"
+      ];
     };
 
     networkd-dispatcher = {
