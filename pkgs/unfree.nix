@@ -7,6 +7,7 @@
   "claude-code"
   "discord"
   "discord-unwrapped"
+  "epic-games-launcher"
   "google-chrome"
   "google-chrome-unstable"
   "libretro-fbneo"

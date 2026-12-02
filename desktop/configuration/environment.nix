@@ -29,6 +29,7 @@
   # only ever used inside a project. `nix develop` in this flake already
   # provides the Nix ones; anything else belongs in that project's own shell.
   environment.systemPackages = [
+    pkgs.epic-games-launcher
     # blender-hip
     # inputs.steel.packages.${pkgs.stdenv.hostPlatform.system}.default
     # inputs.lulu.packages.${pkgs.stdenv.hostPlatform.system}.default
