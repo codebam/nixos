@@ -155,6 +155,13 @@ _:
         owner = "codebam";
         mode = "0400";
       };
+      # Bearer token for quflip.codebam.ca (IBM Quantum randomness pool). The
+      # `usplit` wrapper in home/home.nix reads this file at runtime and exports
+      # it as QUFLIP_API_KEY.
+      quflip-api-key = {
+        owner = "codebam";
+        mode = "0400";
+      };
       # Root and codebam password hashes live here so they are not
       # committed as plaintext. Same hashes as before (no rotation, per
       # owner request); wired via hashedPasswordFile in users.nix below.

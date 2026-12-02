@@ -151,6 +151,11 @@ rec {
   # pkgs/qwen-code-desktop.nix.
   qwen-code-desktop = pkgs.callPackage ./qwen-code-desktop.nix { inherit qwen-code; };
 
+  # Personal quantum Universe Splitter CLI (github:codebam/usplit). home/home.nix
+  # wraps the binary so QUFLIP_API_KEY is read from /run/secrets/quflip-api-key
+  # at runtime rather than baked into the store.
+  usplit = pkgs.callPackage ./usplit.nix { };
+
   # Polarium Code desktop app. The vendor ships only an AppImage and gates the
   # download behind an account, so there is no URL to pin a hash against:
   # pkgs/polariumcode wraps the AppImage kept at ~/Downloads and extracts it to

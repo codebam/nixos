@@ -74,6 +74,20 @@ let
       exec python3 ${../wallpapers/oled/oled-cycle} --pool ${../wallpapers/oled/pool} "$@"
     '';
   };
+
+  # Personal quantum Universe Splitter CLI (pkgs/usplit.nix). Loads
+  # QUFLIP_API_KEY from the sops-nix secret at runtime when unset, so the token
+  # never enters the store and hosts without sops still evaluate cleanly.
+  usplit-wrapped = pkgs.writeShellApplication {
+    name = "usplit";
+    text = ''
+      if [ -z "''${QUFLIP_API_KEY:-}" ] && [ -r /run/secrets/quflip-api-key ]; then
+        QUFLIP_API_KEY="$(< /run/secrets/quflip-api-key)"
+        export QUFLIP_API_KEY
+      fi
+      exec ${pkgs.usplit}/bin/usplit "$@"
+    '';
+  };
 in
 {
   home = {
@@ -178,6 +192,7 @@ in
       # frames are dark, and rotating them is what keeps any one region of an
       # OLED from holding the light for hours.
       oled-cycle
+      usplit-wrapped
 
       # Bound to a tmux popup in home/shell-common.nix by store path; on PATH
       # as well, since the same table is worth having in a plain shell.

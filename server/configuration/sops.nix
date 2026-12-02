@@ -35,6 +35,7 @@ in
       nanogpt-api-key = agentSecret;
       email-api-key = agentSecret;
       google-calendar-oauth = agentSecret;
+      quflip-api-key = agentSecret;
     };
   };
 }
