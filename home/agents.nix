@@ -2355,6 +2355,11 @@ let
   # and interpolated into the dsh, pi and opencode global AGENTS.md below.
   commitTrailer = import ./commit-trailer.nix;
 
+  # The follow-through rule (home/follow-through.nix): one text shared by the
+  # dsh, pi, opencode and qwen global instruction files, so the default --
+  # verify, commit atomically, push, deploy after CI -- cannot drift per harness.
+  followThrough = import ./follow-through.nix;
+
   # The guidance block `zg --install` writes, copied verbatim from its 0.3.1
   # Qwen/Pi output (0.3.1 dropped the opencode install target). The mcp__ names
   # it cites are what Qwen Code and pi-mcp-adapter >= 2.32 register; opencode's
@@ -3310,6 +3315,8 @@ in
       # extensions. Point a fresh machine at this config without installing it and
       # pi is handed instructions for a tool it does not have.
       ".pi/agent/AGENTS.md".text = ''
+        ${followThrough.guidance}
+
         <!-- ZVEC_GREP_START -->
         ## zvec-grep is an MCP server here, not a tool list
 
@@ -3369,6 +3376,8 @@ in
       # edits go through this flake, and a hand-written copy appearing first
       # fails activation loudly rather than being clobbered.
       ".qwen/QWEN.md".text = ''
+        ${followThrough.guidance}
+
         <!-- ZVEC_GREP_START -->
         ## zvec-grep is a deferred MCP tool here
 
@@ -3405,6 +3414,8 @@ in
       # which a read-only store symlink would break; merge this binding in if it
       # ever stops being edited there.
       ".dsh/AGENTS.md".text = ''
+        ${followThrough.guidance}
+
         # Tooling
         * Ephemeral Nix tools: prefer `nix shell nixpkgs#<pkg>… -c <cmd>` or `nix run nixpkgs#<pkg> -- …` when
           the package is known; use `, <cmd>` only as the binary-name fallback. No install requests for
@@ -3861,6 +3872,8 @@ in
       # client's server instructions fail to load (the bridge's scoped-token
       # mode drops them).
       "opencode/AGENTS.md".text = ''
+        ${followThrough.guidance}
+
         <!-- EMAIL_START -->
         ${emailMcp.policy}
 
