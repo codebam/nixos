@@ -72,9 +72,6 @@
       url = "github:peteonrails/voxtype/v1.3.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Pinned to v0.8.0 (update deliberately: declarative flatpak module
-    # imported for nixos-desktop only; bump + rebuild desktop to verify).
-    nix-flatpak.url = "github:gmodena/nix-flatpak/v0.8.0";
   };
 
   outputs =
@@ -274,7 +271,6 @@
         nixos-desktop = mkNixosSystem {
           system = "x86_64-linux";
           extraModules = [
-            inputs.nix-flatpak.nixosModules.nix-flatpak
             ./desktop/configuration
             ./desktop-laptop/configuration
             {

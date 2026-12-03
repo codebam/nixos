@@ -62,6 +62,7 @@
           );
       };
     })
+    pkgs.heroic
     # blender-hip
     # inputs.steel.packages.${pkgs.stdenv.hostPlatform.system}.default
     # inputs.lulu.packages.${pkgs.stdenv.hostPlatform.system}.default

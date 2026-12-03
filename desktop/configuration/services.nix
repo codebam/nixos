@@ -305,19 +305,6 @@ in
     # modules/system/nixpkgs.nix.
     scx-loader.enable = lib.mkForce true;
 
-    # Declarative system-wide Flatpaks (nix-flatpak is imported for
-    # nixos-desktop only in flake.nix; services.flatpak.enable is shared in
-    # modules/services/default.nix). Flathub is configured by default, and
-    # /var/lib/flatpak + ~/.var are preserved across the root wipe.
-    flatpak = {
-      packages = [
-        "com.heroicgameslauncher.hgl"
-      ];
-      # Keep declared Flatpaks on the latest Flathub release via the weekly
-      # timer rather than slowing down every nixos-rebuild switch.
-      update.auto.enable = true;
-    };
-
     # Every admin UI below binds loopback and is reached only through nginx.
     #
     # openFirewall = false was never the control it looked like: these used to
