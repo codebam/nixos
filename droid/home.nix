@@ -230,7 +230,7 @@
       # material and nothing to sign with.
       settings = {
         user = {
-          email = "codebam@riseup.net";
+          email = "sean@seanbehan.ca";
           name = "Sean Behan";
         };
         pull = {

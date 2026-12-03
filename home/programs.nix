@@ -547,7 +547,7 @@
       settings = {
         gpg.program = "${pkgs.sq-git-gpg}/bin/sq-git-gpg";
         user = {
-          email = "codebam@riseup.net";
+          email = "sean@seanbehan.ca";
           name = "Sean Behan";
         };
         pull = {
