@@ -17,7 +17,7 @@ _:
         speedFactor = 10;
         supportedFeatures = [ "big-parallel" ];
         sshUser = "codebam";
-        sshKey = "/home/codebam/.ssh/id_ed25519";
+        sshKey = "/home/codebam/.ssh/id_mldsa44_ed25519";
       }
     ];
   };
