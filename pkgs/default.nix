@@ -156,9 +156,6 @@ rec {
   # at runtime rather than baked into the store.
   usplit = pkgs.callPackage ./usplit.nix { };
 
-  # Official native Linux Epic Games Launcher (.deb from Epic's EGLv2 CDN).
-  epic-games-launcher = pkgs.callPackage ./epic-games-launcher.nix { };
-
   # Polarium Code desktop app. The vendor ships only an AppImage and gates the
   # download behind an account, so there is no URL to pin a hash against:
   # pkgs/polariumcode wraps the AppImage kept at ~/Downloads and extracts it to

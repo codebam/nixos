@@ -8,7 +8,6 @@
   "discord"
   "discord-unwrapped"
   "epic-games-launcher"
-  "epic-games-launcher-unwrapped"
   "google-chrome"
   "google-chrome-unstable"
   "libretro-fbneo"
