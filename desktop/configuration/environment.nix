@@ -29,7 +29,20 @@
   # only ever used inside a project. `nix develop` in this flake already
   # provides the Nix ones; anything else belongs in that project's own shell.
   environment.systemPackages = [
-    pkgs.epic-games-launcher
+    # Inside appimageTools' bwrap sandbox, udev netlink events do not reliably
+    # reach SDL2/GE-Proton; SDL_JOYSTICK_DISABLE_UDEV=1 (same workaround as
+    # nixpkgs' steam wrapper) makes SDL2 discover /dev/input via inotify, and
+    # PROTON_ENABLE_HIDRAW=1 exposes hidraw controllers (e.g. 8BitDo Ultimate 2C).
+    (pkgs.symlinkJoin {
+      name = "epic-games-launcher";
+      paths = [ pkgs.epic-games-launcher ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        wrapProgram "$out/bin/epic-games-launcher" \
+          --set-default SDL_JOYSTICK_DISABLE_UDEV 1 \
+          --set-default PROTON_ENABLE_HIDRAW 1
+      '';
+    })
     # blender-hip
     # inputs.steel.packages.${pkgs.stdenv.hostPlatform.system}.default
     # inputs.lulu.packages.${pkgs.stdenv.hostPlatform.system}.default

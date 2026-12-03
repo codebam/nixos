@@ -92,12 +92,18 @@
     speechd.enable = lib.mkForce false;
     udev = {
       packages = with pkgs; [
+        game-devices-udev-rules
         yubikey-personalization
       ];
       extraRules = ''
         # uaccess alone grants the seat's active user; an explicit
         # MODE was redundant with the tag's dynamic ACL.
         KERNEL=="ntsync", TAG+="uaccess"
+
+        # 8BitDo controllers (including Ultimate 2C over USB/2.4GHz and Bluetooth):
+        # grant hidraw access so Wine/GE-Proton's hidraw/SDL2 backend sees them.
+        KERNEL=="hidraw*", ATTRS{idVendor}=="2dc8", MODE="0660", TAG+="uaccess"
+        KERNEL=="hidraw*", KERNELS=="*2DC8:*", MODE="0660", TAG+="uaccess"
 
         # MelGeek Made68 Ultra
         SUBSYSTEM=="usb", ATTR{idVendor}=="1f3a", ATTR{idProduct}=="efe8", TAG+="uaccess"
