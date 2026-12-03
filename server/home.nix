@@ -312,7 +312,7 @@
     git = {
       enable = true;
       signing = {
-        key = "A99B4B2B049B60D7E59335734D0DF13854F7490CCDC20CC8FDA3128AE9A28A7C";
+        key = "43C242DE8B4C534E3F45E854769D7C283219223DD07F2AD1FFDBE23D40C84C17";
         signByDefault = true;
       };
       settings = {
