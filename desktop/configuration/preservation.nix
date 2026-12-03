@@ -43,6 +43,11 @@ in
           user = "acme";
           group = "nginx";
         }
+        # Easy Anti-Cheat Linux v2 installer copies its updatable binary to
+        # /usr/local/bin/easyanticheat_eos and checks its own unit files in
+        # /usr/lib/systemd/system to decide whether the service is installed.
+        "/usr/local/bin"
+        "/usr/lib/systemd/system"
       ];
       users = {
         codebam = {
@@ -133,6 +138,10 @@ in
             }
             {
               directory = ".local/share/com.epicgames.eglv2";
+              mode = "0700";
+            }
+            {
+              directory = ".local/share/Epic";
               mode = "0700";
             }
           ];
