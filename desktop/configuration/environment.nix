@@ -29,19 +29,26 @@
   # only ever used inside a project. `nix develop` in this flake already
   # provides the Nix ones; anything else belongs in that project's own shell.
   environment.systemPackages = [
-    # Inside appimageTools' bwrap sandbox, udev netlink events do not reliably
-    # reach SDL2/GE-Proton; SDL_JOYSTICK_DISABLE_UDEV=1 (same workaround as
-    # nixpkgs' steam wrapper) makes SDL2 discover /dev/input via inotify, and
-    # PROTON_ENABLE_HIDRAW=1 exposes hidraw controllers (e.g. 8BitDo Ultimate 2C).
-    (pkgs.symlinkJoin {
-      name = "epic-games-launcher";
-      paths = [ pkgs.epic-games-launcher ];
-      nativeBuildInputs = [ pkgs.makeWrapper ];
-      postBuild = ''
-        wrapProgram "$out/bin/epic-games-launcher" \
-          --set-default SDL_JOYSTICK_DISABLE_UDEV 1 \
-          --set-default PROTON_ENABLE_HIDRAW 1
-      '';
+    # GE-Proton10-34's winebus SDL backend dynamically loads libSDL3.so.0
+    # ("Failed loading SDL3 library"), which appimageTools' default FHS env and
+    # chaotic-nyx's epic-games-launcher omit, causing evdev/xpad controllers
+    # (like the 8BitDo Ultimate 2C) to be deferred to SDL and dropped.
+    # SDL_JOYSTICK_DISABLE_UDEV=1 matches nixpkgs' steam wrapper so SDL3
+    # discovers /dev/input via inotify inside bwrap.
+    (pkgs.epic-games-launcher.override {
+      appimageTools = pkgs.appimageTools // {
+        wrapType2 =
+          args:
+          pkgs.appimageTools.wrapType2 (
+            args
+            // {
+              extraPkgs = p: (args.extraPkgs or (_: [ ]) p) ++ [ p.sdl3 ];
+              extraProfile = (args.extraProfile or "") + ''
+                export SDL_JOYSTICK_DISABLE_UDEV=1
+              '';
+            }
+          );
+      };
     })
     # blender-hip
     # inputs.steel.packages.${pkgs.stdenv.hostPlatform.system}.default
