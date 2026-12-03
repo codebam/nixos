@@ -124,6 +124,17 @@ in
               directory = ".config/google-chrome-ytmusic";
               mode = "0700";
             }
+            # Epic Games Launcher (EGLv2 / Tauri): account tokens, settings,
+            # installed-game manifests, downloaded GE-Proton runtime, and Wine
+            # compatdata prefixes.
+            {
+              directory = ".config/com.epicgames.eglv2";
+              mode = "0700";
+            }
+            {
+              directory = ".local/share/com.epicgames.eglv2";
+              mode = "0700";
+            }
           ];
         };
         makano = {
