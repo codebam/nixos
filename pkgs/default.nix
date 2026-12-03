@@ -138,18 +138,9 @@ rec {
   # pkgs/opencode-desktop-beta.nix.
   opencode-desktop-beta = pkgs.callPackage ./opencode-desktop-beta.nix { };
 
-  # Qwen Code CLI: nixpkgs' package rebuilt at the v0.28.3 release tag (the
-  # pin carries 0.26.7). home/agents.nix wraps this as `qwen`; see
-  # pkgs/qwen-code.nix.
+  # Qwen Code CLI: nixpkgs' package rebuilt from QwenLM/qwen-code main (the
+  # pin carries 0.26.7). See pkgs/qwen-code.nix.
   qwen-code = pkgs.callPackage ./qwen-code.nix { base = prev.qwen-code; };
-
-  # Qwen Code Desktop: the Tauri shell from the desktop-v<version> release
-  # line, built from source against nixpkgs' WebKitGTK with a runtime
-  # assembled from this set's own qwen-code (inherit, so the standalone
-  # packages output does not fall back to nixpkgs' older CLI).
-  # home/agents.nix wraps it with the shared agent keys; see
-  # pkgs/qwen-code-desktop.nix.
-  qwen-code-desktop = pkgs.callPackage ./qwen-code-desktop.nix { inherit qwen-code; };
 
   # Personal quantum Universe Splitter CLI (github:codebam/usplit). home/home.nix
   # wraps the binary so QUFLIP_API_KEY is read from /run/secrets/quflip-api-key

@@ -7,13 +7,11 @@
 
 stdenvNoCC.mkDerivation {
   pname = "dsh-tool-nu";
-  version = "0.1.0";
+  version = "0.1.0-unstable-2026-09-16";
 
   # @codebam/dsh-tool-nu is published to npm from its own repository; this
   # host pins the reviewed revision so the profile copies exactly the plugin
-  # sources it was tested with. The hash is the tag's unpacked-tree hash
-  # (nix-prefetch-url --unpack, converted to SRI) and was precomputed from the
-  # pushed v0.1.0 tag.
+  # sources it was tested with.
   #
   # Known gap after the dsh 0.2.x bump: v0.1.0 was written against the
   # 0.1.6-alpha.2 ctx.shell seam, and 0.1.7-alpha.1 replaced its
@@ -25,8 +23,8 @@ stdenvNoCC.mkDerivation {
   src = fetchFromGitHub {
     owner = "codebam";
     repo = "dsh-tool-nu";
-    rev = "v0.1.0";
-    hash = "sha256-ojc6O8Ai/r+f1fS5IQc8BoMsmk8/BqOD9WbWTxRLP7c=";
+    rev = "ed1e7b774d31124fcf19988a05d7c57567b3dc34";
+    hash = "sha256-XNji7DfklojaFBFO+ptoBfaQDmVlrapRADwYtkcynK0=";
   };
 
   nativeBuildInputs = [ nodejs ];

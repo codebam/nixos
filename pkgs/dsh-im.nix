@@ -15,11 +15,11 @@
 
 buildNpmPackage (finalAttrs: {
   pname = "dsh-im";
-  version = "5.10.0";
+  version = "5.11.0";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/@xmanrui/dsh-im/-/dsh-im-${finalAttrs.version}.tgz";
-    hash = "sha256-6VGGds9X5K+I/For9Mwtg4BzxXndwMb9JW5yuogznyU=";
+    hash = "sha256-IMK+FISIx/nRveVPVQhtR52OKuz9UDm1TymPCqhLXOg=";
   };
   sourceRoot = "package";
 
@@ -27,7 +27,7 @@ buildNpmPackage (finalAttrs: {
     cp ${./dsh-im/package-lock.json} package-lock.json
   '';
 
-  npmDepsHash = "sha256-xSAx2Bl7SGC/viW9ZUoTmlMgp9YbTNEU+VIJv1YchgM=";
+  npmDepsHash = "sha256-k49iWb4tOkcoR9cl6NZj7cdOQXLUPs6/6/+nkoDF2ys=";
 
   # lib/ is prebuilt; the package's build script is for source checkouts.
   dontNpmBuild = true;

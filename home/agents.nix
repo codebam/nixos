@@ -1543,13 +1543,12 @@ let
     '';
   };
 
-  # qwen, qwen-code-desktop and pi are no longer installed, so the credential
-  # wrappers that used to sit here are gone with them. The derivations stay
-  # (pkgs/qwen-code.nix and pkgs/qwen-code-desktop.nix for the first two,
-  # nixpkgs' pi-coding-agent for the third) and so does everything declared
-  # around them -- the catalogs, ~/.qwen/settings.json and ~/.pi settings
-  # merges, the MCP rows, the secrets. Re-installing is a wrapper here plus a
-  # home.packages line below; nothing else has to come back.
+  # qwen and pi are no longer installed, so the credential wrappers that used to
+  # sit here are gone with them. The derivations stay (pkgs/qwen-code.nix and
+  # nixpkgs' pi-coding-agent) and so does everything declared around them --
+  # the catalogs, ~/.qwen/settings.json and ~/.pi settings merges, the MCP rows,
+  # the secrets. Re-installing is a wrapper here plus a home.packages line
+  # below; nothing else has to come back.
 
   # DeepSeek Harness (`dsh`), packaged in pkgs/dsh.nix. Wrapped with loadDshKey
   # for the same reason as opencode and pi: its llm-pi-ai `opencode-go` routes

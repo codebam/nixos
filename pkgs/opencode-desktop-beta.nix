@@ -21,16 +21,16 @@
 let
   inherit (stdenv.hostPlatform) system;
 
-  version = "2.2.7";
+  version = "2.4.4";
 
   variants = {
     "x86_64-linux" = {
       appimageName = "linux-x86_64";
-      hash = "sha256-ilRwn95uWWSXBZ+rYWK1Ix7fJu1hL/HSPQsdUXgo/tA=";
+      hash = "sha256-681Bs+n5MeaCQrnrhw/x1YiDAVuLDOGLOfdnpuFwmYE=";
     };
     "aarch64-linux" = {
       appimageName = "linux-arm64";
-      hash = "sha256-7kkXFwxSh0FtsOW153V2clotVOKsZfMCr/3DIiqkTgU=";
+      hash = "sha256-qrkbv4Ft4ItxIrP4bupDjYh9XD5Qp4HAJjn3FJZ+arw=";
     };
   };
 

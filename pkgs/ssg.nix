@@ -6,15 +6,15 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "ssg";
-  version = "1.1.9";
+  version = "1.2.2";
 
   # The npm package @sigmashake/ssg-linux-x64 lags the release channel (1.1.8
   # at the time of writing), while the vendor's CLI CDN carries the stable
-  # pointer and the current 1.1.9 artifact. The tarball root is `./ssg` plus
-  # `./public/`, not the npm package's `bin/` layout.
+  # pointer and the current 1.2.2 artifact. The tarball root is `./ssg`,
+  # not the npm package's `bin/` layout.
   src = fetchurl {
     url = "https://download.sigmashake.com/cli/${finalAttrs.version}/ssg-linux-x64.tar.gz";
-    hash = "sha256-NTBSdf0TAR74VmLsmdxH+zqmhW9bX0V4Z4ND6AX00VY=";
+    hash = "sha256-C+yCZ9L2pYhdnYXMgy6lSQcfkpZhT/gONR6FLJU//8g=";
   };
 
   sourceRoot = ".";
@@ -30,7 +30,6 @@ stdenv.mkDerivation (finalAttrs: {
     runHook preInstall
 
     install -Dm755 ssg $out/bin/ssg
-    cp -R public $out/bin/public
 
     runHook postInstall
   '';

@@ -14,7 +14,7 @@
 
 let
   pname = "dsh";
-  version = "0.2.2-rc.5";
+  version = "0.2.3-alpha.3";
 
   # 0.2.2-rc.2's GitHub release is out, but the manual `Release publish (dsh)`
   # workflow that uploads its tarballs to npm had not run when this pin was
@@ -27,20 +27,20 @@ let
   # the commit is what it points at. Bumping the version means re-deriving four
   # hashes: src, pnpmDeps, and the install outputHash below; build each with an
   # empty hash and copy the "got: sha256-..." value out of the mismatch.
-  rev = "9c2670d3bce5275e0d1610272958121af87787bb";
+  rev = "841f76d3c51966375ebed9b25512ebce4ac02079";
 
   src = fetchFromGitHub {
     owner = "deepseek-ai";
     repo = "deepseek-harness";
     inherit rev;
-    hash = "sha256-ZfFJfeLcPNOV8UPezxJOvDiwxyFAf5QUuZ7LywSiseY=";
+    hash = "sha256-WNu1bNrifAeabphYwpQvRVq6VTvhKTXB86RzCY0DtTI=";
   };
 
   pnpmDeps = fetchPnpmDeps {
     inherit pname version src;
     pnpm = pnpm_11;
     fetcherVersion = 5;
-    hash = "sha256-8GQ1IYvDx7FTlZCgYRZHomjDMZ8kJCK4BqIy1QAiG8Y=";
+    hash = "sha256-pTAZhFtttSHOBtEriLeexPdNPp37j4hQc5wJyEo4n+0=";
   };
 
   # The upstream release-publish workflow's `pack` job, reproduced: build the
@@ -130,7 +130,7 @@ let
       # so a later rebuild resolves the same versions even after upstream
       # publishes newer releases; without it the fixed-output hash would drift.
       ( cd app && npm install --omit=dev --ignore-scripts --no-audit --no-fund --package-lock=false \
-          --before=2026-11-23T00:00:00.000Z )
+          --before=2026-12-03T00:00:00.000Z )
 
       runHook postBuild
     '';
@@ -155,7 +155,7 @@ let
 
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-9b9+u7rbTbDjZXQZFPf3zlF2XBthyviwIHiKw/sirz4=";
+    outputHash = "sha256-DXUjnp/9frysXg2gp6w8h/Q3bCKwU9jGqHUY8vSFZ9E=";
 
     meta.description = "Installed npm tree for dsh ${version}";
   };

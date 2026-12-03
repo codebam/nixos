@@ -7,18 +7,16 @@
 
 stdenvNoCC.mkDerivation {
   pname = "dsh-tool-viewport";
-  version = "0.3.0";
+  version = "0.3.0-unstable-2026-11-25";
 
   # @codebam/dsh-tool-viewport is published from its own repository; this
   # host pins the reviewed revision so the profile copies exactly the plugin
-  # sources it was tested with. The hash is the tag's unpacked-tree hash
-  # (nix-prefetch-url --unpack, converted to SRI), precomputed from the
-  # pushed v0.3.0 tag.
+  # sources it was tested with.
   src = fetchFromGitHub {
     owner = "codebam";
     repo = "dsh-tool-viewport";
-    rev = "v0.3.0";
-    hash = "sha256-zbcYrIi65ZB/8m+CEnViqcbgpFru+oMyxavJgA0SwVE=";
+    rev = "d8fec751fc9e32389a8566e4ac1ba8c5e05a2a08";
+    hash = "sha256-nk+jrJwr8rxz8aArvWW0Z5MJJ9e3LmLHqjT3/yRCCYQ=";
   };
 
   nativeBuildInputs = [ nodejs ];

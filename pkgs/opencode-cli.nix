@@ -13,12 +13,12 @@ let
   variants = {
     "x86_64-linux" = {
       npmName = "linux-x64";
-      hash = "sha256-hFRo41qlorV0lFoLlmdeZMYE9Sec7ZqnJFBo2MC29rs=";
-      baselineHash = "sha256-5Wfc2xMQ3K5ORCB34NUI4QqAwbmWExoE3JuXjN0m5c0=";
+      hash = "sha256-GZ9/7fXYZ4TSFDodIxWjjdHx+YQxrKwsr5bgE5H+0lE=";
+      baselineHash = "sha256-Du0QWuYFeZCkaNp+NI8x076baK3LmP56rkiubf49RYI=";
     };
     "aarch64-linux" = {
       npmName = "linux-arm64";
-      hash = "sha256-kak3Ep79ro64wMUBiuUz+fNRF/Jv/ZpNH3pfnaHmkwY=";
+      hash = "sha256-RC99pR6Bzo5WowBkUuWh3W2c/fAFfglAI7vAyXjATUU=";
     };
   };
 
@@ -29,7 +29,7 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "opencode-cli";
-  version = "2.3.2";
+  version = "2.4.4";
 
   # The @opencode/cli npm wrapper (upstream command: `opencode`, with an
   # `opencode2` alias) ships no runnable code: bin/opencode.exe is a stub and

@@ -5,15 +5,15 @@
   cmake,
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation {
   pname = "ripwire";
-  version = "0.6.10";
+  version = "0.7.0-unstable-2026-12-02";
 
   src = fetchFromGitHub {
     owner = "redhat-et";
     repo = "ripwire";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-vvOEqwRIgXM/HeoDsCnvdxH+h2zvAokjuHxl7z2ET/w=";
+    rev = "f75c4b4b713def71bf693c360f4288401319c08d";
+    hash = "sha256-EmP1GhPVtf0k/bZiEc9ZpQUSB6+VkOkYMcrxE4BkZbE=";
   };
 
   nativeBuildInputs = [ cmake ];
@@ -57,4 +57,4 @@ stdenv.mkDerivation (finalAttrs: {
     mainProgram = "ripwire";
     platforms = lib.platforms.unix;
   };
-})
+}
