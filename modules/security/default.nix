@@ -1,4 +1,4 @@
-{ lib, ... }: {
+_: {
   # Remote `nixos-rebuild --elevate=run0` runs `systemd-run --uid=0` inside
   # an SSH session, where polkit has no TTY to prompt on. The supported
   # alternative is the target-architecture `polkit-stdin-agent`; ship it in
@@ -14,11 +14,11 @@
       };
     };
 
-    wrappers = {
-      pkexec = {
-        enable = lib.mkForce false;
-      };
-    };
+    # wrappers = {
+    #   pkexec = {
+    #     enable = lib.mkForce false;
+    #   };
+    # };
 
     polkit = {
       enable = true;
