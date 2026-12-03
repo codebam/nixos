@@ -118,6 +118,8 @@ in
     };
 
     packages = with pkgs; [
+      sequoia-sq
+      sq-git-gpg
       (pkgs.writeShellApplication {
         name = "vim";
         runtimeInputs = [ pkgs.helix ];
@@ -308,6 +310,14 @@ in
         vibrance = ${reshade-shaders}/SweetFX/Vibrance.fx
         Vibrance = 0.25
         casSharpness = 0.35
+      '';
+      "sequoia/sq/config.toml".text = ''
+        [encrypt]
+        profile = "rfc9580"
+
+        [key.generate]
+        profile = "rfc9580"
+        cipher-suite = "mldsa65-ed25519"
       '';
     };
   };

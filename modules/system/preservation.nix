@@ -102,6 +102,11 @@ _: {
               mode = "0700";
             }
             {
+              directory = ".local/share/sequoia";
+              mode = "0700";
+            }
+            ".local/share/pgp.cert.d"
+            {
               directory = ".nixops";
               mode = "0700";
             }

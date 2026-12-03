@@ -114,7 +114,7 @@
   programs = {
     git = {
       signing = {
-        key = "0F6D5021A87F92BA";
+        key = "F8236D3232E313FA02B3B20E3A301000B79A874F6A251BCA50465DC981FF86BD";
       };
     };
   };

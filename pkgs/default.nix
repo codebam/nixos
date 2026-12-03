@@ -153,4 +153,21 @@ rec {
   # the user cache at first start (see that file for why it cannot be a plain
   # store fetch).
   polariumcode = pkgs.callPackage ./polariumcode { };
+
+  # Rebuild sequoia-sq against OpenSSL 3.5+ instead of nixpkgs' default Nettle
+  # 3.10 backend so OpenPGP v6 post-quantum algorithms (ML-DSA-65+Ed25519 and
+  # ML-KEM-768+X25519) are enabled. Dev-dependencies hardcode crypto-nettle, so
+  # doCheck is disabled; versionCheckHook still verifies the OpenSSL backend.
+  sequoia-sq = prev.sequoia-sq.overrideAttrs (old: {
+    cargoBuildFlags = (old.cargoBuildFlags or [ ]) ++ [
+      "--no-default-features"
+      "--features"
+      "crypto-openssl,dane-client"
+    ];
+    doCheck = false;
+  });
+
+  # Git gpg.program shim that delegates commit/tag signing and verification to
+  # sequoia-sq (ML-DSA-65+Ed25519) without GnuPG 2.4's gpg-agent.
+  sq-git-gpg = pkgs.callPackage ./sq-git-gpg.nix { inherit sequoia-sq; };
 }

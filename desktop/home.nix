@@ -295,7 +295,7 @@ in
   programs = {
     git = {
       signing = {
-        key = "0271B12CCF0A185B01EB25FA4B1C30CAAB93976B";
+        key = "7F6CDAA6BD43BAA018A4E22846B910441927650EE1659DA9CDB7ABE5E7E675A1";
       };
     };
 

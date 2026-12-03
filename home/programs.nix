@@ -545,6 +545,7 @@
       # signing on here so hosts only name their key.
       signing.signByDefault = true;
       settings = {
+        gpg.program = "${pkgs.sq-git-gpg}/bin/sq-git-gpg";
         user = {
           email = "codebam@riseup.net";
           name = "Sean Behan";

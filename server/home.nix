@@ -88,6 +88,8 @@
 
       agent-overview
       bat
+      sequoia-sq
+      sq-git-gpg
       cloudflared
       dust
       lazygit
@@ -113,7 +115,17 @@
   xdg = {
     enable = true;
     # gh rewrites config.yml on most invocations; force keeps activation from failing.
-    configFile."gh/config.yml".force = true;
+    configFile = {
+      "gh/config.yml".force = true;
+      "sequoia/sq/config.toml".text = ''
+        [encrypt]
+        profile = "rfc9580"
+
+        [key.generate]
+        profile = "rfc9580"
+        cipher-suite = "mldsa65-ed25519"
+      '';
+    };
   };
 
   programs = {
@@ -300,10 +312,11 @@
     git = {
       enable = true;
       signing = {
-        key = "B475B689B9EE5168";
+        key = "A99B4B2B049B60D7E59335734D0DF13854F7490CCDC20CC8FDA3128AE9A28A7C";
         signByDefault = true;
       };
       settings = {
+        gpg.program = "${pkgs.sq-git-gpg}/bin/sq-git-gpg";
         user = {
           email = "codebam@riseup.net";
           name = "Sean Behan";
