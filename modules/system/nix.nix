@@ -2,31 +2,37 @@
 {
   nix = {
     settings = {
-      # The desktop serves its own store over the tailnet
-      # (desktop/configuration/nix-serve.nix). Everything the other two hosts
-      # would otherwise compile -- the chaotic `_git` builds, the viewport
-      # flakes, every override in nixpkgs.nix -- it has already built.
+      # nixos-server is the primary binary cache over the tailnet
+      # (server/configuration/nix-serve.nix), with nixos-desktop as the
+      # secondary tailnet cache (desktop/configuration/nix-serve.nix). Both
+      # sign with the same `nix-serve-key` (`nixos-desktop-1`). Everything a
+      # host would otherwise compile -- local pkgs/, the chaotic `_git` builds,
+      # the viewport flakes -- can be substituted from the tailnet first.
       #
       # `extra-` rather than plain `substituters`: the latter replaces the
       # list, and quietly dropping cache.nixos.org would look like a slow
       # network rather than a config error.
       #
-      # Not on the desktop itself, which would be asking a service on this
-      # machine for paths this machine already has -- and would block on the
-      # connect timeout whenever tailscale is down.
+      # `?priority=25` puts nixos-server ahead of nixos-desktop (nix-serve-ng's
+      # default priority 30) and cache.nixos.org (40). Each cache host omits
+      # itself so it never queries its own store over the tailnet (or blocks on
+      # the connect timeout when tailscale is down).
       #
-      # The tailnet FQDN, not the bare `nixos-desktop`: MagicDNS answers the
-      # short name only via the search domain in resolv.conf, which curl and
-      # getent apply but nix's resolver does not. Nix then times out on it,
-      # `fallback = true` silently drops the cache, and a rebuild that should
-      # substitute becomes a source build -- including the viewport flakes
-      # this cache exists to hand out.
-      extra-substituters = lib.optional (
-        config.networking.hostName != "nixos-desktop"
-      ) "http://nixos-desktop.tail7d7a2.ts.net:5000";
-      extra-trusted-public-keys = lib.optional (
-        config.networking.hostName != "nixos-desktop"
-      ) "nixos-desktop-1:YsdpYxRpYwHAN8WFWJhTU9kC1QWc4OqacfZaPfe/ey8=";
+      # The tailnet FQDNs, not bare hostnames: MagicDNS answers short names
+      # only via the search domain in resolv.conf, which curl and getent apply
+      # but nix's resolver does not. Nix then times out on it, `fallback = true`
+      # silently drops the cache, and a rebuild that should substitute becomes
+      # a source build.
+      extra-substituters =
+        lib.optional (
+          config.networking.hostName != "nixos-server"
+        ) "http://nixos-server.tail7d7a2.ts.net:5000?priority=25"
+        ++ lib.optional (
+          config.networking.hostName != "nixos-desktop"
+        ) "http://nixos-desktop.tail7d7a2.ts.net:5000";
+      extra-trusted-public-keys = [
+        "nixos-desktop-1:YsdpYxRpYwHAN8WFWJhTU9kC1QWc4OqacfZaPfe/ey8="
+      ];
       # A laptop away from the tailnet must fall through to cache.nixos.org
       # rather than stall on every path. Without these two a substituter that
       # is merely unreachable turns a rebuild into a source build.
