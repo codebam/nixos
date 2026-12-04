@@ -915,8 +915,10 @@ in
     # Under llama.cpp's default `--lazy-mode auto`, the 14.1 GB Q5_0 PLE/engram
     # table stays on disk/page cache while the ~20.4 GiB core MoE weights sit
     # on the 7900 XTX. `--no-mmproj-offload` keeps the 903 MB vision projector
-    # off VRAM for compositor + KV slack, and `--sleep-idle-seconds 300`
-    # releases VRAM after 5 min idle so Ollama and games are not starved.
+    # off VRAM, `--parallel 1` avoids allocating 4x DeltaNet recurrent-state
+    # slots, and 128k ctx (`q4_0` KV) leaves ~1.4-1.5 GiB free VRAM with
+    # Viewport + Chrome open (160k with default 4 slots hit 23.6-23.8 GiB /
+    # 24.0 GiB). `--sleep-idle-seconds 300` releases VRAM after 5 min idle.
     llama-cpp = {
       enable = true;
       package = pkgs.llama-cpp-vulkan;
@@ -925,7 +927,8 @@ in
         port = 8080;
         hf-repo = "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M";
         alias = "qwen4-35b-a3b";
-        ctx-size = 163840;
+        ctx-size = 131072;
+        parallel = 1;
         flash-attn = "on";
         cache-type-k = "q4_0";
         cache-type-v = "q4_0";
