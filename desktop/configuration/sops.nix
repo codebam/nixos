@@ -20,6 +20,19 @@ _:
         group = "llama-cpp";
         mode = "0400";
       };
+      # Bearer key enforced by llama-server (--api-key-file) so exposing
+      # 127.0.0.1:8080 through cloudflared requires auth; mounted separately
+      # for llama-cpp and codebam so both stay 0400 without group sharing.
+      llama-cpp-api-key = {
+        key = "llama-api-key";
+        owner = "llama-cpp";
+        group = "llama-cpp";
+        mode = "0400";
+      };
+      llama-api-key = {
+        owner = "codebam";
+        mode = "0400";
+      };
       # One sops key per credential, each mounted as its own file. The agent
       # wrappers (home/agents.nix) read these directly; nothing else
       # reassembles them into a shared environment file.

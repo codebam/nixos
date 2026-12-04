@@ -968,6 +968,7 @@ in
         settings = {
           host = "127.0.0.1";
           port = 8080;
+          api-key-file = config.sops.secrets.llama-cpp-api-key.path;
           models-preset = toString llamaPresets;
           models-max = 1;
         };

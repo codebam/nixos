@@ -35,6 +35,7 @@ let
     # GOOGLE_GENERATIVE_AI_API_KEY is the AI SDK's own spelling.
     GEMINI_API_KEY = "google-aistudio-api-key";
     GOOGLE_GENERATIVE_AI_API_KEY = "google-aistudio-api-key";
+    LLAMA_API_KEY = "llama-api-key";
   };
   secretVarPairs = lib.concatStringsSep " " (
     lib.mapAttrsToList (name: secret: "${name}:${secret}") secretVars
@@ -2137,7 +2138,7 @@ let
       # reasoning_effort in {off, low, high, xhigh}.
       llama-cpp = {
         api = "openai-completions";
-        apiKey = "llama-cpp";
+        apiKey = "$LLAMA_API_KEY";
         baseUrl = "http://127.0.0.1:8080/v1";
         models = [
           {
@@ -2680,8 +2681,7 @@ let
           displayName: llama.cpp
           api: openai-completions
           baseURL: http://127.0.0.1:8080/v1
-          headers:
-            Authorization: Bearer llama-cpp
+          apiKeyEnv: LLAMA_API_KEY
           reasoning: high
           models:
             - id: qwen4-35b-a3b
@@ -3855,7 +3855,7 @@ in
             name = "llama.cpp (local)";
             options = {
               baseURL = "http://127.0.0.1:8080/v1";
-              apiKey = "llama-cpp";
+              apiKey = "{env:LLAMA_API_KEY}";
             };
             models."qwen4-35b-a3b" = {
               name = "Qwen4 35B-A3B (Q4_K_M, 192k)";

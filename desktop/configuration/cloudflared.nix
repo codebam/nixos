@@ -16,7 +16,11 @@
     enable = true;
     tunnels.hermes-telegram = {
       credentialsFile = config.sops.secrets.cloudflared-tunnel-credentials.path;
-      ingress."tg.codebam.ca" = "http://127.0.0.1:3081";
+      ingress = {
+        "tg.codebam.ca" = "http://127.0.0.1:3081";
+        # Local llama-server router (Bearer auth via llama-cpp-api-key).
+        "llm.codebam.ca" = "http://127.0.0.1:8080";
+      };
       default = "http_status:404";
     };
   };
