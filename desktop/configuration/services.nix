@@ -909,35 +909,69 @@ in
       };
     };
 
-    # Local llama-server (Vulkan/RADV) serving Qwen4-35B-A3B Q4_K_M directly
-    # from HuggingFace. Loopback-only for the same reason as Ollama above.
-    # Under llama.cpp's default `--lazy-mode auto`, the 14.1 GB Q5_0 PLE/engram
-    # table stays on disk/page cache while the ~20.4 GiB core MoE weights sit
-    # on the 7900 XTX. `--no-mmproj-offload` keeps the 903 MB vision projector
-    # off VRAM, and 192k ctx (`q4_0` KV, default 4 slots) targets >=500 MiB
-    # free VRAM with Viewport + Chrome open (160k measured 762-969 MiB free;
-    # +32k costs ~260 MiB). `--sleep-idle-seconds 300` releases VRAM after 5m.
-    llama-cpp = {
-      enable = true;
-      package = pkgs.llama-cpp-vulkan;
-      settings = {
-        host = "127.0.0.1";
-        port = 8080;
-        hf-repo = "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M";
-        alias = "qwen4-35b-a3b";
-        ctx-size = 196608;
-        flash-attn = "on";
-        cache-type-k = "q4_0";
-        cache-type-v = "q4_0";
-        n-gpu-layers = 999;
-        no-mmproj-offload = true;
-        sleep-idle-seconds = 300;
-        temp = 1.0;
-        top-p = 0.95;
-        top-k = 20;
-        jinja = true;
+    # Local llama-server (Vulkan/RADV) in router mode serving both Qwen4-35B-A3B
+    # variants on 127.0.0.1:8080 with `models-max = 1` (auto-swapping in VRAM on
+    # demand, 5m idle sleep). Under llama.cpp's default `--lazy-mode auto`, the
+    # PLE/engram table stays on disk/page cache while ~20.1-20.4 GiB core MoE
+    # weights sit on the 7900 XTX; 192k ctx (`q4_0` KV, default 4 slots) targets
+    # >=500 MiB free VRAM alongside Viewport + Chrome.
+    llama-cpp =
+      let
+        llamaPresets = pkgs.writeText "llama-models.ini" ''
+          version = 1
+
+          [*]
+          dedup-cache-models = true
+          ctx-size = 196608
+          flash-attn = on
+          cache-type-k = q4_0
+          cache-type-v = q4_0
+          n-gpu-layers = 999
+          no-mmproj-offload = true
+          sleep-idle-seconds = 300
+          temp = 1.0
+          top-p = 0.95
+          top-k = 20
+          jinja = true
+
+          [qwen4-35b-a3b]
+          hf-repo = ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M
+          load-on-startup = true
+
+          [qwen4-35b-a3b-abliterated]
+          hf-repo = orcarouter/Qwen4-35B-A3B-abliterated-GGUF
+          hf-file = Qwen4-35B-A3B-abliterated-Mix-33G.gguf
+          load-on-startup = false
+        '';
+
+        # Export HF_TOKEN from sops before exec'ing llama-server so gated repos
+        # authenticate regardless of whether the secret stores `hf_...` or
+        # `HF_TOKEN=hf_...`.
+        llamaServerWithHfToken = pkgs.writeShellApplication {
+          name = "llama-server";
+          text = ''
+            token_file=${lib.escapeShellArg config.sops.secrets.hf-token.path}
+            if [ -r "$token_file" ]; then
+              raw="$(tr -d '\r\n' < "$token_file")"
+              raw="''${raw#HF_TOKEN=}"
+              raw="''${raw#\"}"
+              raw="''${raw%\"}"
+              export HF_TOKEN="$raw"
+            fi
+            exec ${lib.getExe' pkgs.llama-cpp-vulkan "llama-server"} "$@"
+          '';
+        };
+      in
+      {
+        enable = true;
+        package = llamaServerWithHfToken;
+        settings = {
+          host = "127.0.0.1";
+          port = 8080;
+          models-preset = toString llamaPresets;
+          models-max = 1;
+        };
       };
-    };
   };
 
   # Static user so preservation owns the ~34 GiB GGUF cache with a stable UID

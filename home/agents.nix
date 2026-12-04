@@ -2160,6 +2160,23 @@ let
               max = "xhigh";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 184320; # 192k ctx less 12k headroom
+            id = "qwen4-35b-a3b-abliterated";
+            input = [ "text" ];
+            name = "Qwen4 35B-A3B Abliterated (Mix-33G, 192k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
         ];
       };
 
@@ -2674,6 +2691,17 @@ let
               input:
                 - text
                 - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+            - id: qwen4-35b-a3b-abliterated
+              name: Qwen4 35B-A3B Abliterated (Mix-33G, 192k)
+              contextWindow: 184320
+              maxTokens: 16384
+              input:
+                - text
               reasoningEfforts:
                 off: off
                 low: low
@@ -3843,6 +3871,20 @@ in
                   "text"
                   "image"
                 ];
+                output = [ "text" ];
+              };
+            };
+            models."qwen4-35b-a3b-abliterated" = {
+              name = "Qwen4 35B-A3B Abliterated (Mix-33G, 192k)";
+              attachment = false;
+              reasoning = true;
+              tool_call = true;
+              limit = {
+                context = 184320;
+                output = 16384;
+              };
+              modalities = {
+                input = [ "text" ];
                 output = [ "text" ];
               };
             };

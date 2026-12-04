@@ -15,6 +15,11 @@ _:
         owner = "navidrome";
         group = "navidrome";
       };
+      hf-token = {
+        owner = "llama-cpp";
+        group = "llama-cpp";
+        mode = "0400";
+      };
       # One sops key per credential, each mounted as its own file. The agent
       # wrappers (home/agents.nix) read these directly; nothing else
       # reassembles them into a shared environment file.
