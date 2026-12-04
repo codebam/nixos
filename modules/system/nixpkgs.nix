@@ -88,6 +88,37 @@
             # mpv fails on any nsig-protected video.
             yt-dlp = prev.yt-dlp.override { jsRuntime = prev.quickjs-ng; };
 
+            # Discord 1.0.171 migrated Linux from the legacy moduleUpdater
+            # (which read ~/.config/discord/<ver>/modules/installed.json and
+            # honored SKIP_MODULE_UPDATE) to the native Rust updater
+            # (updater.node). nixpkgs still stages modules into ~/.config via
+            # discord-stage-modules, so when updater.node fails to initialize
+            # against the read-only Nix store rootPath, bundle.js falls back
+            # to registerLocalModulePaths(buildInfo), which is a no-op unless
+            # build_info.json sets standaloneModules (or localModulesRoot),
+            # leaving globalPaths empty and crashing on `requireNative
+            # ("discord_desktop_core")`. Setting disableUpdater +
+            # standaloneModules and symlinking resources/standalone_modules to
+            # ../modules lets Discord resolve the Nix-packaged modules
+            # directly. Drop this once nixpkgs' discord/linux.nix handles the
+            # new updater.
+            discord =
+              let
+                unwrappedDiscord = prev.discord.passthru.unwrappedDiscord.overrideAttrs (old: {
+                  nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ prev.jq ];
+                  postInstall = ''
+                    ${old.postInstall or ""}
+                    jq '. + { disableUpdater: true, standaloneModules: true }' \
+                      $out/opt/Discord/resources/build_info.json \
+                      > $out/opt/Discord/resources/build_info.json.tmp
+                    mv $out/opt/Discord/resources/build_info.json.tmp \
+                      $out/opt/Discord/resources/build_info.json
+                    ln -s ../modules $out/opt/Discord/resources/standalone_modules
+                  '';
+                });
+              in
+              prev.discord.override { inherit unwrappedDiscord; };
+
             # Prebuilt Electron instead of source builds: upstream binaries
             # are trusted here to avoid compiling Chromium per Electron
             # major. Revisit if reproducibility of the desktop closure
