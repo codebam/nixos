@@ -940,7 +940,30 @@ in
     };
   };
 
-  # The upstream llama-cpp module sets MemoryDenyWriteExecute = true, which can
-  # break Mesa/Vulkan shader JIT on RADV.
-  systemd.services.llama-cpp.serviceConfig.MemoryDenyWriteExecute = lib.mkForce false;
+  # Static user so preservation owns the ~34 GiB GGUF cache with a stable UID
+  # across reboots (DynamicUser + PrivateUsers + preservation fails to write
+  # into /var/cache/llama-cpp). Separate llama-server dir avoids the stale
+  # DynamicUser symlink at /var/cache/llama-cpp; MemoryDenyWriteExecute = false
+  # avoids breaking Mesa/RADV shader JIT, and XDG_CACHE_HOME gives RADV a
+  # writable shader cache.
+  users.users.llama-cpp = {
+    isSystemUser = true;
+    group = "llama-cpp";
+  };
+  users.groups.llama-cpp = { };
+
+  systemd.services.llama-cpp.serviceConfig = {
+    DynamicUser = lib.mkForce false;
+    PrivateUsers = lib.mkForce false;
+    User = "llama-cpp";
+    Group = "llama-cpp";
+    CacheDirectory = lib.mkForce "llama-server";
+    StateDirectory = lib.mkForce "llama-server";
+    WorkingDirectory = lib.mkForce "/var/lib/llama-server";
+    Environment = lib.mkForce [
+      "LLAMA_CACHE=/var/cache/llama-server"
+      "XDG_CACHE_HOME=/var/cache/llama-server"
+    ];
+    MemoryDenyWriteExecute = lib.mkForce false;
+  };
 }
