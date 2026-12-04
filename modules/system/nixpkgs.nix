@@ -76,6 +76,7 @@
                     tag = "b12973";
                     hash = "sha256-sgTY3x8G5wCiMdUd33k+OYpYAS4Z6Z3jnHBx0GTHZrc=";
                   };
+                  npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
                   __intentionallyOverridingVersion = true;
                 });
 
