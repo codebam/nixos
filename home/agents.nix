@@ -3237,6 +3237,19 @@ in
         run ${pkgs.yq-go}/bin/yq -i 'del(.llm-pi-ai.providers.crofai)' "$HOME/.dsh/settings.yaml"
       '';
 
+      # One-shot cleanup after switching llama-cpp from a static placeholder
+      # Authorization header to apiKeyEnv = LLAMA_API_KEY: the additive merge
+      # leaves the old headers block behind, and dsh's profile import carries
+      # it into writable cordis.patch.yml files where it overrides apiKeyEnv.
+      dshLlamaHeadersCleanup = lib.hm.dag.entryAfter [ "writeBoundary" "dshSettings" ] ''
+        run ${pkgs.yq-go}/bin/yq -i 'del(.llm-pi-ai.providers."llama-cpp".headers)' "$HOME/.dsh/settings.yaml"
+        for patch in "$HOME/.dsh/profiles/web/cordis.patch.yml" "$HOME/.dsh/profiles/dsh-tui/cordis.patch.yml"; do
+          if [ -f "$patch" ] && [ ! -L "$patch" ]; then
+            run ${pkgs.yq-go}/bin/yq -i '(.plugins[] | select(.name == "@deepseek-ai/dsh-llm-pi-ai") | .config.providers."llama-cpp") |= del(.headers)' "$patch"
+          fi
+        done
+      '';
+
       # One-shot cleanup after dropping the nono provider: the old activation
       # copied this module into $DSH_HOME, which home-manager does not manage
       # and therefore does not remove when the provider goes away.
