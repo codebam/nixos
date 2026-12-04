@@ -16,6 +16,18 @@ let
   # instead of out the local interface, so a tailscale peer on this subnet
   # cannot be reached directly.
   lanRulePriority = "5099";
+  # wg-quick's catch-all rule (priority 5209, `not from all fwmark 0xca6c
+  # lookup 51820`) sends every unmarked packet into the ivpn tunnel --
+  # including packets addressed to tailnet peers, whose CGNAT destinations
+  # are unroutable from inside it and time out. This rule sits ahead of
+  # 5209 and sends tailnet destinations to tailscale0 instead; tailscale's
+  # own rule 5270 would also match them, but 5209 outranks 5270. Verified
+  # empirically: without this rule a peer's route is `dev wgivpn` and
+  # connections time out; with it, `dev tailscale0` and they succeed.
+  tailnetRulePriority = "5205";
+  # Tailscale's route table -- a fixed convention (tailscale's own rule 5270
+  # uses the same table), not an implementation detail to read back.
+  tailscaleTable = "52";
 
   # wg-quick picks the table from the interface's fwmark (0xca6c = 51820 for
   # ivpn), but that is an implementation detail of the daemon's generated
@@ -24,6 +36,14 @@ let
     set -euo pipefail
     PATH=${pkgs.iproute2}/bin:${pkgs.jq}/bin:$PATH
     family="$2"
+
+    # Tailnet destinations for this family, sent to tailscale's table instead
+    # of following wg-quick's catch-all into the tunnel.
+    case "$family" in
+      4) tailnetDest="to 100.64.0.0/10" ;;
+      6) tailnetDest="to fd7a:115c:a1e0::/48" ;;
+      *) echo "unknown family: $family" >&2; exit 2 ;;
+    esac
 
     findTable() {
       ip -N -j -"$family" route show default dev wgivpn table all |
@@ -58,6 +78,9 @@ let
       local status=0
       removeRules ${rulePriority} || status=1
       removeRules ${lanRulePriority} || status=1
+      # Tolerate absence: the rule is only present while ivpn is up, and a
+      # failed del here must not fail the whole cleanup.
+      ip -"$family" rule del priority ${tailnetRulePriority} $tailnetDest lookup ${tailscaleTable} 2>/dev/null || true
       return "$status"
     }
 
@@ -74,6 +97,10 @@ let
         cleanup
         ip -"$family" rule add priority ${lanRulePriority} fwmark ${tsFwmark} lookup main suppress_prefixlength 0
         ip -"$family" rule add priority ${rulePriority} fwmark ${tsFwmark} lookup "$table"
+        # Del before add so a rule left over from a manual add (or from a
+        # previous run this unit did not clean up) cannot fail the add.
+        ip -"$family" rule del priority ${tailnetRulePriority} $tailnetDest lookup ${tailscaleTable} 2>/dev/null || true
+        ip -"$family" rule add priority ${tailnetRulePriority} $tailnetDest lookup ${tailscaleTable}
         ;;
       down)
         cleanup
@@ -108,41 +135,67 @@ let
     };
   };
 
+  # `ivpn` is only a client for the daemon and works once the daemon has
+  # published its connection-info. A rebuild restarts ivpn-service and this
+  # unit at the same time, and `after` only guarantees the daemon's process was
+  # forked -- not that it is ready to answer -- so a single invocation races it
+  # and dies with "connection-info not exists". Retry the (idempotent) command
+  # until the daemon accepts it.
+  applyException = pkgs.writeShellScript "ivpn-tailscale-exception" ''
+    set -u
+    for _ in $(seq 60); do
+      ${pkgs.ivpn}/bin/ivpn firewall -exceptions 100.64.0.0/10 && exit 0
+      sleep 0.5
+    done
+    echo "ivpn daemon did not become ready; giving up" >&2
+    exit 1
+  '';
 in
 {
-  # Routing tailscale into the tunnel is only half of it: ivpn's killswitch
-  # INPUT chain drops everything that does not arrive via wgivpn, including
-  # the packets re-injected on tailscale0 when a tailnet peer reaches a local
-  # service here. The old workaround -- a blanket firewall exception
-  # (`ivpn firewall -exceptions 100.64.0.0/10`) -- was itself a killswitch
-  # bypass: it accepts the whole CGNAT range in both directions on any
-  # interface, so tailnet traffic could leave via the physical NIC too. This
-  # table instead accepts tailscale0 input from a chain that runs ahead of
-  # ivpn's (priority filter - 1): interface-scoped, no outbound hole, and
-  # tailnet traffic still only leaves through wgivpn via the rules above.
-  # IPv6 tailnet addresses (fd7a:115c:a1e0::/48) need no rule -- ivpn's
-  # ip6tables chains already accept FD00::/8.
-  #
-  # Not covered: MagicDNS. ivpn's DNS chain drops port 53 to anything but the
-  # resolver it pushed, so 100.100.100.100 stays blocked and *.ts.net names do
-  # not resolve while connected. Peer IPs still work.
-  networking.nftables.tables.tailscale-ivpn = {
-    family = "inet";
-    content = ''
-      chain input {
-        type filter hook input priority filter - 1; policy accept;
-        iifname "tailscale0" counter accept comment "tailnet input while the ivpn killswitch is up"
-      }
-    '';
-  };
-
   systemd.services = {
-    # Sends tailscale's marked packets into ivpn's routing table for as long as
-    # wgivpn exists. Nothing is needed for the fallback: when ivpn is down the
-    # rules are gone (and even if they lingered, the table is empty and the lookup
-    # falls through to tailscale's own rule 5210 -> main), so routing is exactly
-    # what it was before.
+    # Sends tailscale's marked packets into ivpn's routing table, and tailnet
+    # destinations to tailscale0, for as long as wgivpn exists. Nothing is
+    # needed for the fallback: when ivpn is down the rules are gone (and even
+    # if they lingered, the table is empty and the lookup falls through to
+    # tailscale's own rule 5210 -> main), so routing is exactly what it was
+    # before.
     tailscale-via-ivpn = routeService "4";
     tailscale-via-ivpn-ipv6 = routeService "6";
+
+    # Routing alone is not enough: ivpn's killswitch drops everything its own
+    # accept rules do not cover, and netfilter verdicts do not compose across
+    # chains -- a later chain's drop beats an earlier chain's accept. An
+    # external accept rule (e.g. at priority `filter - 1`) matches and counts
+    # the packets but they still die in IVPN-OUT/IN; verified empirically.
+    # The only supported way through the killswitch is ivpn's own user
+    # exception, which inserts accepts inside its chains. It is CGNAT-only
+    # (100.64.0.0/10), and nothing actually leaves around the tunnel: routing
+    # never sends tailnet traffic via the physical NIC (wg-quick's 5209 sends
+    # unmarked traffic to wgivpn, the rule above sends tailnet destinations to
+    # tailscale0, and tailscale's marked packets go to wgivpn), so tailnet
+    # traffic still only leaves through wgivpn. The setting is imperative
+    # state in /etc/opt/ivpn/mutable/settings.json (preserved), and re-
+    # applying it is idempotent; to revoke, run `ivpn firewall -exceptions
+    # ''` and drop this unit. IPv6 tailnet addresses (fd7a:115c:a1e0::/48)
+    # need no exception -- ivpn's ip6tables chains already accept FD00::/8.
+    #
+    # Not covered: MagicDNS. ivpn's DNS chain drops port 53 to anything but
+    # the resolver it pushed, and it is evaluated before the user exceptions,
+    # so 100.100.100.100 stays blocked and *.ts.net names do not resolve while
+    # connected. Peer IPs work; pin names in /etc/hosts if needed (see
+    # desktop/configuration/networking.nix).
+    ivpn-tailscale-exception = {
+      description = "Allow the tailnet range through ivpn's killswitch";
+      after = [ "ivpn-service.service" ];
+      requires = [ "ivpn-service.service" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        Restart = "on-failure";
+        RestartSec = 5;
+        ExecStart = applyException;
+      };
+    };
   };
 }

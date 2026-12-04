@@ -45,16 +45,19 @@ in
     hostName = "nixos-desktop";
 
     # IVPN's connect-time DNS chain drops port 53 to everything but its own
-    # pushed resolver, so MagicDNS cannot resolve local *.ts.net names while
-    # IVPN is connected, which makes the dsh web URL fail in Chromium with
-    # ERR_NAME_NOT_RESOLVED even though Tailscale Serve is healthy. (Tailnet
-    # traffic itself reaches this host through the tunnel via the routing rules
-    # and the tailscale0 input rule in
-    # desktop-laptop/configuration/tailscale-ivpn.nix -- no firewall exception.)
-    # Pin this host's own MagicDNS name to its stable Tailscale address so
-    # /etc/hosts answers before DNS; only resolution was missing.
+    # pushed resolver, and it is evaluated before user exceptions, so
+    # MagicDNS cannot resolve local *.ts.net names while IVPN is connected --
+    # that made the dsh web URL fail in Chromium with ERR_NAME_NOT_RESOLVED
+    # even though Tailscale Serve is healthy, and made `ssh nixos-server`
+    # fail with "Temporary failure in name resolution". Pin the names that
+    # must work in /etc/hosts, which answers before DNS: this host's own
+    # MagicDNS name and nixos-server's, each at its stable Tailscale address.
     hosts = {
       "100.101.46.50" = [ "nixos-desktop.tail7d7a2.ts.net" ];
+      "100.122.189.88" = [
+        "nixos-server"
+        "nixos-server.tail7d7a2.ts.net"
+      ];
     };
 
     # Marks inbound connections to published ports so replies leave via the WAN
