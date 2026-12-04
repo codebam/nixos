@@ -909,5 +909,38 @@ in
         OLLAMA_KV_CACHE_TYPE = "q4_0";
       };
     };
+
+    # Local llama-server (Vulkan/RADV) serving Qwen4-35B-A3B Q4_K_M directly
+    # from HuggingFace. Loopback-only for the same reason as Ollama above.
+    # Under llama.cpp's default `--lazy-mode auto`, the 14.1 GB Q5_0 PLE/engram
+    # table stays on disk/page cache while the ~20.4 GiB core MoE weights sit
+    # on the 7900 XTX. `--no-mmproj-offload` keeps the 903 MB vision projector
+    # off VRAM for compositor + KV slack, and `--sleep-idle-seconds 300`
+    # releases VRAM after 5 min idle so Ollama and games are not starved.
+    llama-cpp = {
+      enable = true;
+      package = pkgs.llama-cpp-vulkan;
+      settings = {
+        host = "127.0.0.1";
+        port = 8080;
+        hf-repo = "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M";
+        alias = "qwen4-35b-a3b";
+        ctx-size = 163840;
+        flash-attn = "on";
+        cache-type-k = "q4_0";
+        cache-type-v = "q4_0";
+        n-gpu-layers = 999;
+        no-mmproj-offload = true;
+        sleep-idle-seconds = 300;
+        temp = 1.0;
+        top-p = 0.95;
+        top-k = 20;
+        jinja = true;
+      };
+    };
   };
+
+  # The upstream llama-cpp module sets MemoryDenyWriteExecute = true, which can
+  # break Mesa/Vulkan shader JIT on RADV.
+  systemd.services.llama-cpp.serviceConfig.MemoryDenyWriteExecute = lib.mkForce false;
 }

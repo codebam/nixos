@@ -59,6 +59,26 @@
               __intentionallyOverridingVersion = true;
             });
 
+            # nixpkgs ships llama.cpp 1.1.0 (b12774), which predates qwen4
+            # architecture and Vulkan sparse flash-attention support (merged in
+            # b12973). Override rocmSupport = false so the desktop's
+            # config.rocmSupport = true does not compile ROCm alongside Vulkan.
+            llama-cpp-vulkan =
+              (prev.llama-cpp.override {
+                vulkanSupport = true;
+                rocmSupport = false;
+              }).overrideAttrs
+                (_old: {
+                  version = "b12973";
+                  src = prev.fetchFromGitHub {
+                    owner = "ggml-org";
+                    repo = "llama.cpp";
+                    tag = "b12973";
+                    hash = "sha256-sgTY3x8G5wCiMdUd33k+OYpYAS4Z6Z3jnHBx0GTHZrc=";
+                  };
+                  __intentionallyOverridingVersion = true;
+                });
+
             # yt-dlp needs a JS runtime to solve YouTube's nsig challenge, and
             # nixpkgs defaults `jsRuntime` to deno -- 251 MB, pulled into this
             # closure transitively by mpv. quickjs-ng runs the same extractor

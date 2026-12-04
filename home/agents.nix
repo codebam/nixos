@@ -2133,6 +2133,35 @@ let
           }
         ];
       };
+      # Local llama-server (desktop/configuration/services.nix). Qwen4 accepts
+      # reasoning_effort in {off, low, high, xhigh}.
+      llama-cpp = {
+        api = "openai-completions";
+        apiKey = "llama-cpp";
+        baseUrl = "http://127.0.0.1:8080/v1";
+        models = [
+          {
+            _launch = true;
+            contextWindow = 153600; # 160k ctx less ~10k headroom
+            id = "qwen4-35b-a3b";
+            input = [
+              "text"
+              "image"
+            ];
+            name = "Qwen4 35B-A3B (Q4_K_M, 160k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
+        ];
+      };
 
       # NanoGPT (OpenAI-compatible gateway). Like Ollama this is a provider
       # pi does not ship, so endpoint, protocol, auth, and the curated
@@ -2629,6 +2658,27 @@ let
                 off: none
                 high: high
                 max: max
+        # Local llama-server (desktop/configuration/services.nix).
+        llama-cpp:
+          displayName: llama.cpp
+          api: openai-completions
+          baseURL: http://127.0.0.1:8080/v1
+          headers:
+            Authorization: Bearer llama-cpp
+          reasoning: high
+          models:
+            - id: qwen4-35b-a3b
+              name: Qwen4 35B-A3B (Q4_K_M, 160k)
+              contextWindow: 153600
+              maxTokens: 16384
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
         # DeepSeek V4.1 Flash (OpenCode model id `deepseek-flash`) is served by
         # OpenCode Go but is not in pi-ai's bundled `opencode-go` catalog
         # (0.84.4), and a hand-declared model cannot be appended to that route:
@@ -3761,6 +3811,31 @@ in
               tool_call = true;
               limit = {
                 context = 251904;
+                output = 16384;
+              };
+              modalities = {
+                input = [
+                  "text"
+                  "image"
+                ];
+                output = [ "text" ];
+              };
+            };
+          };
+          llama-cpp = {
+            npm = "@ai-sdk/openai-compatible";
+            name = "llama.cpp (local)";
+            options = {
+              baseURL = "http://127.0.0.1:8080/v1";
+              apiKey = "llama-cpp";
+            };
+            models."qwen4-35b-a3b" = {
+              name = "Qwen4 35B-A3B (Q4_K_M, 160k)";
+              attachment = true;
+              reasoning = true;
+              tool_call = true;
+              limit = {
+                context = 153600;
                 output = 16384;
               };
               modalities = {

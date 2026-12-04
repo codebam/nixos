@@ -38,6 +38,10 @@ in
           user = "ollama";
           group = "ollama";
         }
+        # llama-cpp runs with DynamicUser = true; LLAMA_CACHE holds the
+        # downloaded ~34 GiB GGUF weights under /var/cache/private/llama-cpp.
+        "/var/cache/private/llama-cpp"
+        "/var/lib/private/llama-cpp"
         {
           directory = "/var/lib/acme";
           user = "acme";
