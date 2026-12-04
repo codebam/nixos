@@ -2142,13 +2142,13 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 153600; # 160k ctx less ~10k headroom
+            contextWindow = 184320; # 192k ctx less 12k headroom
             id = "qwen4-35b-a3b";
             input = [
               "text"
               "image"
             ];
-            name = "Qwen4 35B-A3B (Q4_K_M, 160k)";
+            name = "Qwen4 35B-A3B (Q4_K_M, 192k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2668,8 +2668,8 @@ let
           reasoning: high
           models:
             - id: qwen4-35b-a3b
-              name: Qwen4 35B-A3B (Q4_K_M, 160k)
-              contextWindow: 153600
+              name: Qwen4 35B-A3B (Q4_K_M, 192k)
+              contextWindow: 184320
               maxTokens: 16384
               input:
                 - text
@@ -3830,12 +3830,12 @@ in
               apiKey = "llama-cpp";
             };
             models."qwen4-35b-a3b" = {
-              name = "Qwen4 35B-A3B (Q4_K_M, 160k)";
+              name = "Qwen4 35B-A3B (Q4_K_M, 192k)";
               attachment = true;
               reasoning = true;
               tool_call = true;
               limit = {
-                context = 153600;
+                context = 184320;
                 output = 16384;
               };
               modalities = {

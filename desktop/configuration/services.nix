@@ -856,10 +856,9 @@ in
         #        208k                         5616 MiB / 81.9*
         #                                     (* = spilled to CPU)
         #
-        # Use the :160k tag, not :192k. 192k fits in 24498 of 24560 MiB, and
-        # the ~60 MiB left over is less than the desktop compositor needs --
-        # it hard-locked the session once already. 160k runs at the same
-        # speed with ~1.5 GiB of slack.
+        # Use >=500 MiB free VRAM as the slack rule. 192k fits in 24498 of
+        # 24560 MiB (~60 MiB left, which hard-locked the session once already);
+        # 160k runs at the same speed well above the 500 MiB floor.
         #
         # qwen3.8 (27.3B dense, arch qwen35, vision) lands on 160k too, for a
         # different reason. Its attention is hybrid, so KV is only ~5 MiB per
@@ -880,8 +879,8 @@ in
         # work in and it thrashes. Believe mem_info_vram_used, not `ollama ps`:
         # ollama projects 21319 MiB for 224k while the card actually commits
         # 24192, a ~2.9 GiB gap of allocator overhead that its fit check never
-        # sees. 192k is fast but leaves less room than the compositor wants
-        # under real load, so 160k again, on the same ~1.5 GiB rule.
+        # sees. 192k leaves 677 MiB free (above the 500 MiB slack rule) at full
+        # speed; 224k drops to 368 MiB and thrashes.
         #
         # Probe new sizes with care. The 256k attempt OOM-killed llama-server
         # and left one of its threads wedged in D state in amdgpu's
@@ -915,8 +914,9 @@ in
     # Under llama.cpp's default `--lazy-mode auto`, the 14.1 GB Q5_0 PLE/engram
     # table stays on disk/page cache while the ~20.4 GiB core MoE weights sit
     # on the 7900 XTX. `--no-mmproj-offload` keeps the 903 MB vision projector
-    # off VRAM for compositor + KV slack, and `--sleep-idle-seconds 300`
-    # releases VRAM after 5 min idle so Ollama and games are not starved.
+    # off VRAM, and 192k ctx (`q4_0` KV, default 4 slots) targets >=500 MiB
+    # free VRAM with Viewport + Chrome open (160k measured 762-969 MiB free;
+    # +32k costs ~260 MiB). `--sleep-idle-seconds 300` releases VRAM after 5m.
     llama-cpp = {
       enable = true;
       package = pkgs.llama-cpp-vulkan;
@@ -925,7 +925,7 @@ in
         port = 8080;
         hf-repo = "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M";
         alias = "qwen4-35b-a3b";
-        ctx-size = 163840;
+        ctx-size = 196608;
         flash-attn = "on";
         cache-type-k = "q4_0";
         cache-type-v = "q4_0";
