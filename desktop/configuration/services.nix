@@ -911,12 +911,16 @@ in
 
     # Local llama-server (Vulkan/RADV) in router mode serving both Qwen4-35B-A3B
     # 3-bit variants on 127.0.0.1:8080 with `models-max = 1` (auto-swapping in
-    # VRAM on demand, 5m idle sleep). `lazy-mode = auto` keeps the ~10.7 GiB
+    # VRAM on demand, 30m idle sleep). `lazy-mode = auto` keeps the ~10.7 GiB
     # PLE/engram table on disk/page cache (never in VRAM), while ~18.0 GiB core
-    # MoE weights + `parallel = 2` + `q4_0` KV + Flash Attention fit 512k ctx
-    # (`524288`) 100% on the 7900 XTX with ~560 MiB free alongside Viewport +
-    # Chrome (384k measured 22,963 MiB used / 1,597 MiB free; +128k costs
-    # ~1,037 MiB, landing right above the 500 MiB floor).
+    # MoE weights + `parallel = 1` + `q4_0` KV + Flash Attention fit 256k ctx
+    # (`262144`) on the 7900 XTX with ~2.6 GiB VRAM headroom alongside Viewport
+    # + Chrome. Previously `524288` + `parallel = 2` left only ~560 MiB free
+    # (while still capping each slot at 262k with `kv_unified = false`), causing
+    # RADV to evict buffers to GTT (~31-47 t/s decode, ~27-45 t/s prefill) on
+    # desktop VRAM spikes. `spec-type = ngram-mod` drafts repeated code/paths/
+    # JSON keys from context at zero VRAM cost, and `ubatch-size = 1024` speeds
+    # up tool-result prefill.
     llama-cpp =
       let
         llamaPresets = pkgs.writeText "llama-models.ini" ''
@@ -924,15 +928,17 @@ in
 
           [*]
           dedup-cache-models = true
-          ctx-size = 524288
-          parallel = 2
+          ctx-size = 262144
+          parallel = 1
+          ubatch-size = 1024
           lazy-mode = auto
           flash-attn = on
           cache-type-k = q4_0
           cache-type-v = q4_0
           n-gpu-layers = 999
           no-mmproj-offload = true
-          sleep-idle-seconds = 300
+          spec-type = ngram-mod
+          sleep-idle-seconds = 1800
           temp = 1.0
           top-p = 0.95
           top-k = 20
