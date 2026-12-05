@@ -3245,7 +3245,7 @@ in
         run ${pkgs.yq-go}/bin/yq -i 'del(.llm-pi-ai.providers."llama-cpp".headers)' "$HOME/.dsh/settings.yaml"
         for patch in "$HOME/.dsh/profiles/web/cordis.patch.yml" "$HOME/.dsh/profiles/dsh-tui/cordis.patch.yml"; do
           if [ -f "$patch" ] && [ ! -L "$patch" ]; then
-            run ${pkgs.yq-go}/bin/yq -i '(.plugins[] | select(.name == "@deepseek-ai/dsh-llm-pi-ai") | .config.providers."llama-cpp") |= del(.headers)' "$patch"
+            run ${pkgs.yq-go}/bin/yq -i '(.[] | select(.name == "@deepseek-ai/dsh-llm-pi-ai") | .config.providers."llama-cpp") |= del(.headers)' "$patch"
           fi
         done
       '';
