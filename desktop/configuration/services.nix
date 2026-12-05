@@ -913,9 +913,10 @@ in
     # 3-bit variants on 127.0.0.1:8080 with `models-max = 1` (auto-swapping in
     # VRAM on demand, 5m idle sleep). `lazy-mode = auto` keeps the ~10.7 GiB
     # PLE/engram table on disk/page cache (never in VRAM), while ~18.0 GiB core
-    # MoE weights + `parallel = 2` + `q4_0` KV + Flash Attention fit 384k ctx
-    # (`393216`) 100% on the 7900 XTX with ~1.1 GiB free alongside Viewport +
-    # Chrome (well above the 500 MiB floor).
+    # MoE weights + `parallel = 2` + `q4_0` KV + Flash Attention fit 512k ctx
+    # (`524288`) 100% on the 7900 XTX with ~560 MiB free alongside Viewport +
+    # Chrome (384k measured 22,963 MiB used / 1,597 MiB free; +128k costs
+    # ~1,037 MiB, landing right above the 500 MiB floor).
     llama-cpp =
       let
         llamaPresets = pkgs.writeText "llama-models.ini" ''
@@ -923,7 +924,7 @@ in
 
           [*]
           dedup-cache-models = true
-          ctx-size = 393216
+          ctx-size = 524288
           parallel = 2
           lazy-mode = auto
           flash-attn = on

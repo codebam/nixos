@@ -2143,13 +2143,13 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 372736; # 384k ctx less 20k headroom
+            contextWindow = 503808; # 512k ctx less 20k headroom
             id = "qwen4-35b-a3b";
             input = [
               "text"
               "image"
             ];
-            name = "Qwen4 35B-A3B (UD-Q3_K_XL, 384k)";
+            name = "Qwen4 35B-A3B (UD-Q3_K_XL, 512k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2163,10 +2163,10 @@ let
           }
           {
             _launch = true;
-            contextWindow = 372736; # 384k ctx less 20k headroom
+            contextWindow = 503808; # 512k ctx less 20k headroom
             id = "qwen4-35b-a3b-abliterated";
             input = [ "text" ];
-            name = "Qwen4 35B-A3B Abliterated (Mix-31G, 384k)";
+            name = "Qwen4 35B-A3B Abliterated (Mix-31G, 512k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2685,8 +2685,8 @@ let
           reasoning: high
           models:
             - id: qwen4-35b-a3b
-              name: Qwen4 35B-A3B (UD-Q3_K_XL, 384k)
-              contextWindow: 372736
+              name: Qwen4 35B-A3B (UD-Q3_K_XL, 512k)
+              contextWindow: 503808
               maxTokens: 16384
               input:
                 - text
@@ -2697,8 +2697,8 @@ let
                 high: high
                 xhigh: xhigh
             - id: qwen4-35b-a3b-abliterated
-              name: Qwen4 35B-A3B Abliterated (Mix-31G, 384k)
-              contextWindow: 372736
+              name: Qwen4 35B-A3B Abliterated (Mix-31G, 512k)
+              contextWindow: 503808
               maxTokens: 16384
               input:
                 - text
@@ -3871,12 +3871,12 @@ in
               apiKey = "{env:LLAMA_API_KEY}";
             };
             models."qwen4-35b-a3b" = {
-              name = "Qwen4 35B-A3B (UD-Q3_K_XL, 384k)";
+              name = "Qwen4 35B-A3B (UD-Q3_K_XL, 512k)";
               attachment = true;
               reasoning = true;
               tool_call = true;
               limit = {
-                context = 372736;
+                context = 503808;
                 output = 16384;
               };
               modalities = {
@@ -3888,12 +3888,12 @@ in
               };
             };
             models."qwen4-35b-a3b-abliterated" = {
-              name = "Qwen4 35B-A3B Abliterated (Mix-31G, 384k)";
+              name = "Qwen4 35B-A3B Abliterated (Mix-31G, 512k)";
               attachment = false;
               reasoning = true;
               tool_call = true;
               limit = {
-                context = 372736;
+                context = 503808;
                 output = 16384;
               };
               modalities = {
