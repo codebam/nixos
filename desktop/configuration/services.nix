@@ -970,7 +970,12 @@ in
         enable = true;
         package = llamaServerWithHfToken;
         settings = {
-          host = "127.0.0.1";
+          # Bind 0.0.0.0 with openFirewall = false so loopback (agents +
+          # cloudflared) and tailscale0 (in firewall.trustedInterfaces, for
+          # phone access at nixos-desktop.tail7d7a2.ts.net:8080) can reach
+          # 8080 while LAN/WAN stay blocked. Requests still require the SOPS
+          # bearer token enforced by api-key-file.
+          host = "0.0.0.0";
           port = 8080;
           api-key-file = config.sops.secrets.llama-cpp-api-key.path;
           models-preset = toString llamaPresets;
