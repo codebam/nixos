@@ -107,6 +107,10 @@ _: {
             }
             ".local/share/pgp.cert.d"
             {
+              directory = ".config/sops";
+              mode = "0700";
+            }
+            {
               directory = ".nixops";
               mode = "0700";
             }
