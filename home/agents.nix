@@ -205,10 +205,11 @@ let
   #
   # OpenCode discovers both from models.dev, but the declarations in
   # opencode.json below pin the free metadata so a stale catalog cache cannot
-  # drop the model. pi-ai 0.85.1's bundled opencode-go and OpenRouter catalogs
-  # predate it, so pi gets hand-declared upserts in models.json and dsh gets
-  # dedicated llm-pi-ai routes in settings.yaml, where a `models` list on the
-  # shared catalog routes would replace their whole mixed-protocol catalogs.
+  # drop the model. Both harnesses' bundled pi-ai catalogs (pi 0.85.1, dsh
+  # 1.8.0) predate it, so pi gets hand-declared upserts in models.json and dsh
+  # gets dedicated llm-pi-ai routes in settings.yaml, where a `models` list on
+  # the shared catalog routes would replace their whole mixed-protocol
+  # catalogs.
   # The OpenCode Zen copy is not declared for pi or dsh: its free tier answers
   # raw API calls with MissingSessionID and is usable only inside the OpenCode
   # client, while the exported OPENCODE_API_KEY authenticates the Go route from
@@ -252,9 +253,11 @@ let
   # qwen-audio-3.0-*), but those answer neither chat-completions nor messages
   # requests (image-generation, TTS, and realtime APIs respectively), so they
   # have no place in either harness. deepseek-v4.1-flash was added 2026-09-13;
-  # pi-ai 0.85.1's bundled catalog predates it, so the pi and dsh catalogs
-  # below declare it by hand too. Limits use the 983616-token chat window and
-  # per-model output caps; thinking is pinned the way the recipe pins it
+  # pi's bundled catalog (pi-ai 0.85.1) predates it, so pi declares it by
+  # hand. dsh's pi-ai 1.8.0 catalog carries it now, but the dsh route below
+  # still restates the id because its `models` list replaces the catalog.
+  # Limits use the 983616-token chat window and per-model output caps;
+  # thinking is pinned the way the recipe pins it
   # (effort for the 3.8 pair, a fixed 8192-token budget for 3.7/3.6/glm,
   # default-on for the deepseek pair).
   qwenProvider = {
@@ -2709,7 +2712,7 @@ let
                 xhigh: xhigh
         # DeepSeek V4.1 Flash (OpenCode model id `deepseek-flash`) is served by
         # OpenCode Go but is not in pi-ai's bundled `opencode-go` catalog
-        # (0.84.4), and a hand-declared model cannot be appended to that route:
+        # (1.8.0), and a hand-declared model cannot be appended to that route:
         # its models speak three wire protocols, so `models` would have to
         # replace the whole catalog and a route-level `api` would mislabel the
         # anthropic/responses entries. A dedicated single-model route keeps the
@@ -2739,15 +2742,16 @@ let
                 low: low
                 high: high
                 max: max
+              # No supportsDeveloperRole: pi-ai 1.8.0 gives non-OpenAI hosts
+              # the `system` role by default.
               compat:
                 supportsStore: false
-                supportsDeveloperRole: false
                 maxTokensField: max_tokens
                 requiresReasoningContentOnAssistantMessages: true
                 thinkingFormat: deepseek
 
         # Union Alpha Free is served by OpenCode Go but missing from pi-ai
-        # 0.85.1's bundled catalog. The opencode-go route's catalog speaks
+        # 1.8.0's bundled catalog. The opencode-go route's catalog speaks
         # three wire protocols, so appending this anthropic-messages model
         # through a `models` list would replace the whole catalog; the
         # dedicated route is the same workaround opencode-go-deepseek uses.
@@ -2780,9 +2784,9 @@ let
                 medium: medium
                 high: high
 
-        # HungerG Free is served by OpenCode Go but absent from pi-ai 1.6.0's
-        # bundled catalog, which is what dsh 0.2.2-rc.5 pins. That snapshot
-        # was generated 2026-11-20 (33 Go ids, hy4-flash-free and
+        # HungerG Free is served by OpenCode Go but absent from pi-ai 1.8.0's
+        # bundled catalog, the one dsh 0.2.3-alpha.4 pins. The 1.6.0 snapshot
+        # it replaced was generated 2026-11-20 (33 Go ids, hy4-flash-free and
         # iceman-contributor-free among them) and HungerG lands in the
         # gateway's live roster with a 2026-11-24 release date, four days too
         # late. llm-pi-ai has no upsert and the catalog route's models speak
@@ -2827,24 +2831,27 @@ let
         # catalog come from pi-ai's qwen-token-plan-individual provider,
         # keyed from QWEN_TOKEN_PLAN_API_KEY (which `loadKey` exports from
         # the same secret as QWEN_API_KEY, the name pi-ai's ambient
-        # discovery looks for). The endpoint is pinned explicitly: pi-ai's
-        # bundled catalog still names the old aliyuncs host, while the live
-        # Token Plan endpoint moved to
-        # https://token-plan.maas.qwencloudapi.com/compatible-mode/v1.
+        # discovery looks for). The endpoint needs no pin: pi-ai 1.8.0's
+        # catalog default is the live Token Plan host
+        # (token-plan.maas.qwencloudapi.com/compatible-mode/v1), moved off
+        # the old aliyuncs host -- an explicit `baseURL` here would only
+        # restate that default.
         #
-        # pi-ai 0.85.1's bundled catalog predates deepseek-v4.1-flash
-        # (QwenCloud release 2026-09-13), qwen4-max (the 2026-11-11
-        # preview's id before the rename), and deepseek-v4.1-flash-1017
-        # (2026-10-18), and
         # llm-pi-ai has no upsert: a `models` list replaces the route's
         # catalog, so the installed ids are restated bare (each defaults
-        # from its catalog entry) and only the new models carry their own
-        # metadata.
+        # from its catalog entry). pi-ai 1.8.0's catalog now carries
+        # deepseek-v4.1-flash (QwenCloud release 2026-09-13), qwen4-max
+        # (the 2026-11-11 preview's id before the rename), and
+        # deepseek-v4.1-flash-1017 (2026-10-18) that older snapshots
+        # predates, but the list still names them: the deepseek pair's
+        # metadata matches the catalog, and qwen4-max declares an output
+        # cap (393216) above the catalog's (262144). The compat blocks
+        # drop the old `supportsDeveloperRole: false`: pi-ai 1.8.0 gives
+        # non-OpenAI hosts the `system` role by default.
         qwen-token-plan-individual:
           displayName: Qwen Cloud (Token Plan)
           apiKeyEnv: QWEN_TOKEN_PLAN_API_KEY
           api: openai-completions
-          baseURL: https://token-plan.maas.qwencloudapi.com/compatible-mode/v1
           models:
             - id: qwen4-max
               name: Qwen4 Max
@@ -2859,7 +2866,6 @@ let
                 xhigh: xhigh
               compat:
                 thinkingFormat: qwen
-                supportsDeveloperRole: false
                 supportsStore: false
                 supportsReasoningEffort: true
             - id: qwen3.8-max
@@ -2887,7 +2893,6 @@ let
                 max: max
               compat:
                 thinkingFormat: qwen
-                supportsDeveloperRole: false
                 supportsStore: false
                 supportsReasoningEffort: true
             - id: deepseek-v4.1-flash-1017
@@ -2902,12 +2907,11 @@ let
                 max: max
               compat:
                 thinkingFormat: qwen
-                supportsDeveloperRole: false
                 supportsStore: false
                 supportsReasoningEffort: true
 
-        # OpenRouter's full installed catalog (351 openai-completions plus 15
-        # anthropic-messages models at pi-ai 0.85.1), keyed from
+        # OpenRouter's full installed catalog (392 openai-completions plus 20
+        # anthropic-messages models at pi-ai 1.8.0), keyed from
         # OPENROUTER_API_KEY, which `loadKey` exports from the
         # `openrouter-api-key` sops secret.
         #
@@ -2924,7 +2928,7 @@ let
           apiKeyEnv: OPENROUTER_API_KEY
 
         # Gemini Platform (formerly Vertex AI). pi-ai's built-in google-vertex
-        # catalog supplies the models (17 at the bundled 1.6.0 snapshot); with
+        # catalog supplies the models (14 at pi-ai 1.8.0); with
         # no `models` key this stays an upsert onto that catalog, like the
         # openrouter row above. GOOGLE_CLOUD_API_KEY is exported by `loadKey`
         # from the `gemini-platform-api-key` sops secret; it travels as the
@@ -2945,7 +2949,7 @@ let
           apiKeyEnv: GOOGLE_CLOUD_API_KEY
 
         # Google AI Studio (the Gemini API), pi-ai's built-in `google`
-        # catalog: 26 models at the bundled 1.6.0 snapshot, served from
+        # catalog: 24 models at pi-ai 1.8.0, served from
         # generativelanguage.googleapis.com/v1beta, so no baseURL or project
         # is involved. GEMINI_API_KEY is exported by `loadKey` from the
         # `google-aistudio-api-key` sops secret, and it is a separate
@@ -2955,11 +2959,12 @@ let
           displayName: Google AI Studio (Gemini API)
           apiKeyEnv: GEMINI_API_KEY
 
-        # Union Alpha on OpenRouter. pi-ai 0.85.1's installed catalog predates
-        # it, and neither way of extending that route works: a `models` list
-        # would replace all 366 catalog entries, and `modelOverrides` refuses
-        # an id the catalog does not describe. The dedicated route is the same
-        # workaround as above. pi-ai detects openrouter.ai from the baseURL, so
+        # Union Alpha on OpenRouter. pi-ai 1.8.0's installed catalog still
+        # predates it, and neither way of extending that route works: a
+        # `models` list would replace all 412 catalog entries, and
+        # `modelOverrides` refuses an id the catalog does not describe. The
+        # dedicated route is the same workaround as above. pi-ai detects
+        # openrouter.ai from the baseURL, so
         # the wire compatibility (developer role, thinking format, usage
         # streaming) needs no compat block. OpenRouter's copy advertises no
         # reasoning parameter, unlike the OpenCode Go route, so it is declared
@@ -2983,9 +2988,11 @@ let
         # this profile is the whole declaration: endpoint, protocol, credential
         # reference, compat, and the curated model list (nanogptModels above,
         # projected to YAML by nanogptDshModelsYaml). The compat block mirrors
-        # pi's models.json -- pi-ai cannot recognise the endpoint, so `store`,
-        # the `developer` role, and the max_completion_tokens spelling would
-        # otherwise reach a gateway shaped like classic chat-completions.
+        # pi's models.json minus the developer-role switch -- pi-ai cannot
+        # recognise the endpoint, so `store` and the max_completion_tokens
+        # spelling would otherwise reach a gateway shaped like classic
+        # chat-completions, but pi-ai 1.8.0 already gives non-OpenAI hosts the
+        # `system` role by default.
         nano-gpt:
           displayName: NanoGPT
           apiKeyEnv: NANOGPT_API_KEY
@@ -2993,7 +3000,6 @@ let
           baseURL: https://nano-gpt.com/api/v1
           compat:
             supportsStore: false
-            supportsDeveloperRole: false
             supportsReasoningEffort: true
             maxTokensField: max_tokens
     ${nanogptDshModelsYaml}
