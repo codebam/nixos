@@ -910,11 +910,12 @@ in
     };
 
     # Local llama-server (Vulkan/RADV) in router mode serving both Qwen4-35B-A3B
-    # variants on 127.0.0.1:8080 with `models-max = 1` (auto-swapping in VRAM on
-    # demand, 5m idle sleep). Under llama.cpp's default `--lazy-mode auto`, the
-    # PLE/engram table stays on disk/page cache while ~20.1-20.4 GiB core MoE
-    # weights sit on the 7900 XTX; 192k ctx (`q4_0` KV, default 4 slots) targets
-    # >=500 MiB free VRAM alongside Viewport + Chrome.
+    # 3-bit variants on 127.0.0.1:8080 with `models-max = 1` (auto-swapping in
+    # VRAM on demand, 5m idle sleep). `lazy-mode = auto` keeps the ~10.7 GiB
+    # PLE/engram table on disk/page cache (never in VRAM), while ~18.0 GiB core
+    # MoE weights + `parallel = 2` + `q4_0` KV + Flash Attention fit 384k ctx
+    # (`393216`) 100% on the 7900 XTX with ~1.1 GiB free alongside Viewport +
+    # Chrome (well above the 500 MiB floor).
     llama-cpp =
       let
         llamaPresets = pkgs.writeText "llama-models.ini" ''
@@ -922,7 +923,9 @@ in
 
           [*]
           dedup-cache-models = true
-          ctx-size = 196608
+          ctx-size = 393216
+          parallel = 2
+          lazy-mode = auto
           flash-attn = on
           cache-type-k = q4_0
           cache-type-v = q4_0
@@ -935,12 +938,12 @@ in
           jinja = true
 
           [qwen4-35b-a3b]
-          hf-repo = ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M
+          hf-repo = unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL
           load-on-startup = true
 
           [qwen4-35b-a3b-abliterated]
           hf-repo = orcarouter/Qwen4-35B-A3B-abliterated-GGUF
-          hf-file = Qwen4-35B-A3B-abliterated-Mix-33G.gguf
+          hf-file = Qwen4-35B-A3B-abliterated-Mix-31G.gguf
           load-on-startup = false
         '';
 
