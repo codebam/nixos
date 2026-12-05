@@ -865,8 +865,10 @@ let
   #
   # Every entry carries the x-opencode-session header: the gateway 400s
   # MissingSessionID without it (verified against the live endpoint,
-  # 2026-11-20; dsh's opencode-go-session-header plugin exists for the same
-  # reason). Qwen Code's schema documents this exact use -- the value is the
+  # 2026-11-20). dsh needs no equivalent registration: pi-ai attaches the
+  # header natively for its opencode/opencode-go catalog routes (the old
+  # `opencode-go-session-header` profile row never matched a shipped plugin
+  # and is gone). Qwen Code's schema documents this exact use -- the value is the
   # ${session_id} runtime placeholder, expanded per request from live session
   # state, and outboundCorrelation.allowDynamicHeaderValues in qwenSettings
   # opts into that expansion. Without the switch qwen drops any header value
@@ -1602,8 +1604,10 @@ let
 
   # The interactive dsh profiles share the hand-written OpenCode Go route
   # rows (`opencode-go-deepseek`, `opencode-go-union-alpha`,
-  # `opencode-go-hungerg`), which must be named or dsh attaches no
-  # x-opencode-session header and OpenCode Go answers 400.
+  # `opencode-go-hungerg`). The x-opencode-session header OpenCode Go asks
+  # for needs no registration: pi-ai attaches it to the `opencode-go`
+  # catalog route from its own catalog provider, and the gateway answers
+  # the hand-written rows' requests without it (live-confirmed 2026-12-05).
   #
   # YAML fragment listing every model a delegated child may be pointed at: the
   # whole OpenCode Go catalog and the curated NanoGPT catalog. A route missing
@@ -1616,14 +1620,11 @@ let
     ++ map (m: "          - provider: nano-gpt\n            model: ${m.id}") nanogptModels
   );
 
-  # The two interactive profiles own different ids for the same host service:
-  # dsh-web-app inserts `subagent-model-selection-settings`, while dsh-tui's
-  # bundle falls back to `dsh-tui-subagent-model-selection-settings` (its scoped
-  # row self-disables only when the official id is already present at bundle
-  # time, which never happens in that profile). A patch with an id and no
-  # `insert` only overrides an EXISTING row, so patching just the official id
-  # left dsh-tui with the service's default empty policy and only the parent
-  # model was offered for delegation. Share one config for both ids.
+  # dsh-web-app's bundle inserts `subagent-model-selection-settings`, and an
+  # id-targeted patch row with no `insert` overrides that EXISTING row's
+  # config. The scoped `dsh-tui-subagent-model-selection-settings` id the
+  # old dsh-tui bundle carried is gone with that bundle (current dsh ships no
+  # TUI app), so the second row it needed was dropped.
   subagentModelSelectionConfigYaml =
     "        enabled: true\n        allowedModels:\n" + subagentModelsYaml;
 
@@ -1635,20 +1636,6 @@ let
     #
     # Managed by home-manager (home/agents.nix); make changes in the flake,
     # not under ~/.dsh.
-
-    # `opencode-go-deepseek`, `opencode-go-union-alpha`, and
-    # `opencode-go-hungerg` are hand-declared pi-ai routes, not the catalog
-    # ids dsh-opencode-session defaults to (opencode/opencode-go), so the
-    # plugin has to be told about them or it attaches no x-opencode-session
-    # header and OpenCode Go answers 400 MissingSessionID.
-    - id: opencode-go-session-header
-      config:
-        providers:
-          - opencode
-          - opencode-go
-          - opencode-go-deepseek
-          - opencode-go-union-alpha
-          - opencode-go-hungerg
 
     # Full-access defaults + subagent delegation limits. These are host-level
     # (volatile) settings; the values below are the deployment base that new
@@ -1662,13 +1649,7 @@ let
         maxDepth: 2
         maxActiveSubagents: 100
 
-    # An unknown id is skipped with a warning, as with the profile-specific
-    # rows above; whichever profile is booting gets the one row it owns.
     - id: subagent-model-selection-settings
-      config:
-    ${subagentModelSelectionConfigYaml}
-
-    - id: dsh-tui-subagent-model-selection-settings
       config:
     ${subagentModelSelectionConfigYaml}
 
@@ -1691,8 +1672,7 @@ let
     # same shell and this same toolset; `maxDepth` is left at its package default.
     #
     # The `subagents` registry and its spawn/fork backends live in the HOST
-    # composition (dsh-base, where the dsh-tui bundle patch leaves them enabled
-    # while disabling the host-level tool rows). These rows therefore register the
+    # composition, which mounts them directly). These rows therefore register the
     # delegation TOOLS only and must NOT be isolated: their `subagents` inject has
     # to resolve that host registry. That is why this group has no `isolate` block,
     # unlike `persistent-shell` below, whose PTY registry is agent-owned.
@@ -2756,9 +2736,9 @@ let
         # through a `models` list would replace the whole catalog; the
         # dedicated route is the same workaround opencode-go-deepseek uses.
         # pi-ai's anthropic-messages client appends /v1/messages to the
-        # built-in catalog's baseURL. The route name must be listed in the
-        # opencode-go-session-header plugin below, or OpenCode Go answers 400
-        # MissingSessionID. models.dev reports reasoning with no advertised
+        # built-in catalog's baseURL.
+        #
+        # models.dev reports reasoning with no advertised
         # effort options, so the offered levels mirror pi-ai's default for the
         # Go catalog's other anthropic models; off stays valueless because not
         # thinking is the absence of the thinking parameter, and minimal maps
@@ -2792,9 +2772,7 @@ let
         # late. llm-pi-ai has no upsert and the catalog route's models speak
         # three wire protocols, so `models` cannot append to it -- the
         # dedicated single-model route is the same workaround
-        # opencode-go-deepseek and opencode-go-union-alpha use, and the route
-        # name must appear in opencode-go-session-header below or OpenCode Go
-        # answers 400 MissingSessionID.
+        # opencode-go-deepseek and opencode-go-union-alpha use.
         #
         # Metadata is the gateway's own /models entry (read 2026-11-25), not
         # models.dev: chat-completions on the openai base, 1M context, 65,536
