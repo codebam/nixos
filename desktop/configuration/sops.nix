@@ -6,9 +6,9 @@ _:
     defaultSopsFormat = "yaml";
 
     age = {
-      sshKeyPaths = [ "/persistent/etc/ssh/ssh_host_ed25519_key" ];
+      sshKeyPaths = [ ];
       keyFile = "/persistent/var/lib/sops-nix/key.txt";
-      generateKey = true;
+      generateKey = false;
     };
     secrets = {
       navidrome-lastfm = {
