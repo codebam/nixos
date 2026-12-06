@@ -171,4 +171,11 @@ in
       };
     };
   };
+
+  # Ensure preserved llama-server dirs stay owned by the pinned llama-cpp
+  # UID/GID (590:590), self-healing any prior dynamic-UID ownership drift.
+  systemd.tmpfiles.rules = [
+    "Z /var/cache/llama-server - llama-cpp llama-cpp -"
+    "Z /var/lib/llama-server - llama-cpp llama-cpp -"
+  ];
 }

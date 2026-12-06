@@ -1029,17 +1029,23 @@ in
       };
   };
 
-  # Static user so preservation owns the ~34 GiB GGUF cache with a stable UID
-  # across reboots (DynamicUser + PrivateUsers + preservation fails to write
-  # into /var/cache/llama-cpp). Separate llama-server dir avoids the stale
-  # DynamicUser symlink at /var/cache/llama-cpp; MemoryDenyWriteExecute = false
-  # avoids breaking Mesa/RADV shader JIT, and XDG_CACHE_HOME gives RADV a
-  # writable shader cache.
+  # Static user with pinned UID/GID so preservation owns the GGUF cache with a
+  # stable numeric ID across root-wipe reboots (without explicit uid/gid,
+  # NixOS's downward dynamic allocation from 999 can shift llama-cpp across
+  # reboots, leaving preserved files owned by whatever system user took the old
+  # ID). Separate llama-server dir avoids the stale DynamicUser symlink at
+  # /var/cache/llama-cpp; MemoryDenyWriteExecute = false avoids breaking
+  # Mesa/RADV shader JIT; and XDG_CACHE_HOME lives under /var/lib/llama-server
+  # so Mesa/RADV shader dirs never pollute LLAMA_CACHE where router mode scans
+  # for model snapshots.
   users.users.llama-cpp = {
     isSystemUser = true;
+    uid = 590;
     group = "llama-cpp";
   };
-  users.groups.llama-cpp = { };
+  users.groups.llama-cpp = {
+    gid = 590;
+  };
 
   systemd.services.llama-cpp.serviceConfig = {
     DynamicUser = lib.mkForce false;
@@ -1051,7 +1057,7 @@ in
     WorkingDirectory = lib.mkForce "/var/lib/llama-server";
     Environment = lib.mkForce [
       "LLAMA_CACHE=/var/cache/llama-server"
-      "XDG_CACHE_HOME=/var/cache/llama-server"
+      "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
     ];
     MemoryDenyWriteExecute = lib.mkForce false;
   };
