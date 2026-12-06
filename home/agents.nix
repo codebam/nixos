@@ -4228,5 +4228,35 @@ in
       Install.WantedBy = [ "default.target" ];
     };
 
+    # Persistent Antigravity Remote Control: the daemon registers this machine
+    # with Google's web/mobile Remote Control over an outbound connection --
+    # nothing listens inbound, so the desktop's tailnet port allowlist needs no
+    # entry for it (the server's firewall opens no ports either). Matches
+    # `agy remote-control start` without `--session`, pinned to the active
+    # store path so GC after upgrades never leaves a stale imperative unit
+    # behind. Autostarts at boot on the gated hosts via default.target + user
+    # linger; the sign-in credential under ~/.gemini/antigravity-cli survives
+    # the desktop's root wipe (modules/system/preservation.nix). Until the
+    # first interactive `agy` sign-in the daemon exits 3 ("not signed in"),
+    # which RestartPreventExitStatus keeps systemd from retry-looping.
+    antigravity-cli-daemon = lib.mkIf (isDesktop || isServer) {
+      Unit = {
+        Description = "antigravity remote-control daemon";
+        After = [ "network.target" ];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        ExecStart = "${lib.getExe pkgs.antigravity-cli} remote-control serve";
+        Restart = "on-failure";
+        RestartSec = "10s";
+        RestartPreventExitStatus = 3;
+        TimeoutStopSec = "30s";
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
   };
 }

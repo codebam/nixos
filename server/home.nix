@@ -426,28 +426,11 @@
     pinentry.package = pkgs.pinentry-tty;
   };
 
-  systemd.user.services = {
-    antigravity-cli-daemon = {
-      Unit = {
-        Description = "antigravity remote-control daemon";
-        After = [ "network.target" ];
-        StartLimitIntervalSec = 0;
-      };
-      Service = {
-        Type = "simple";
-        # Matches `agy remote-control start`, pinned to the active store path so
-        # GC after upgrades never leaves a stale imperative unit behind.
-        ExecStart = "${lib.getExe pkgs.antigravity-cli} remote-control serve";
-        Restart = "on-failure";
-        RestartSec = "10s";
-        RestartPreventExitStatus = 3;
-        TimeoutStopSec = "30s";
-        StandardOutput = "journal";
-        StandardError = "journal";
-      };
-      Install.WantedBy = [ "default.target" ];
-    };
+  # The antigravity remote-control daemon lives in ../home/agents.nix now,
+  # shared with nixos-desktop behind the same hostname gate, so the unit text
+  # is single-sourced across both hosts.
 
+  systemd.user.services = {
     tmux = {
       Unit = {
         Description = "Tmux server";
