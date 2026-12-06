@@ -34,6 +34,11 @@ in
       opencode-go-api-key = agentSecret;
       opencode-go-api-key-2 = agentSecret;
       nanogpt-api-key = agentSecret;
+      # Bearer for the desktop's llama-server router — the same sops key the
+      # desktop mounts as llama-cpp-api-key for its service. home/agents.nix's
+      # secretVars exports it as LLAMA_API_KEY, which the llama-cpp provider
+      # sends to the desktop over the tailnet.
+      llama-api-key = agentSecret;
       email-api-key = agentSecret;
       google-calendar-oauth = agentSecret;
       quflip-api-key = agentSecret;

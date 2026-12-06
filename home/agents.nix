@@ -1578,6 +1578,15 @@ let
   isServer = osConfig.networking.hostName == "nixos-server";
   hasDshWeb = isDesktop || isServer;
 
+  # The llama-server router (desktop/configuration/services.nix) runs on the
+  # desktop only. Agents on the desktop reach it on loopback; every other host
+  # reaches the same router over the tailnet at the desktop's stable Tailscale
+  # address. nixos-server pins that name in /etc/hosts
+  # (server/configuration/networking.nix) so resolution never depends on
+  # tailscaled's DNS state; the laptop and Deck resolve it via MagicDNS.
+  llamaBaseUrl =
+    if isDesktop then "http://127.0.0.1:8080/v1" else "http://nixos-desktop.tail7d7a2.ts.net:8080/v1";
+
   # Headless server hosts (no compositor/graphical session) keep the CLI
   # harnesses and headless browser/MCP tools, while dropping desktop GUIs
   # (opencode-desktop-beta) and Viewport compositor control (viewport MCP,
@@ -2108,12 +2117,13 @@ let
           }
         ];
       };
-      # Local llama-server (desktop/configuration/services.nix). Qwen4 accepts
-      # reasoning_effort in {off, low, high, xhigh}.
+      # llama-server router (desktop/configuration/services.nix); the endpoint
+      # comes from llamaBaseUrl (loopback on the desktop, tailnet elsewhere).
+      # Qwen4 accepts reasoning_effort in {off, low, high, xhigh}.
       llama-cpp = {
         api = "openai-completions";
         apiKey = "$LLAMA_API_KEY";
-        baseUrl = "http://127.0.0.1:8080/v1";
+        baseUrl = llamaBaseUrl;
         models = [
           {
             _launch = true;
@@ -2596,11 +2606,12 @@ let
                 off: none
                 high: high
                 max: max
-        # Local llama-server (desktop/configuration/services.nix).
+        # llama-server router (desktop/configuration/services.nix); endpoint
+        # from llamaBaseUrl (loopback on the desktop, tailnet elsewhere).
         llama-cpp:
           displayName: llama.cpp
           api: openai-completions
-          baseURL: http://127.0.0.1:8080/v1
+          baseURL: ${llamaBaseUrl}
           apiKeyEnv: LLAMA_API_KEY
           reasoning: high
           models:
@@ -3755,9 +3766,9 @@ in
           };
           llama-cpp = {
             npm = "@ai-sdk/openai-compatible";
-            name = "llama.cpp (local)";
+            name = "llama.cpp";
             options = {
-              baseURL = "http://127.0.0.1:8080/v1";
+              baseURL = llamaBaseUrl;
               apiKey = "{env:LLAMA_API_KEY}";
             };
             models = {
