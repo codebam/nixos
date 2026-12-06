@@ -1038,13 +1038,20 @@ in
   # Mesa/RADV shader JIT; and XDG_CACHE_HOME lives under /var/lib/llama-server
   # so Mesa/RADV shader dirs never pollute LLAMA_CACHE where router mode scans
   # for model snapshots.
-  users.users.llama-cpp = {
-    isSystemUser = true;
-    uid = 590;
-    group = "llama-cpp";
+  users.users = {
+    llama-cpp = {
+      isSystemUser = true;
+      uid = 590;
+      group = "llama-cpp";
+    };
+    # Pin navidrome's UID/GID too: /var/lib/navidrome is preserved across
+    # root-wipe reboots, so an unpinned dynamic ID shifts whenever another
+    # system user is added/pinned and breaks SQLite access to navidrome.db.
+    navidrome.uid = 591;
   };
-  users.groups.llama-cpp = {
-    gid = 590;
+  users.groups = {
+    llama-cpp.gid = 590;
+    navidrome.gid = 591;
   };
 
   systemd.services.llama-cpp.serviceConfig = {

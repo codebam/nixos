@@ -172,10 +172,12 @@ in
     };
   };
 
-  # Ensure preserved llama-server dirs stay owned by the pinned llama-cpp
-  # UID/GID (590:590), self-healing any prior dynamic-UID ownership drift.
+  # Ensure preserved system-user dirs stay owned by their pinned UIDs/GIDs
+  # (llama-cpp 590:590, navidrome 591:591), self-healing any prior dynamic-UID
+  # ownership drift.
   systemd.tmpfiles.rules = [
     "Z /var/cache/llama-server - llama-cpp llama-cpp -"
     "Z /var/lib/llama-server - llama-cpp llama-cpp -"
+    "Z /var/lib/navidrome - navidrome navidrome -"
   ];
 }
