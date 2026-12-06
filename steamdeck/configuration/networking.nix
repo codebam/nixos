@@ -5,6 +5,9 @@ _:
   # modules/system/networking.nix.
   networking = {
     hostName = "nixos-steamdeck";
+    # Client-only host; Tailscale Grants restrict non-admin users from reaching
+    # this node, so keeping tailscale0 trusted preserves admin SSH/tools.
+    firewall.trustedInterfaces = [ "tailscale0" ];
   };
 
   # Same captive-portal rationale as laptop/configuration/networking.nix:

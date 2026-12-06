@@ -3,6 +3,9 @@ _:
 {
   networking = {
     hostName = "nixos-laptop";
+    # Client-only host; Tailscale Grants restrict non-admin users from reaching
+    # this node, so keeping tailscale0 trusted preserves admin SSH/tools.
+    firewall.trustedInterfaces = [ "tailscale0" ];
   };
 
   # Opportunistic rather than the strict "true" the other hosts get from

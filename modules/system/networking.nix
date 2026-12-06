@@ -37,9 +37,10 @@
       allowedUDPPorts = [
         5353 # mDNS (systemd-resolved)
       ];
-      trustedInterfaces = [
-        "tailscale0"
-      ];
+      # tailscale0 is intentionally not trusted here: desktop uses an explicit
+      # per-port allowlist on tailscale0 (desktop/configuration/networking.nix)
+      # for defense-in-depth when non-admin users join the tailnet; laptop and
+      # Steam Deck opt into trustedInterfaces = [ "tailscale0" ] directly.
     };
   };
 }

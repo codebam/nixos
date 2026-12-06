@@ -111,6 +111,18 @@ in
       allowedUDPPorts = [
         1900 # UPnP
       ];
+      # Explicit tailnet allowlist instead of trustedInterfaces = [ "tailscale0" ]
+      # so adding non-admin users to the tailnet cannot reach arbitrary local
+      # listeners even if a Tailscale Grant is misconfigured. Per-user access
+      # between admin ports (22, 443, 5000) and friend LLM ports (8080, 8443)
+      # is enforced in Tailscale Grants.
+      interfaces.tailscale0.allowedTCPPorts = [
+        22 # OpenSSH (admin only via Tailscale Grants)
+        443 # tailscale-serve-nginx: /dsh/, /lidarr, /prowlarr, /navidrome (admin only)
+        5000 # nix-serve binary cache (admin only via Tailscale Grants)
+        8080 # llama-server API + WebUI (admin + friends)
+        8443 # tailscale-serve-llama HTTPS -> llama-server (admin + friends)
+      ];
       # SSDP discovery replies. upnpc M-SEARCHes 239.255.255.250:1900 from an
       # ephemeral port; the IGD answers unicast from its own address, so the
       # reply does not match the conntrack entry (different source address) and
