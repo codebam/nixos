@@ -388,10 +388,10 @@ in
           locations."/".return = "444";
         };
 
-        # Tailnet only. The admin UIs and chat-demo live here on this host's
-        # MagicDNS name; tailscale-serve-nginx fronts it on https://...:443
-        # via loopback while plain HTTP on :80 stays gated by the allow/deny
-        # below (nginx listens on 0.0.0.0:80).
+        # Tailnet only. The admin UIs live here on this host's MagicDNS name;
+        # tailscale-serve-nginx fronts it on https://...:443 via loopback while
+        # plain HTTP on :80 stays gated by the allow/deny below (nginx listens
+        # on 0.0.0.0:80).
         "nixos-desktop.tail7d7a2.ts.net" = {
           extraConfig = ''
             absolute_redirect off;
@@ -417,21 +417,17 @@ in
                 proxy_set_header X-Forwarded-Protocol $scheme;
               '';
             };
-            # Static deepseek-ai/chat-demo frontend + SSE proxy to local
-            # llama-server router (/chat/api/* -> 127.0.0.1:8080/*). Redirect
-            # bare /chat to /chat/ so rspack's relative publicPath resolves
-            # static assets under /chat/.
+            # Built-in llama-server SvelteKit WebUI (relative base path derived
+            # from location, so bare /chat must redirect to /chat/).
             "= /chat".return = "301 /chat/";
             "/chat/" = {
-              alias = "${pkgs.deepseek-chat-demo}/";
-              index = "index.html";
-            };
-            "/chat/api/" = {
               proxyPass = "http://127.0.0.1:8080/";
+              proxyWebsockets = true;
               extraConfig = ''
                 proxy_buffering off;
                 proxy_cache off;
                 proxy_read_timeout 600s;
+                client_max_body_size 100m;
               '';
             };
           };
