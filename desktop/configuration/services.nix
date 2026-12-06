@@ -381,29 +381,24 @@ in
       recommendedTlsSettings = true;
       virtualHosts = {
         # Never let an IP address or unknown Host fall through to a real vhost.
+        # Keep nginx off 443 so tailscale-serve-nginx can own tailnet HTTPS on
+        # 443 with automatic Let's Encrypt certs.
         "_" = {
           default = true;
-          rejectSSL = true;
           locations."/".return = "444";
         };
 
-        # Tailnet only. The admin UIs live here, on this host's MagicDNS
-        # name, and this is the only vhost nginx serves: music.codebam.ca is
-        # no longer used, so its public server block — and with it the only
-        # ACME certificate in the flake — went with it. Nothing on this host
-        # requests an ACME order any more.
-        #
-        # No ACME: a *.ts.net name cannot answer the public ACME challenge,
-        # and plain HTTP is not a downgrade here because tailscale already
-        # encrypts the transport. The allow/deny is the actual control and
-        # does not depend on which name was used to arrive — nginx listens
-        # on 0.0.0.0:80, so without it a stranger could reach these by
-        # sending this Host header to the public address.
+        # Tailnet only. The admin UIs and chat-demo live here on this host's
+        # MagicDNS name; tailscale-serve-nginx fronts it on https://...:443
+        # via loopback while plain HTTP on :80 stays gated by the allow/deny
+        # below (nginx listens on 0.0.0.0:80).
         "nixos-desktop.tail7d7a2.ts.net" = {
           extraConfig = ''
+            absolute_redirect off;
             allow 100.64.0.0/10;
             allow fd7a:115c:a1e0::/48;
             allow 127.0.0.1;
+            allow ::1;
             deny all;
           '';
           locations = {

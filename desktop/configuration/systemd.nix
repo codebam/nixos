@@ -90,6 +90,31 @@
         };
       };
 
+      # Terminate tailnet HTTPS on 443 with Tailscale's automatic Let's Encrypt
+      # cert and forward to local nginx (which stays HTTP-only on :80 so 443 is
+      # free for Tailscale Serve). Preserves the MagicDNS Host header so nginx's
+      # vhost routing matches `nixos-desktop.tail7d7a2.ts.net`.
+      tailscale-serve-nginx = {
+        description = "Expose desktop nginx vhost over Tailscale Serve HTTPS";
+        after = [
+          "tailscaled.service"
+          "nginx.service"
+        ];
+        requires = [ "tailscaled.service" ];
+        wantedBy = [ "multi-user.target" ];
+        unitConfig = {
+          StartLimitIntervalSec = 300;
+          StartLimitBurst = 10;
+        };
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          Restart = "on-failure";
+          RestartSec = 5;
+          ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=443 http://127.0.0.1:80";
+        };
+      };
+
       navidrome = {
         serviceConfig.ProtectHome = lib.mkForce "read-only";
       };
