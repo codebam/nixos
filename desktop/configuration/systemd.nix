@@ -60,40 +60,11 @@
         };
       };
 
-      # dsh's web UI binds loopback by design (upstream refuses --host
-      # 0.0.0.0), and this unit is its only tailnet-facing door. 8443 keeps
-      # it off nginx's wildcard 80/443; the loopback backend is the user
-      # service in home/agents.nix. Tailscale Serve preserves the original
-      # Host header, which that unit's trusted-host fence reads from the
-      # node's current MagicDNS name at start.
-      tailscale-serve-dsh-web = {
-        description = "Expose the dsh web UI over Tailscale Serve";
-        after = [ "tailscaled.service" ];
-        requires = [ "tailscaled.service" ];
-        wantedBy = [ "multi-user.target" ];
-        unitConfig = {
-          # Bounded retry: allow repeated restarts during boot when
-          # tailscaled accepts the serve config, but do not disable the
-          # start-limit entirely (that retried forever on permanent
-          # failure).
-          StartLimitIntervalSec = 300;
-          StartLimitBurst = 10;
-        };
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          # tailscaled can be up before this boot's tailnet login is ready;
-          # retry instead of dropping the front door to a manual command.
-          Restart = "on-failure";
-          RestartSec = 5;
-          ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=8443 http://127.0.0.1:3080";
-        };
-      };
-
       # Terminate tailnet HTTPS on 443 with Tailscale's automatic Let's Encrypt
       # cert and forward to local nginx (which stays HTTP-only on :80 so 443 is
       # free for Tailscale Serve). Preserves the MagicDNS Host header so nginx's
-      # vhost routing matches `nixos-desktop.tail7d7a2.ts.net`.
+      # vhost routing matches `nixos-desktop.tail7d7a2.ts.net` (including /chat/
+      # and /dsh/).
       tailscale-serve-nginx = {
         description = "Expose desktop nginx vhost over Tailscale Serve HTTPS";
         after = [

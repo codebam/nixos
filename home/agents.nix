@@ -1576,14 +1576,14 @@ let
   };
 
   # The web profile's persistent front door. dsh refuses --host 0.0.0.0, so
-  # the server itself stays on loopback; Tailscale Serve (see
-  # desktop/configuration/systemd.nix) owns the tailnet-facing TLS endpoint.
-  # 8443 rather than 443 because nginx already binds wildcard 80/443 here.
+  # the server itself stays on loopback; Tailscale Serve on :443 (directly on
+  # nixos-server, via nginx on nixos-desktop) owns the tailnet-facing TLS
+  # endpoint under /dsh/.
   dshWebBackendPort = 3080;
-  dshWebProxyPort = 8443;
 
-  # dsh-web runs on the desktop (on-demand) and nixos-server (autostarted on
-  # boot), paired with each host's `tailscale-serve-dsh-web` system unit.
+  # dsh-web runs persistently on both desktop and nixos-server (autostarted on
+  # boot via default.target + user linger), exposed at
+  # https://<host>.<tailnet>.ts.net/dsh/.
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = osConfig.networking.hostName == "nixos-server";
   hasDshWeb = isDesktop || isServer;
@@ -1913,8 +1913,8 @@ let
   # Tailscale Serve forwards the browser's original Host header, so dsh's
   # browser-trust fence has to trust the MagicDNS authority. Resolve it at
   # start instead of embedding <host>.<tailnet>.ts.net in this repo; Serve
-  # terminates TLS on dshWebProxyPort, so that is the exact authority the
-  # browser sends.
+  # terminates TLS on 443 and strips /dsh/, so the bare MagicDNS hostname is
+  # the exact authority the browser sends.
   dshWebServe = pkgs.writeShellApplication {
     name = "dsh-web-serve";
     runtimeInputs = [
@@ -1935,7 +1935,8 @@ let
         --host 127.0.0.1 \
         --port ${toString dshWebBackendPort} \
         --no-open \
-        --trusted-host "$authority:${toString dshWebProxyPort}"
+        --public-url "https://$authority/dsh/" \
+        --trusted-host "$authority"
     '';
   };
 
@@ -2004,7 +2005,7 @@ let
       token=""
       while IFS= read -r line; do
         case "$line" in
-          "dsh web: http://127.0.0.1:${toString dshWebBackendPort}/?token="*)
+          "dsh web: "*"?token="*)
             token=''${line#*token=}
             break
             ;;
@@ -2016,7 +2017,7 @@ let
         exit 1
       fi
 
-      printf 'https://%s:${toString dshWebProxyPort}/?token=%s\n' "$authority" "$token"
+      printf 'https://%s/dsh/?token=%s\n' "$authority" "$token"
     '';
   };
 
@@ -2340,6 +2341,8 @@ let
   pwArgv = [
     (lib.getExe pkgs.playwright-mcp)
     "--headless"
+    "--output-dir"
+    "${config.home.homeDirectory}/playwright"
   ];
   # Browser navigation and first paint can outrun the 60s MCP default.
   pwTimeoutMs = 120000;
@@ -4278,41 +4281,36 @@ in
     };
 
     # dsh-web is kept here rather than in home/services.nix because its
-    # ExecStart has to name the wrapped package defined above; it runs on the
-    # desktop (on-demand, no Install.WantedBy) and nixos-server (autostarted on
-    # boot via default.target + user linger), paired with each host's
-    # `tailscale-serve-dsh-web` unit.
-    dsh-web = lib.mkIf hasDshWeb (
-      {
-        Unit = {
-          Description = "DeepSeek Harness web UI";
-          # The service has to survive a boot where tailscaled is not ready to
-          # answer `tailscale status` yet; disable the default restart-rate limit.
-          StartLimitIntervalSec = 0;
-        };
-        Service = {
-          Type = "simple";
-          # dsh's built-in sandbox-local uses process.cwd() as the
-          # workspace-write root. Desktop roots it at the flake checkout;
-          # nixos-server roots it at ~/git (created by server/home.nix).
-          WorkingDirectory =
-            if isDesktop then "/persistent/etc/nixos" else "${config.home.homeDirectory}/git";
-          # The plugin is installed by dsh's plugin manager, so Nix cannot name
-          # its revision in the unit text. Restart this unit after
-          # `dsh plugin --profile web add` or an upgrade so the long-lived web
-          # process loads the new module.
-          ExecStart = lib.getExe dshWebServe;
-          Restart = "always";
-          RestartSec = 2;
-          TimeoutStopSec = 10;
-          StandardOutput = "journal";
-          StandardError = "journal";
-        };
-      }
-      // lib.optionalAttrs isServer {
-        Install.WantedBy = [ "default.target" ];
-      }
-    );
+    # ExecStart has to name the wrapped package defined above; it autostarted
+    # on both desktop and nixos-server via default.target + user linger,
+    # fronted at https://<host>.<tailnet>.ts.net/dsh/.
+    dsh-web = lib.mkIf hasDshWeb {
+      Unit = {
+        Description = "DeepSeek Harness web UI";
+        # The service has to survive a boot where tailscaled is not ready to
+        # answer `tailscale status` yet; disable the default restart-rate limit.
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        # dsh's built-in sandbox-local uses process.cwd() as the
+        # workspace-write root. Desktop roots it at the flake checkout;
+        # nixos-server roots it at ~/git (created by server/home.nix).
+        WorkingDirectory =
+          if isDesktop then "/persistent/etc/nixos" else "${config.home.homeDirectory}/git";
+        # The plugin is installed by dsh's plugin manager, so Nix cannot name
+        # its revision in the unit text. Restart this unit after
+        # `dsh plugin --profile web add` or an upgrade so the long-lived web
+        # process loads the new module.
+        ExecStart = lib.getExe dshWebServe;
+        Restart = "always";
+        RestartSec = 2;
+        TimeoutStopSec = 10;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
 
   };
 }

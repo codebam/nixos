@@ -6,7 +6,9 @@
 }:
 {
   # Expose the loopback dsh-web user unit (home/agents.nix) over Tailscale
-  # Serve on 8443, matching desktop/configuration/systemd.nix and `dsh-web-url`.
+  # Serve at https://<host>.<tailnet>.ts.net/dsh/, matching desktop's nginx
+  # mount and `dsh-web-url`. Trailing slash on --set-path lets Tailscale Serve
+  # redirect bare /dsh -> /dsh/ and strip the prefix before proxying.
   systemd.services.tailscale-serve-dsh-web = {
     description = "Expose the dsh web UI over Tailscale Serve";
     after = [ "tailscaled.service" ];
@@ -21,7 +23,7 @@
       RemainAfterExit = true;
       Restart = "on-failure";
       RestartSec = 5;
-      ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=8443 http://127.0.0.1:3080";
+      ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=443 --set-path /dsh/ http://127.0.0.1:3080";
     };
   };
 

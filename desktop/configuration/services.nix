@@ -430,6 +430,18 @@ in
                 client_max_body_size 100m;
               '';
             };
+            # Local dsh-web user service (home/agents.nix), served under /dsh/
+            # with --public-url and --trusted-host matching this MagicDNS name.
+            "= /dsh".return = "301 /dsh/";
+            "/dsh/" = {
+              proxyPass = "http://127.0.0.1:3080/";
+              proxyWebsockets = true;
+              extraConfig = ''
+                proxy_buffering off;
+                proxy_cache off;
+                proxy_read_timeout 3600s;
+              '';
+            };
           };
         };
       };
