@@ -18,6 +18,7 @@
     ./services.nix
     ./security.nix
     ./environment.nix
+    ./virtualisation.nix
     ./users.nix
     ./sops.nix
     ./system.nix
