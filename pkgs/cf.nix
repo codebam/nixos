@@ -21,6 +21,10 @@ let
       const fs = require("node:fs");
       const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
       delete manifest.devDependencies;
+      // miniflare 5.20261127.1-beta pins ws@8.21.0 (GHSA-37g9-w4hg-h9qr /
+      // CVE-2026-140009, fixed in >=8.23.0). Drop once cf bumps miniflare to
+      // >=5.20261201.0-beta.
+      manifest.overrides = { ...manifest.overrides, ws: ">=8.23.0" };
       fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n");
     '
   '';
@@ -47,7 +51,7 @@ buildNpmPackage (finalAttrs: {
     inherit (finalAttrs) src;
     nativeBuildInputs = [ nodejs ];
     postPatch = patchManifest;
-    hash = "sha256-vUObadGBxU13JNbOu+97gagsvEatVvzS2Wv64ViQrBc=";
+    hash = "sha256-/s15VFMmzjfgy6sCOZiF4/KT0juKiLrmGkbmdl0WXZw=";
   };
 
   postPatch = patchManifest;
