@@ -937,8 +937,10 @@ in
     # (`262144`) on the 7900 XTX with ~2.6 GiB VRAM headroom alongside Viewport
     # + Chrome. The GSQ-RCO IQ3_XXS preset puts only 13.07 GiB (14.03 GB) on
     # GPU (BF16 token embedding + BF16 n-gram table stay in RAM/page cache),
-    # freeing ~5.0 GiB VRAM so it runs at 768k ctx (`786432`, ~6.2 GiB KV at
-    # ~8.1 MiB/1k) with ~1.2+ GiB headroom even under heavy desktop VRAM use.
+    # freeing ~5.0 GiB VRAM so it runs at 768k total ctx (`786432`) with
+    # `parallel = 2` (`384k` per slot under `kv_unified = false`, ~6.2 GiB KV
+    # at ~8.1 MiB/1k + ~60 MiB extra DeltaNet state) with ~1.1+ GiB headroom
+    # even under heavy desktop VRAM use.
     # Previously `524288` + `parallel = 2` on the 18 GiB quant left only
     # ~560 MiB free (while still capping each slot at 262k with
     # `kv_unified = false`), causing RADV to evict buffers to GTT (~31-47 t/s
@@ -987,6 +989,7 @@ in
           model = ${gsqRcoDir}/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
           ctx-size = 786432
+          parallel = 2
           load-on-startup = false
         '';
 

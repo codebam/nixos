@@ -2154,13 +2154,13 @@ let
           }
           {
             _launch = true;
-            contextWindow = 770048; # 768k ctx less 16k output headroom
+            contextWindow = 376832; # 384k per-slot ctx (768k / 2 slots) less 16k output headroom
             id = "qwen4-35b-a3b-gsq-rco";
             input = [
               "text"
               "image"
             ];
-            name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 768k)";
+            name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2628,8 +2628,8 @@ let
                 high: high
                 xhigh: xhigh
             - id: qwen4-35b-a3b-gsq-rco
-              name: Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 768k)
-              contextWindow: 770048
+              name: Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)
+              contextWindow: 376832
               maxTokens: 16384
               input:
                 - text
@@ -3793,12 +3793,12 @@ in
                 };
               };
               "qwen4-35b-a3b-gsq-rco" = {
-                name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 768k)";
+                name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 770048;
+                  context = 376832;
                   output = 16384;
                 };
                 modalities = {
