@@ -2185,6 +2185,37 @@ let
         ];
       };
 
+      # Local ExLlamaV3 ROCm server (desktop/configuration/services.nix, port
+      # 3953, mutually exclusive with llama-cpp.service on the 7900 XTX).
+      # Shared 640k paged Q4 KV pool across 2 parallel slots.
+      "exl3" = {
+        api = "openai-completions";
+        apiKey = "$LLAMA_API_KEY";
+        baseUrl = "http://127.0.0.1:3953/v1";
+        models = [
+          {
+            _launch = true;
+            contextWindow = 638976; # 640k shared paged ctx less 16k output headroom
+            id = "qwen4-35b-a3b-exl3-16gb";
+            input = [
+              "text"
+              "image"
+            ];
+            name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x2)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
+        ];
+      };
+
       # NanoGPT (OpenAI-compatible gateway). Like Ollama this is a provider
       # pi does not ship, so endpoint, protocol, auth, and the curated
       # catalog live here; model metadata is projected from nanogptModels
@@ -2641,6 +2672,25 @@ let
             - id: qwen4-35b-a3b-gsq-rco
               name: Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)
               contextWindow: 376832
+              maxTokens: 16384
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+        exl3:
+          displayName: ExLlamaV3 (ROCm)
+          api: openai-completions
+          baseURL: http://127.0.0.1:3953/v1
+          apiKeyEnv: LLAMA_API_KEY
+          reasoning: high
+          models:
+            - id: qwen4-35b-a3b-exl3-16gb
+              name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x2)
+              contextWindow: 638976
               maxTokens: 16384
               input:
                 - text
@@ -3819,6 +3869,31 @@ in
                   ];
                   output = [ "text" ];
                 };
+              };
+            };
+          };
+          exl3 = {
+            npm = "@ai-sdk/openai-compatible";
+            name = "ExLlamaV3 (local ROCm)";
+            options = {
+              baseURL = "http://127.0.0.1:3953/v1";
+              apiKey = "{env:LLAMA_API_KEY}";
+            };
+            models."qwen4-35b-a3b-exl3-16gb" = {
+              name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x2)";
+              attachment = true;
+              reasoning = true;
+              tool_call = true;
+              limit = {
+                context = 638976;
+                output = 16384;
+              };
+              modalities = {
+                input = [
+                  "text"
+                  "image"
+                ];
+                output = [ "text" ];
               };
             };
           };

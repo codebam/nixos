@@ -50,6 +50,13 @@ in
           user = "llama-cpp";
           group = "llama-cpp";
         }
+        # ExLlamaV3 (ROCm) safetensors cache for exl3-server.service, owned by
+        # the same pinned llama-cpp UID/GID (590:590).
+        {
+          directory = "/var/cache/exl3-server";
+          user = "llama-cpp";
+          group = "llama-cpp";
+        }
         {
           directory = "/var/lib/acme";
           user = "acme";
@@ -177,6 +184,7 @@ in
   # ownership drift.
   systemd.tmpfiles.rules = [
     "Z /var/cache/llama-server - llama-cpp llama-cpp -"
+    "Z /var/cache/exl3-server - llama-cpp llama-cpp -"
     "Z /var/lib/llama-server - llama-cpp llama-cpp -"
     "Z /var/lib/navidrome - navidrome navidrome -"
   ];

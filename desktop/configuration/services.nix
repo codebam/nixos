@@ -15,6 +15,8 @@ let
     buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.aws-lc ];
   });
 
+  exl3Server = pkgs.callPackage ./exl3-server.nix { };
+
   # Stereo user-facing PipeWire bus. Keeping every visible Audio/Sink strictly
   # 2-channel prevents PulseAudio clients (Chrome, Electron, 5.1 games) from
   # negotiating 4 channels directly against a ducker and bleeding into its
@@ -1054,18 +1056,88 @@ in
     navidrome.gid = 591;
   };
 
-  systemd.services.llama-cpp.serviceConfig = {
-    DynamicUser = lib.mkForce false;
-    PrivateUsers = lib.mkForce false;
-    User = "llama-cpp";
-    Group = "llama-cpp";
-    CacheDirectory = lib.mkForce "llama-server";
-    StateDirectory = lib.mkForce "llama-server";
-    WorkingDirectory = lib.mkForce "/var/lib/llama-server";
-    Environment = lib.mkForce [
-      "LLAMA_CACHE=/var/cache/llama-server"
-      "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
-    ];
-    MemoryDenyWriteExecute = lib.mkForce false;
+  systemd.services = {
+    llama-cpp.serviceConfig = {
+      DynamicUser = lib.mkForce false;
+      PrivateUsers = lib.mkForce false;
+      User = "llama-cpp";
+      Group = "llama-cpp";
+      CacheDirectory = lib.mkForce "llama-server";
+      StateDirectory = lib.mkForce "llama-server";
+      WorkingDirectory = lib.mkForce "/var/lib/llama-server";
+      Environment = lib.mkForce [
+        "LLAMA_CACHE=/var/cache/llama-server"
+        "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
+      ];
+      MemoryDenyWriteExecute = lib.mkForce false;
+    };
+
+    # ExLlamaV3 ROCm (gfx1100) OpenAI-compatible server for
+    # Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB (2.67 bpw, 12.99 GiB on GPU, PLE n-gram
+    # table streamed from disk). Paged Q4 KV cache (`-cs 655360 -cq 4` = 5.47 GiB)
+    # + vision (`~0.8 GiB`) + 2 parallel slots (`-ambs 2`) share the 640k pool
+    # dynamically in ~20.8 GiB VRAM, leaving desktop/Chrome headroom on the
+    # 7900 XTX. Conflicts with llama-cpp.service so only one engine holds the
+    # 24 GiB GPU at a time (`run0 systemctl start exl3-server` / `llama-cpp`).
+    # Binds 0.0.0.0:3953 with firewall closed so loopback + tailscale0 can
+    # reach it using the same SOPS llama-cpp-api-key bearer token.
+    exl3-server = {
+      description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-16GB)";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      unitConfig.Conflicts = [ "llama-cpp.service" ];
+      serviceConfig = {
+        Type = "simple";
+        User = "llama-cpp";
+        Group = "llama-cpp";
+        SupplementaryGroups = [
+          "render"
+          "video"
+        ];
+        WorkingDirectory = "/var/lib/llama-server";
+        Environment = [
+          "HOME=/var/lib/llama-server"
+          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
+          "TRITON_CACHE_DIR=/var/lib/llama-server/.triton"
+        ];
+        ExecStart = lib.escapeShellArgs [
+          "${exl3Server}/bin/exl3-server"
+          "-m"
+          "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-16GB"
+          "-smn"
+          "qwen4-35b-a3b-exl3-16gb"
+          "-host"
+          "0.0.0.0"
+          "-port"
+          "3953"
+          "-keyf"
+          config.sops.secrets.llama-cpp-api-key.path
+          "-cs"
+          "655360"
+          "-cq"
+          "4"
+          "-ambs"
+          "2"
+          "-ccs"
+          "4"
+          "-vision"
+          "-rf"
+          "auto"
+          "-ngram"
+          "2"
+          "-dds"
+          "-temp"
+          "1.0"
+          "-topp"
+          "0.95"
+          "-topk"
+          "20"
+          "-no_webui"
+        ];
+        Restart = "on-failure";
+        RestartSec = "5s";
+        MemoryDenyWriteExecute = false;
+      };
+    };
   };
 }
