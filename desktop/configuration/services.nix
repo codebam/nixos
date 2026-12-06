@@ -1075,10 +1075,12 @@ in
     # ExLlamaV3 ROCm (gfx1100) OpenAI-compatible server for
     # Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB (2.67 bpw, 12.99 GiB on GPU, PLE n-gram
     # table streamed from disk). Paged Q4 KV cache (`-cs 655360 -cq 4` = 5.47 GiB)
-    # + vision (`~0.8 GiB`) + 2 parallel slots (`-ambs 2`) share the 640k pool
-    # dynamically in ~20.8 GiB VRAM, leaving desktop/Chrome headroom on the
-    # 7900 XTX. Conflicts with llama-cpp.service so only one engine holds the
-    # 24 GiB GPU at a time (`run0 systemctl start exl3-server` / `llama-cpp`).
+    # + vision (`~1.1 GiB`) + quantized MTP speculative head (`-mtp -ndt 2 -dds`,
+    # ~1.07 GiB, +32% single / +48% 2-slot decode) + 2 parallel slots (`-ambs 2`)
+    # with `-pcs 1024` (saves ~1.25 GiB workspace over 2048) peaks at ~23.2 GiB
+    # under 2x 7.5k parallel load, leaving ~1.36 GiB free VRAM on the 7900 XTX.
+    # Conflicts with llama-cpp.service so only one engine holds the 24 GiB GPU
+    # at a time (`run0 systemctl start exl3-server` / `llama-cpp`).
     # Binds 0.0.0.0:3953 with firewall closed so loopback + tailscale0 can
     # reach it using the same SOPS llama-cpp-api-key bearer token.
     exl3-server = {
@@ -1099,6 +1101,7 @@ in
           "HOME=/var/lib/llama-server"
           "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
           "TRITON_CACHE_DIR=/var/lib/llama-server/.triton"
+          "TRITON_DEFAULT_FP_FUSION=1"
         ];
         ExecStart = lib.escapeShellArgs [
           "${exl3Server}/bin/exl3-server"
@@ -1118,12 +1121,17 @@ in
           "4"
           "-ambs"
           "2"
+          "-pcs"
+          "1024"
           "-ccs"
           "4"
+          "-rcs"
+          "8"
           "-vision"
           "-rf"
           "auto"
-          "-ngram"
+          "-mtp"
+          "-ndt"
           "2"
           "-dds"
           "-temp"
