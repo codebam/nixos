@@ -5,13 +5,16 @@
   ...
 }:
 {
-  # Expose the loopback dsh-web user unit (home/agents.nix) over Tailscale
-  # Serve at https://<host>.<tailnet>.ts.net/dsh/, matching desktop's nginx
-  # mount and `dsh-web-url`. Trailing slash on --set-path lets Tailscale Serve
-  # redirect bare /dsh -> /dsh/ and strip the prefix before proxying.
+  # Front loopback nginx on :80 with Tailscale Serve HTTPS on :443 so bare /dsh
+  # redirects 301 -> /dsh/ (Tailscale Serve's --set-path /dsh/ proxies bare /dsh
+  # without redirecting, breaking dsh-web's relative ./ links). Clear any prior
+  # /dsh/ mount before binding root / so it does not shadow nginx.
   systemd.services.tailscale-serve-dsh-web = {
-    description = "Expose the dsh web UI over Tailscale Serve";
-    after = [ "tailscaled.service" ];
+    description = "Expose nixos-server nginx vhost over Tailscale Serve HTTPS";
+    after = [
+      "tailscaled.service"
+      "nginx.service"
+    ];
     requires = [ "tailscaled.service" ];
     wantedBy = [ "multi-user.target" ];
     unitConfig = {
@@ -23,11 +26,53 @@
       RemainAfterExit = true;
       Restart = "on-failure";
       RestartSec = 5;
-      ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=443 --set-path /dsh/ http://127.0.0.1:3080";
+      ExecStartPre = "-${lib.getExe' config.services.tailscale.package "tailscale"} serve --https=443 --set-path /dsh/ off";
+      ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=443 http://127.0.0.1:80";
     };
   };
 
   services = {
+    # Loopback-only nginx behind tailscale-serve-dsh-web so /dsh -> /dsh/
+    # redirects cleanly without binding any public interface on the VPS.
+    nginx = {
+      enable = true;
+      recommendedProxySettings = true;
+      virtualHosts = {
+        "_" = {
+          default = true;
+          listen = [
+            {
+              addr = "127.0.0.1";
+              port = 80;
+            }
+          ];
+          locations."/".return = "444";
+        };
+        "nixos-server.tail7d7a2.ts.net" = {
+          listen = [
+            {
+              addr = "127.0.0.1";
+              port = 80;
+            }
+          ];
+          extraConfig = ''
+            absolute_redirect off;
+          '';
+          locations = {
+            "= /dsh".return = "301 /dsh/";
+            "/dsh/" = {
+              proxyPass = "http://127.0.0.1:3080/";
+              proxyWebsockets = true;
+              extraConfig = ''
+                proxy_buffering off;
+                proxy_cache off;
+                proxy_read_timeout 3600s;
+              '';
+            };
+          };
+        };
+      };
+    };
     # Netcup SCP uses qemu-guest-agent for graceful shutdown/reboot and IP reporting.
     qemuGuest.enable = true;
 
