@@ -422,6 +422,23 @@ in
                 proxy_set_header X-Forwarded-Protocol $scheme;
               '';
             };
+            # Static deepseek-ai/chat-demo frontend + SSE proxy to local
+            # llama-server router (/chat/api/* -> 127.0.0.1:8080/*). Redirect
+            # bare /chat to /chat/ so rspack's relative publicPath resolves
+            # static assets under /chat/.
+            "= /chat".return = "301 /chat/";
+            "/chat/" = {
+              alias = "${pkgs.deepseek-chat-demo}/";
+              index = "index.html";
+            };
+            "/chat/api/" = {
+              proxyPass = "http://127.0.0.1:8080/";
+              extraConfig = ''
+                proxy_buffering off;
+                proxy_cache off;
+                proxy_read_timeout 600s;
+              '';
+            };
           };
         };
       };

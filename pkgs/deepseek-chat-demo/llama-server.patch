@@ -1,0 +1,437 @@
+diff --git a/rspack.config.ts b/rspack.config.ts
+index b236b4d..57e1c5c 100644
+--- a/rspack.config.ts
++++ b/rspack.config.ts
+@@ -90,4 +90,8 @@ export const createConfig = ({
+ })
+ 
+ // eslint-disable-next-line import/no-default-export
+-export default defineConfig(createConfig())
++export default defineConfig(
++  createConfig({
++    apiOrigin: process.env.CHAT_DEMO_API_ORIGIN ?? 'https://api.deepseek.com',
++  })
++)
+diff --git a/src/components/chatInput/ChatInput.module.css b/src/components/chatInput/ChatInput.module.css
+index c4594f8..718f2e7 100644
+--- a/src/components/chatInput/ChatInput.module.css
++++ b/src/components/chatInput/ChatInput.module.css
+@@ -297,6 +297,32 @@
+   }
+ }
+ 
++.modelSelect {
++  height: 34px;
++  max-width: 240px;
++  padding: 0 12px;
++  border-radius: 18px;
++  border: 1px solid var(--dsw-alias-border-l2);
++  background-color: var(--dsw-specific-input-major);
++  color: var(--dsw-alias-label-primary);
++  font: inherit;
++  font-size: 13px;
++  line-height: 20px;
++  font-weight: 500;
++  cursor: pointer;
++  overflow: hidden;
++  text-overflow: ellipsis;
++
++  &:hover:not(:disabled) {
++    background-color: var(--dsw-alias-interactive-bg-hover);
++  }
++
++  &:disabled {
++    opacity: 0.4;
++    cursor: not-allowed;
++  }
++}
++
+ .right {
+   display: flex;
+   flex-shrink: 0;
+diff --git a/src/components/chatInput/ChatInput.module.css.d.ts b/src/components/chatInput/ChatInput.module.css.d.ts
+index 528913c..ec1cd21 100644
+--- a/src/components/chatInput/ChatInput.module.css.d.ts
++++ b/src/components/chatInput/ChatInput.module.css.d.ts
+@@ -16,6 +16,7 @@ declare const styles: {
+   readonly "collapsedToggles": string;
+   readonly "toggleLabel": string;
+   readonly "toggle": string;
++  readonly "modelSelect": string;
+   readonly "selected": string;
+   readonly "right": string;
+   readonly "sendButton": string;
+diff --git a/src/components/chatInput/ChatInput.tsx b/src/components/chatInput/ChatInput.tsx
+index 7a66a71..865710d 100644
+--- a/src/components/chatInput/ChatInput.tsx
++++ b/src/components/chatInput/ChatInput.tsx
+@@ -1,13 +1,13 @@
+ import clsx from 'clsx'
+ import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+ import {
+-  IconGlobeLanguageOutline14,
+   IconPaperclipOutline16,
+   IconSendOutline16,
+   IconStopFill16,
+   IconThinkOutline14,
+ } from '../base/icons.js'
+-import { setSearch, setThinking, useSettings } from '../../services/settings.js'
++import { fetchModels } from '../../services/api/client.js'
++import { setModel, setModels, setThinking, useSettings } from '../../services/settings.js'
+ import { useIsMobile } from '../../app/viewport.js'
+ import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
+ import {
+@@ -49,14 +49,31 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
+   const streaming = useChatStore(
+     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
+   )
++  const apiKey = useSettings((state) => state.apiKey)
++  const model = useSettings((state) => state.model)
++  const models = useSettings((state) => state.models)
+   const thinking = useSettings((state) => state.thinking)
+   const importingHistory = useChatStore((state) => state.importingHistory)
+   const isMobile = useIsMobile()
+-  const search = useSettings((state) => state.search)
+   const fileInputRef = useRef<HTMLInputElement>(null)
+   const textareaRef = useRef<HTMLTextAreaElement>(null)
+   const togglesRef = useRef<HTMLDivElement>(null)
+ 
++  useEffect(() => {
++    if (!apiKey) {
++      return
++    }
++    const controller = new AbortController()
++    void fetchModels(apiKey, controller.signal)
++      .then((list) => {
++        if (!controller.signal.aborted && list.length > 0) {
++          setModels(list)
++        }
++      })
++      .catch(() => {})
++    return () => controller.abort()
++  }, [apiKey])
++
+   useLayoutEffect(() => {
+     const toggles = togglesRef.current
+     if (!toggles) {
+@@ -214,18 +231,23 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
+               <span className={styles.toggleLabel}>{t('thinkingSwitch')}</span>
+             </button>
+           </Tooltip>
+-          <Tooltip content={t('deactivatedSearchTooltip')}>
+-            <button
+-              type="button"
+-              className={clsx(styles.toggle, search && styles.selected)}
+-              aria-label={t('search')}
+-              aria-pressed={search}
+-              onClick={() => setSearch(!search)}
+-            >
+-              <IconGlobeLanguageOutline14 />
+-              <span className={styles.toggleLabel}>{t('search')}</span>
+-            </button>
+-          </Tooltip>
++          <select
++            className={styles.modelSelect}
++            aria-label="Model"
++            value={model}
++            disabled={models.length === 0}
++            onChange={(event) => setModel(event.target.value)}
++          >
++            {models.length === 0 ? (
++              <option value="">{apiKey ? 'Loading models…' : 'Set API key'}</option>
++            ) : (
++              models.map((id) => (
++                <option key={id} value={id}>
++                  {id}
++                </option>
++              ))
++            )}
++          </select>
+         </div>
+         <div className={styles.right}>
+           <VoiceButton
+diff --git a/src/components/settings/useApiKeyForm.ts b/src/components/settings/useApiKeyForm.ts
+index 5533f5a..f4f325d 100644
+--- a/src/components/settings/useApiKeyForm.ts
++++ b/src/components/settings/useApiKeyForm.ts
+@@ -1,7 +1,7 @@
+ import { useState } from 'react'
+-import { ApiError, verifyApiKey } from '../../services/api/client.js'
++import { ApiError, fetchModels } from '../../services/api/client.js'
+ import { classifyApiError } from '../../services/api/errors.js'
+-import { setApiKey } from '../../services/settings.js'
++import { setApiKey, setModels } from '../../services/settings.js'
+ import { useTranslate } from '../../i18n/index.js'
+ 
+ /** 输入 API Key 后先用 GET /models 校验，通过才保存 */
+@@ -35,8 +35,11 @@ export const useApiKeyForm = (onSaved?: () => void) => {
+     setVerifying(true)
+     setFailure(null)
+     try {
+-      await verifyApiKey(apiKey)
++      const models = await fetchModels(apiKey)
+       setApiKey(apiKey)
++      if (models.length > 0) {
++        setModels(models)
++      }
+       setValue('')
+       onSaved?.()
+     } catch (e) {
+diff --git a/src/services/api/client.ts b/src/services/api/client.ts
+index 5f6883c..e0b4364 100644
+--- a/src/services/api/client.ts
++++ b/src/services/api/client.ts
+@@ -13,7 +13,7 @@ import type {
+ /** 构建期 API 地址，默认 https://api.deepseek.com；本地开发支持开发服务器代理 */
+ export const API_ORIGIN = __API_ORIGIN__
+ /** Anthropic 兼容接口的前缀 */
+-const ANTHROPIC_BASE_URL = `${API_ORIGIN}/anthropic/v1`
++const ANTHROPIC_BASE_URL = `${API_ORIGIN}/v1`
+ /** 引用 Files API 上传的图片、调用 Anthropic 兼容 Files API 时必须携带 */
+ const FILES_BETA = 'files-api-2025-04-14'
+ 
+@@ -84,19 +84,33 @@ export const request = async (url: string, init: RequestInit): Promise<Response>
+ }
+ 
+ const anthropicHeaders = (apiKey: string, beta: boolean): Record<string, string> => ({
+-  // DeepSeek 兼容接口的鉴权方式，也可使用 Authorization: Bearer。
+-  'x-api-key': apiKey,
+-  // Files API 和通过 file_id 引用图片时必传；纯文本聊天无需携带。
++  Authorization: `Bearer ${apiKey}`,
+   ...(beta ? { 'anthropic-beta': FILES_BETA } : {}),
+ })
+ 
+-/** 用 GET /models 校验 API Key（不产生费用） */
+-export const verifyApiKey = async (apiKey: string, signal?: AbortSignal): Promise<void> => {
+-  await request(`${API_ORIGIN}/models`, {
++type ModelsResponse = {
++  data?: { id?: unknown }[]
++}
++
++/** 从 GET /v1/models 拉取可用模型列表 */
++export const fetchModels = async (apiKey: string, signal?: AbortSignal): Promise<string[]> => {
++  const response = await request(`${ANTHROPIC_BASE_URL}/models`, {
+     method: 'GET',
+     headers: { Authorization: `Bearer ${apiKey}` },
+     signal,
+   })
++  const body = (await response.json()) as ModelsResponse
++  if (!Array.isArray(body.data)) {
++    return []
++  }
++  return body.data
++    .map((item) => item?.id)
++    .filter((id): id is string => typeof id === 'string' && id.length > 0)
++}
++
++/** 用 GET /v1/models 校验 API Key（不产生费用） */
++export const verifyApiKey = async (apiKey: string, signal?: AbortSignal): Promise<void> => {
++  await fetchModels(apiKey, signal)
+ }
+ 
+ /**
+diff --git a/src/services/api/types.ts b/src/services/api/types.ts
+index 57345b0..d09029b 100644
+--- a/src/services/api/types.ts
++++ b/src/services/api/types.ts
+@@ -4,7 +4,7 @@
+  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
+  */
+ 
+-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
++export type ChatModel = string
+ 
+ // ---------- 响应：内容块 ----------
+ 
+@@ -174,11 +174,13 @@ export type DeepseekReadUrlTool = {
+ 
+ export type CreateMessageRequest = {
+   model: ChatModel
++  max_tokens: number
+   system: string
+   messages: MessageParam[]
+-  thinking: { type: 'enabled' | 'disabled' }
+-  tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
+-  safety_check: { level: 'high' }
++  chat_template_kwargs?: { enable_thinking: boolean }
++  thinking?: { type: 'enabled' | 'disabled' }
++  tools?: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
++  safety_check?: { level: 'high' }
+   title?: { enabled: boolean }
+ }
+ 
+diff --git a/src/services/chat/reply.ts b/src/services/chat/reply.ts
+index 85322eb..abdc045 100644
+--- a/src/services/chat/reply.ts
++++ b/src/services/chat/reply.ts
+@@ -305,26 +305,16 @@ export const toRequestMessages = (
+   question: UserMessage,
+   prefix?: AssistantMessage,
+   thinking = prefix?.thinking ?? false,
+-  latestReminder?: string
++  _latestReminder?: string
+ ): MessageParam[] => {
+   const messages: MessageParam[] = []
+-  let previousReminder: string | undefined
+-  const appendReminder = (reminder: string | undefined) => {
+-    // 仅在当前分支首次出现或内容变化时插入快照；缺少快照的消息保持原有内容。
+-    if (reminder && reminder !== previousReminder) {
+-      messages.push({ role: 'latest_reminder', content: reminder })
+-      previousReminder = reminder
+-    }
+-  }
+   for (const [user, reply] of getContextRounds(history)) {
+     // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
+     if (!user.content && toFileBlocks(user.files).length === 0) {
+       continue
+     }
+-    appendReminder(reply.latestReminder)
+     messages.push(toUserParam(user), toAssistantParam(reply))
+   }
+-  appendReminder(latestReminder)
+   messages.push(toUserParam(question))
+   if (prefix?.prefix) {
+     const assistant = toAssistantParam(prefix, true, thinking)
+diff --git a/src/services/chat/store.ts b/src/services/chat/store.ts
+index 4e37a75..aa2abea 100644
+--- a/src/services/chat/store.ts
++++ b/src/services/chat/store.ts
+@@ -2,7 +2,7 @@ import { create } from 'zustand'
+ import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
+ import { createId } from '../../utils/id.js'
+ import { ApiError, streamMessage } from '../api/client.js'
+-import type { ChatModel, CreateMessageRequest } from '../api/types.js'
++import type { ChatModel } from '../api/types.js'
+ import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
+ import {
+   cancelUpload,
+@@ -39,30 +39,19 @@ import {
+   type UserMessage,
+ } from './types.js'
+ 
+-/** deepseek-flash 同时支持深度思考与图片输入 */
+-const MODEL: ChatModel = 'deepseek-flash'
+-/** 所有生成请求统一携带的助手身份说明 */
+-const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
++const currentModel = (): ChatModel => {
++  const { model, models } = useSettings.getState()
++  return model || models[0] || ''
++}
++const SYSTEM_PROMPT = 'You are a helpful assistant.'
++const MAX_TOKENS = 32768
+ /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
+ const SESSION_CACHE_LIMIT = 5
+-/** 安全审核固定开启，所有请求都走扩展模式 */
+-const SAFETY_CHECK = { level: 'high' } as const
+ /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
+ const FILE_RETRY_LIMIT = 2
+ /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
+ const FILE_RETRY_BASE_DELAY = 1000
+ 
+-/** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
+-const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
+-  const tools: CreateMessageRequest['tools'] = [
+-    { type: 'deepseek_read_url', name: 'deepseek_read_url' },
+-  ]
+-  if (search) {
+-    tools.push({ type: 'deepseek_web_search', name: 'deepseek_web_search' })
+-  }
+-  return tools
+-}
+-
+ /** 允许自动补标题的请求；手动重命名后取消本轮标题写入，包含主动清空标题的情况。 */
+ const titleRequests = new Set<AbortController>()
+ 
+@@ -267,7 +256,7 @@ const createReply = (): AssistantMessage => {
+     id: createId(),
+     role: 'assistant',
+     createdAt: Date.now(),
+-    model: MODEL,
++    model: currentModel(),
+     thinking,
+     search,
+     prefix: true,
+@@ -718,7 +707,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
+   const reply: AssistantMessage = {
+     ...previous,
+     // 未记录请求配置的回复，续写时使用默认模型和当前开关。
+-    model: previous.model ?? MODEL,
++    model: previous.model ?? currentModel(),
+     thinking: previous.thinking ?? thinking,
+     search: previous.search ?? search,
+     status: 'pending',
+@@ -1021,16 +1010,17 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
+           initial.thinking ?? false,
+           latestReminder
+         )
++        const system = latestReminder
++          ? `${SYSTEM_PROMPT}\nCurrent context: ${latestReminder}`
++          : SYSTEM_PROMPT
+         const events = streamMessage(
+           useSettings.getState().apiKey ?? '',
+           {
+-            model: initial.model ?? MODEL,
+-            system: SYSTEM_PROMPT,
++            model: initial.model || currentModel(),
++            max_tokens: MAX_TOKENS,
++            system,
+             messages,
+-            thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+-            safety_check: SAFETY_CHECK,
+-            tools: serverTools(initial.search ?? false),
+-            ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
++            chat_template_kwargs: { enable_thinking: Boolean(initial.thinking) },
+           },
+           controller.signal
+         )
+diff --git a/src/services/settings.ts b/src/services/settings.ts
+index 078543b..e692858 100644
+--- a/src/services/settings.ts
++++ b/src/services/settings.ts
+@@ -10,6 +10,8 @@ export type ThemePreference = 'light' | 'dark' | 'system'
+ /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、深度思考与智能搜索开关、侧边栏收起状态 */
+ type Settings = {
+   apiKey: string | null
++  model: string
++  models: string[]
+   locale: Locale
+   themePreference: ThemePreference
+   location: UserLocation | null
+@@ -21,6 +23,7 @@ type Settings = {
+ 
+ const KEYS = {
+   apiKey: 'chat-demo:api-key',
++  model: 'chat-demo:model',
+   locale: 'chat-demo:locale',
+   location: 'chat-demo:location',
+   themePreference: 'chat-demo:theme-preference',
+@@ -89,6 +92,8 @@ const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide'
+ 
+ export const useSettings = create<Settings>(() => ({
+   apiKey: read(KEYS.apiKey),
++  model: read(KEYS.model) ?? '',
++  models: [],
+   locale: initialLocale(),
+   location: initialLocation(),
+   themePreference: initialThemePreference(),
+@@ -124,6 +129,20 @@ export const setApiKey = (apiKey: string | null) => {
+   useSettings.setState({ apiKey })
+ }
+ 
++export const setModel = (model: string) => {
++  write(KEYS.model, model)
++  useSettings.setState({ model })
++}
++
++export const setModels = (models: string[]) => {
++  const current = useSettings.getState().model
++  const next = models.length > 0 && !models.includes(current) ? models[0] : current
++  if (next !== current) {
++    write(KEYS.model, next)
++  }
++  useSettings.setState({ models, model: next })
++}
++
+ export const setThinking = (thinking: boolean) => {
+   write(KEYS.thinking, String(thinking))
+   useSettings.setState({ thinking })
