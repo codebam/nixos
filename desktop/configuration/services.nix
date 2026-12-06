@@ -929,20 +929,30 @@ in
       };
     };
 
-    # Local llama-server (Vulkan/RADV) in router mode serving both Qwen4-35B-A3B
-    # 3-bit variants on 127.0.0.1:8080 with `models-max = 1` (auto-swapping in
-    # VRAM on demand, 30m idle sleep). `lazy-mode = auto` keeps the ~10.7 GiB
-    # PLE/engram table on disk/page cache (never in VRAM), while ~18.0 GiB core
-    # MoE weights + `parallel = 1` + `q4_0` KV + Flash Attention fit 256k ctx
+    # Local llama-server (Vulkan/RADV) in router mode serving Qwen4-35B-A3B
+    # 3-bit variants on 0.0.0.0:8080 with `models-max = 1` (auto-swapping in
+    # VRAM on demand, 30m idle sleep). `lazy-mode = auto` keeps the PLE/engram
+    # table on disk/page cache (never in VRAM), while ~18.0 GiB core MoE
+    # weights + `parallel = 1` + `q4_0` KV + Flash Attention fit 256k ctx
     # (`262144`) on the 7900 XTX with ~2.6 GiB VRAM headroom alongside Viewport
-    # + Chrome. Previously `524288` + `parallel = 2` left only ~560 MiB free
-    # (while still capping each slot at 262k with `kv_unified = false`), causing
-    # RADV to evict buffers to GTT (~31-47 t/s decode, ~27-45 t/s prefill) on
-    # desktop VRAM spikes. `spec-type = ngram-mod` drafts repeated code/paths/
-    # JSON keys from context at zero VRAM cost, and `ubatch-size = 1024` speeds
-    # up tool-result prefill.
+    # + Chrome. The GSQ-RCO IQ3_XXS preset puts only 13.07 GiB (14.03 GB) on
+    # GPU (BF16 token embedding + BF16 n-gram table stay in RAM/page cache),
+    # freeing ~5.0 GiB VRAM so it runs at 768k ctx (`786432`, ~6.2 GiB KV at
+    # ~8.1 MiB/1k) with ~1.2+ GiB headroom even under heavy desktop VRAM use.
+    # Previously `524288` + `parallel = 2` on the 18 GiB quant left only
+    # ~560 MiB free (while still capping each slot at 262k with
+    # `kv_unified = false`), causing RADV to evict buffers to GTT (~31-47 t/s
+    # decode, ~27-45 t/s prefill) on desktop VRAM spikes. `spec-type =
+    # ngram-mod` drafts repeated code/paths/JSON keys from context at zero VRAM
+    # cost, and `ubatch-size = 1024` speeds up tool-result prefill.
     llama-cpp =
       let
+        # ISTA-DASLab GSQ-RCO IQ3_XXS (3.25 bpw, 13.07 GiB on GPU). The repo
+        # ships shard 2 (the shared n-gram table) under `ngram/` rather than
+        # alongside `-00001-of-00002.gguf`, so `hf-repo` cannot resolve it; use
+        # the local preserved cache path with `-00002-of-00002.gguf` symlinked
+        # to `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`.
+        gsqRcoDir = "/var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF";
         llamaPresets = pkgs.writeText "llama-models.ini" ''
           version = 1
 
@@ -971,6 +981,12 @@ in
           [qwen4-35b-a3b-abliterated]
           hf-repo = orcarouter/Qwen4-35B-A3B-abliterated-GGUF
           hf-file = Qwen4-35B-A3B-abliterated-Mix-31G.gguf
+          load-on-startup = false
+
+          [qwen4-35b-a3b-gsq-rco]
+          model = ${gsqRcoDir}/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
+          ctx-size = 786432
           load-on-startup = false
         '';
 

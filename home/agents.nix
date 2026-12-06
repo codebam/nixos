@@ -2152,6 +2152,26 @@ let
               max = "xhigh";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 770048; # 768k ctx less 16k output headroom
+            id = "qwen4-35b-a3b-gsq-rco";
+            input = [
+              "text"
+              "image"
+            ];
+            name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 768k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
         ];
       };
 
@@ -2602,6 +2622,18 @@ let
               maxTokens: 16384
               input:
                 - text
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+            - id: qwen4-35b-a3b-gsq-rco
+              name: Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 768k)
+              contextWindow: 770048
+              maxTokens: 16384
+              input:
+                - text
+                - image
               reasoningEfforts:
                 off: off
                 low: low
@@ -3728,35 +3760,54 @@ in
               baseURL = "http://127.0.0.1:8080/v1";
               apiKey = "{env:LLAMA_API_KEY}";
             };
-            models."qwen4-35b-a3b" = {
-              name = "Qwen4 35B-A3B (UD-Q3_K_XL, 256k)";
-              attachment = true;
-              reasoning = true;
-              tool_call = true;
-              limit = {
-                context = 245760;
-                output = 16384;
+            models = {
+              "qwen4-35b-a3b" = {
+                name = "Qwen4 35B-A3B (UD-Q3_K_XL, 256k)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 245760;
+                  output = 16384;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
               };
-              modalities = {
-                input = [
-                  "text"
-                  "image"
-                ];
-                output = [ "text" ];
+              "qwen4-35b-a3b-abliterated" = {
+                name = "Qwen4 35B-A3B Abliterated (Mix-31G, 256k)";
+                attachment = false;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 245760;
+                  output = 16384;
+                };
+                modalities = {
+                  input = [ "text" ];
+                  output = [ "text" ];
+                };
               };
-            };
-            models."qwen4-35b-a3b-abliterated" = {
-              name = "Qwen4 35B-A3B Abliterated (Mix-31G, 256k)";
-              attachment = false;
-              reasoning = true;
-              tool_call = true;
-              limit = {
-                context = 245760;
-                output = 16384;
-              };
-              modalities = {
-                input = [ "text" ];
-                output = [ "text" ];
+              "qwen4-35b-a3b-gsq-rco" = {
+                name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 768k)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 770048;
+                  output = 16384;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
               };
             };
           };
