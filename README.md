@@ -96,7 +96,7 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 │   ├── programs.nix             # fish, git, gh, tmux, starship, fastfetch, gpg, wlogout,
 │   │                              helix, firefox, mpv (Anime4K), mangohud, browsers,
 │   │                              terminals (ghostty, rio)
-│   ├── agent-memory.nix         # The one shared agent-memory MCP graph and its guidance
+│   ├── xerj.nix                 # Shared XERJ daemon, MCP wrapper, migration, and guidance
 │   ├── agents.nix               # opencode/pi providers, MCP servers, AGENTS.md
 │   ├── cf.nix                   # Cloudflare CLI guidance shared by the agent prompts
 │   ├── email-mcp.nix            # email-mcp server: agentic-inbox bridge and send policy
@@ -125,7 +125,8 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 │   ├── sigmashake-desktop.nix
 │   ├── ssg.nix                  # sigmashake CLI
 │   ├── voxtype-plainify.nix     # transcript filter (a sed program, not a package)
-│   └── zvec-grep.nix            # hybrid workspace search + MCP server
+│   ├── xerj.nix                 # local AI search engine, agent memory, and MCP server
+│   └── xerj-model-bundle.nix    # XERJ Query-1 neurosymbolic facts model bundle
 ├── wallpapers/                  # Stylix wallpaper and the OLED rotation pool
 ├── scripts/                     # manual desktop tools, see scripts/README.md
 ├── secrets/                     # SOPS-encrypted secrets (Yubikey + age)
@@ -142,7 +143,7 @@ repo's disko/lanzaboote/chaotic/... inputs for a single tool.
 ```bash
 nix run   github:codebam/nixos?dir=pkgs#ripwire
 nix build github:codebam/nixos?dir=pkgs#dsh
-nix profile install github:codebam/nixos?dir=pkgs#zvec-grep
+nix profile install github:codebam/nixos?dir=pkgs#xerj
 ```
 
 For a NixOS config or another flake, consume the overlay instead:
@@ -234,7 +235,7 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
 - **Terminals**: Ghostty, Rio
 - **Agents**: OpenCode (v2 `opencode`), OpenCode Desktop, Pi, and dsh.
   All are trusted host harnesses: their shell, file, and MCP tools run as the
-  host user. The host harnesses keep their zvec-grep/ripwire/Playwright MCP
+  host user. The host harnesses keep their XERJ/ripwire/Playwright MCP
   rows; dsh's web profile also registers the shared memory MCP and the
   isolated, headless Playwright MCP (its file access is scoped to the session
   workspace by Playwright's default guardrail, and it runs on the host

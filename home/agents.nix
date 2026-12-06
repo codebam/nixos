@@ -108,6 +108,8 @@ let
       NANO_GPT_API_KEY=$NANOGPT_API_KEY
       export NANO_GPT_API_KEY
     fi
+
+    export XERJ_DISABLE_FEEDBACK=true
   '';
 
   # dsh's launch environment: the shared agent keys plus both OpenCode Go
@@ -1307,20 +1309,14 @@ let
     # `httpUrl` (`url` would select SSE). User-scope servers connect without
     # the approval gate that project-level servers (.qwen/settings.json,
     # .mcp.json) get.
-    # zg and ripwire resolve from the session PATH -- both are in
-    # home.packages, the same assumption the opencode rows make -- and the
-    # stdio child inherits the wrapper's environment, so loadKey's exports
-    # reach them. playwright names the store path because a desktop launch
+    # ripwire resolves from the session PATH (it is in home.packages), and
+    # the stdio child inherits the wrapper's environment, so loadKey's exports
+    # reach it. xerj and playwright name store paths because a desktop launch
     # may not inherit the interactive PATH.
     mcpServers = {
-      ${zgServerName} = {
-        command = builtins.head zgArgv;
-        args = builtins.tail zgArgv;
-        timeout = zgTimeoutMs;
-        # The 0.3.1 installer's Qwen default: list the search tool outright
-        # instead of leaving it behind tool_search deferral -- the friction
-        # that kept Qwen on native grep. Only the agent toolset's single
-        # search schema pays the context cost.
+      ${xerjMcp.name} = {
+        command = xerjMcp.launcher;
+        timeout = xerjMcp.timeoutMs;
         alwaysLoadTools = true;
       };
 
@@ -1333,12 +1329,6 @@ let
         command = builtins.head pwArgv;
         args = builtins.tail pwArgv;
         timeout = pwTimeoutMs;
-      };
-
-      # The shared agent-memory service: one writer for the whole fleet, so
-      # this is the remote loopback endpoint, never a per-session stdio copy.
-      ${memoryServerName} = {
-        httpUrl = memoryUrl;
       };
 
       # The email bridge dsh mounts (home/email-mcp.nix): the
@@ -2294,35 +2284,14 @@ let
     };
   };
 
-  # zvec-grep's MCP server, declared once and then emitted in each host's own
-  # shape. opencode's `mcp.<name>` takes the whole argv in `command`; the
-  # standard MCP file that pi-mcp-adapter reads (`~/.config/mcp/mcp.json`, the
-  # user-global layer of the `mcpServers` format) keeps `command` and `args`
-  # apart, and has no `enabled` field at all -- a server is present unless it
-  # carries `"disabled": true`. Both use the same server name. The tools the
-  # `zgGuidance` below tells the agent to reach for are named
-  # `mcp__zvec_grep__zvec_grep_search` under Qwen Code and pi-mcp-adapter >= 2.32;
-  # opencode's native registration prefixes with the entry name instead
-  # (`zvec_grep_zvec_grep_search`), which its guidance header maps.
-  zgServerName = "zvec_grep";
-  zgArgv = [
-    "zg"
-    "--server"
-    "--stdio"
-  ];
-  # The installer's --mcp-tool-timeout default: 600s in ms.
-  #
-  # This must stay a plain integer. opencode's user-facing `mcp.<name>` entry is
-  # the legacy McpLocalConfig shape, whose `timeout` is a PositiveInt ("Timeout
-  # in ms for MCP server requests"). The `{ startup; catalog; execution; }`
-  # object belongs to opencode's internal Mcp.TimeoutConfig and is not accepted
-  # here: config normalization rejects the whole entry ("skipped malformed
-  # recognized value") and the server silently never loads. Verified against
-  # opencode 2.3.2.
-  zgTimeoutMs = 600000;
+  # XERJ (home/xerj.nix holds the definition): one local daemon on loopback
+  # port 9200 with XERJ Query-1 enabled, plus the shared stdio MCP wrapper,
+  # memory migration script, and standing guidance. Replaces both zvec-grep
+  # and agent-memory.
+  xerjMcp = import ./xerj.nix { inherit lib pkgs; };
 
   # Microsoft's Playwright MCP server, declared once and rendered in each
-  # host's shape next to zvec-grep/ripwire/memory. pkgs/playwright-mcp.nix
+  # host's shape next to xerj/ripwire. pkgs/playwright-mcp.nix
   # rebuilds the nixpkgs package against a Chromium + chromium-headless-shell
   # browser farm, so Playwright MCP never pulls Firefox or WebKit. The wrapper
   # also turns on `--isolated` unless
@@ -2346,18 +2315,6 @@ let
   ];
   # Browser navigation and first paint can outrun the 60s MCP default.
   pwTimeoutMs = 120000;
-
-  # Shared agent memory (home/agent-memory.nix holds the definition): the
-  # aliases below keep this file's service unit and the opencode/pi/dsh
-  # registrations reading the same names.
-  memorySrv = import ./agent-memory.nix;
-  memoryServerName = memorySrv.name;
-  memoryPort = memorySrv.port;
-  memoryUrl = memorySrv.url;
-  memoryFileSpec = memorySrv.fileSpec;
-  memoryGuidance = memorySrv.guidance;
-  # dsh names the tools `mcp__<server>__<tool>`.
-  memoryGuidanceDsh = memorySrv.guidanceMcp;
 
   # email MCP (the agentic-inbox bridge): one definition shared by the qwen,
   # dsh, and opencode registrations below, the Telegram channel guardrail,
@@ -2391,49 +2348,6 @@ let
   # dsh, pi, opencode and qwen global instruction files, so the default --
   # verify, commit atomically, push, deploy after CI -- cannot drift per harness.
   followThrough = import ./follow-through.nix;
-
-  # The guidance block `zg --install` writes, copied verbatim from its 0.3.1
-  # Qwen/Pi output (0.3.1 dropped the opencode install target). The mcp__ names
-  # it cites are what Qwen Code and pi-mcp-adapter >= 2.32 register; opencode's
-  # native registration still prefixes with the entry name, so its copy below
-  # carries a name-mapping header. Re-derive it from the new package when
-  # bumping zvec-grep (run the installer with HOME pointed at a scratch dir).
-  # The ZVEC_GREP_START/END markers stay per-host, so `zg --uninstall`'s own
-  # uninstall can still find its block and pi's extra header below can be
-  # dropped wholesale.
-  zgGuidance = ''
-    ## zvec-grep
-
-    Choose the evidence source before the retrieval mode.
-
-    ### Workspace evidence
-    - Use the current workspace as the evidence source when the user asks about local material, prior context establishes it as relevant, or the question concerns how the current project works—even if the workspace is not mentioned explicitly.
-    - A workspace may contain any mix of code, documents, configuration, and data.
-    - Do not use workspace retrieval for unrelated open-world questions, current external facts, or web content that does not depend on local evidence.
-
-    ### Retrieval routing
-    - When an exact word, phrase, name, date, identifier, filename, path, configuration key, error message, source fragment, literal, or regex is known and locating its occurrences is sufficient, use `mcp__zvec_grep__zvec_grep_rg` when it is listed by the current host; otherwise native Grep or `rg`.
-    - For workspaces indexed with graph support, use `mcp__zvec_grep__zvec_grep_callers` or `mcp__zvec_grep__zvec_grep_callees` for known symbols. Empty results do not prove absence. Enable graph indexing only with user authorization: `zg --index --graph` (add `--rebuild` for an existing index).
-    - Use `mcp__zvec_grep__zvec_grep_search` when wording or location is unknown, or when the answer requires semantic, conceptual, fuzzy, or paraphrase discovery; relationships, chronology, causality, architecture, or data or control flow; or comparison or synthesis across files, sections, or documents.
-    - For a mixed task with exact anchors that still requires relationships or cross-file synthesis, call `mcp__zvec_grep__zvec_grep_search` with the concept and anchors, then use `mcp__zvec_grep__zvec_grep_rg` when it is listed by the current host; otherwise native Grep or `rg` for focused follow-up.
-    - When no sufficient exact anchor is available and the user asks whether conceptually related material exists locally, make at most one focused `mcp__zvec_grep__zvec_grep_search` probe using the question plus distinctive names, dates, or terms. This probe does not apply to exact quotations, configuration keys, filenames, regexes, or exhaustive occurrence requests. Continue only when results are relevant; otherwise stop and report that the indexed workspace did not establish the answer.
-    - Before broad file reads or delegating workspace discovery, use the appropriate search route. Do not delegate solely to locate material, and stop when the evidence is sufficient.
-
-    ### Search evidence
-    - Search results include bounded source snippets. Treat a sufficient snippet as already-read evidence, and read a cited file only when a required detail falls outside the snippet.
-
-    ### Freshness and index lifecycle
-    - Pass a daemon-visible absolute `root` on every zvec-grep workspace call.
-    - Read `freshness` and `background_refresh` from search results without a status preflight.
-    - When results are `served_from_current_index`, use them when sufficient instead of waiting for the background refresh.
-    - If the index is missing but exact or regex lookup can answer the task, use `mcp__zvec_grep__zvec_grep_rg` when it is listed by the current host; otherwise native Grep or `rg`.
-    - Creating, rebuilding, or dropping a persistent index requires an explicit user request or authorization; never do so silently.
-  '';
-
-  # The dsh sandboxed tier deliberately does not mount the zvec-grep MCP
-  # server: it runs as the host user and accepts arbitrary absolute roots. The
-  # sandbox's native Grep/`rg` paths stay inside the mount table, so dsh gets
-  # its own short routing note rather than the mcp-name-rendered block above.
 
   # ripwire's use-when blurb, copied verbatim from the packaged binary's own
   # `ripwire wrap opencode` output (v0.6.10): the CLI-first protocol both
@@ -3100,12 +3014,14 @@ let
   agyMcpConfig = pkgs.writeText "agy-mcp_config.json" (
     builtins.toJSON {
       mcpServers = {
-        ${zgServerName} = {
-          command = builtins.head zgArgv;
-          args = builtins.tail zgArgv;
-          # 600s, the zvec-grep installer's own --mcp-tool-timeout default.
-          timeoutSeconds = zgTimeoutMs / 1000;
-          tools.zvec_grep_search.eager = true;
+        ${xerjMcp.name} = {
+          command = xerjMcp.launcher;
+          timeoutSeconds = xerjMcp.timeoutMs / 1000;
+          tools = {
+            xerj_search.eager = true;
+            xerj_memory_recall.eager = true;
+            xerj_memory_store.eager = true;
+          };
         };
 
         # Same stdio server as the opencode/pi rows: each session spawns
@@ -3119,14 +3035,6 @@ let
           command = builtins.head pwArgv;
           args = builtins.tail pwArgv;
           timeoutSeconds = pwTimeoutMs / 1000;
-        };
-
-        # Remote, one shared writer: the loopback endpoint of the
-        # `agent-memory` user service, never a per-session stdio copy.
-        ${memoryServerName} = {
-          serverUrl = memoryUrl;
-          # Only guards a slow first connect; the service is idle-cheap.
-          timeoutSeconds = 30;
         };
 
         # The bridge exports the `email-api-key` sops secret itself (see
@@ -3394,20 +3302,18 @@ in
       ".pi/agent/AGENTS.md".text = ''
         ${followThrough.guidance}
 
-        <!-- ZVEC_GREP_START -->
-        ## zvec-grep is an MCP server here, not a tool list
+        <!-- XERJ_START -->
+        ## XERJ is an MCP server here, not a tool list
 
-        pi reaches zvec-grep through pi-mcp-adapter's single `mcp` proxy tool, and that server is lazy: none of its tools appear in the tool list at session start.
+        pi reaches XERJ through pi-mcp-adapter's single `mcp` proxy tool, and that server is lazy: none of its tools appear in the tool list at session start.
 
-        - Discover: `mcp({ search: "zvec_grep" })` — "semantic search", "workspace grep" and "code index" find it too.
-        - Parameters: `mcp({ describe: "mcp__zvec_grep__zvec_grep_search" })`.
-        - Call: `mcp({ tool: "mcp__zvec_grep__zvec_grep_search", args: { root: "/absolute/path", query: "…" } })`. The prefixed name is the address; `args` is the server's own parameter object (`root` is required, absolute, daemon-visible).
-        - Several retrieval round trips in one turn: `mcpScript` with `tools.mcp__zvec_grep__zvec_grep_search(args)`.
-        - The first call connects and starts the stdio bootstrap, so judge availability after it rather than from the empty initial tool list. Where the rules below say "when it is listed by the current host", read that as "once `mcp({ search })` has returned it".
-        - `zvec_grep_rg` — the managed exact/regex route — is only exposed when the server runs with `--mcp-toolset full`. This config keeps the installer default (`agent` toolset, indexed search only), so exact lookups go to native Grep or `rg`, which makes the indexed route the one worth calling at all.
+        - Discover: `mcp({ search: "xerj" })` — "search", "memory", "recall", "facts", and "brain" find it too.
+        - Parameters: `mcp({ describe: "mcp__xerj__xerj_search" })` (or `mcp__xerj__xerj_memory_recall`).
+        - Call: `mcp({ tool: "mcp__xerj__xerj_search", args: { query: "…" } })`.
+        - The first call connects and starts the stdio wrapper against the local `xerj` daemon, so judge availability after it rather than from the empty initial tool list.
 
-        ${zgGuidance}
-        <!-- ZVEC_GREP_END -->
+        ${xerjMcp.guidanceMcp}
+        <!-- XERJ_END -->
         <!-- RIPWIRE_START -->
         ## ripwire is a CLI first, MCP server second here
 
@@ -3416,7 +3322,7 @@ in
 
         The MCP server (`ripwire --mcp`, registered in ~/.config/mcp/mcp.json)
         is the warm-index alternative, reached through pi-mcp-adapter's single
-        `mcp` proxy tool exactly like zvec-grep above: `mcp({ search: "ripwire" })`
+        `mcp` proxy tool exactly like XERJ above: `mcp({ search: "ripwire" })`
         to discover, then `mcp({ tool: "ripwire_<verb>", args: { path: "/absolute/path", ... } })`
         (verbs include `for`, `explore`, `impact`, `find_symbol`, `quality_delta`).
         The first call connects and starts the stdio bootstrap, so judge
@@ -3427,9 +3333,6 @@ in
         <!-- AGENT_BROWSER_START -->
         ${agentBrowserGuidance}
         <!-- AGENT_BROWSER_END -->
-        <!-- MEMORY_START -->
-        ${memoryGuidance}
-        <!-- MEMORY_END -->
         ${lib.optionalString hasViewportMcp ''
           <!-- VIEWPORT_START -->
           ${viewportMcp.guidance}
@@ -3455,18 +3358,13 @@ in
       ".qwen/QWEN.md".text = ''
         ${followThrough.guidance}
 
-        <!-- ZVEC_GREP_START -->
-        ## zvec-grep is a deferred MCP tool here
+        <!-- XERJ_START -->
+        ## XERJ MCP tools here
 
-        Qwen Code registers the `zvec_grep` MCP server, but its tools are deferred: they are named in the deferred-tools reminder, not listed in the active tool list at session start.
+        Qwen Code registers the `xerj` MCP server with `alwaysLoadTools`, so its tools (`mcp__xerj__*`) are normally listed directly. If a session defers them, discover with `tool_search` (`select:mcp__xerj__xerj_search` or keyword `xerj`).
 
-        - Discover: `tool_search` with `select:mcp__zvec_grep__zvec_grep_search` — the keyword "zvec" finds it too.
-        - Call: `tool_call` with that exact name and schema-shaped arguments (`root` is required, absolute, daemon-visible).
-        - The registration sets `alwaysLoadTools`, so sessions normally list the search tool outright and can call it directly; where the rules below say "when it is listed by the current host", read that as "once listed, or once `tool_search` has returned it" in sessions that still defer it.
-        - `zvec_grep_rg` — the managed exact/regex route — is not exposed here (the server runs the `agent` toolset, indexed search only), so exact lookups go to the native `grep_search`/`glob` tools, which makes the indexed route the one worth calling at all. Index lifecycle is the `zg` CLI on PATH.
-
-        ${zgGuidance}
-        <!-- ZVEC_GREP_END -->
+        ${xerjMcp.guidanceMcp}
+        <!-- XERJ_END -->
         ${lib.optionalString hasViewportMcp ''
           <!-- VIEWPORT_START -->
           ${viewportMcp.guidance}
@@ -3518,16 +3416,9 @@ in
         are missing, the bridge or the Wrangler login is unavailable; report
         that and do not try another send path.
         <!-- EMAIL_END -->
-        <!-- ZVEC_GREP_START -->
-        ## zvec-grep is not mounted in this dsh tier
-
-        The host-side `zvec_grep` MCP server is deliberately absent from dsh's
-        sandboxed profile because it reads arbitrary host paths. For exact
-        lookups use the native Grep tool or `rg` via bash; those run in the
-        sandbox against the mounted workspace. Ask the user before adding any
-        host bridge for semantic indexing.
-
-        <!-- ZVEC_GREP_END -->
+        <!-- XERJ_START -->
+        ${xerjMcp.guidanceMcp}
+        <!-- XERJ_END -->
         <!-- RIPWIRE_START -->
         ## ripwire is a CLI first here
 
@@ -3541,9 +3432,6 @@ in
         <!-- AGENT_BROWSER_START -->
         ${agentBrowserGuidance}
         <!-- AGENT_BROWSER_END -->
-        <!-- MEMORY_START -->
-        ${memoryGuidanceDsh}
-        <!-- MEMORY_END -->
         <!-- CF_START -->
         ${cfCli.guidance}
         <!-- CF_END -->
@@ -3557,13 +3445,16 @@ in
       # overlays, so rows here apply to every profile: web, headless, acp, sdk,
       # and the custom dsh-tui profile.
       #
-      # The memory server, the Playwright MCP server, the email MCP
-      # bridge, and the Google Calendar MCP server are mounted here; the other
-      # host-side bridges (zvec-grep, ripwire) are intentionally absent from
-      # the default agent tier: they run as the host user and accept arbitrary
-      # host paths or commands.
-      # Their CLIs remain available inside the sandbox (where they run
-      # against the mounted workspace).
+      # The XERJ server (shared memory, facts, and indexed search), the
+      # Playwright MCP server, the email MCP bridge, and the Google Calendar
+      # MCP server are mounted here; `ripwire` stays CLI-only in the sandbox
+      # rather than mounted as a host-side MCP bridge.
+      #
+      # XERJ's MCP bridge runs as the host user against the local `xerj` daemon
+      # (`127.0.0.1:9200`), replacing the retired `agent-memory` HTTP bridge
+      # while also exposing search over indexed corpora. Note that
+      # `xerj_index_budget` can stat a host path passed to it; re-review with
+      # the same care as Playwright if the threat model changes.
       #
       # Playwright is the deliberate exception for browser automation: it
       # runs as the host user and therefore on the host network, so it can
@@ -3573,20 +3464,18 @@ in
       # profile keeps it out of the user's real browser. Re-review it with the
       # same care as any other host-side bridge if the threat model changes.
       #
-      # The memory URL is served stateless by mcp-proxy (see the agent-memory
-      # unit below), so dsh's MCP SDK v2 client talks to it without a session.
-      #
       # Written as YAML text (the loader reads YAML, not JSON); the row sits
       # inside a top-level `insert` with no `id`, because a patch entry with
       # an `id` and no `insert` only overrides a row that already exists.
       ".dsh/cordis.patch.yml".text = ''
         - insert:
-            - id: mcp-memory
+            - id: mcp-xerj
               name: '@deepseek-ai/dsh-mcp-client'
               config:
-                serverName: ${memoryServerName}
-                transport: streamable-http
-                url: ${memoryUrl}
+                serverName: ${xerjMcp.name}
+                transport: stdio
+                command: ${builtins.toJSON xerjMcp.launcher}
+                toolCallTimeoutMs: ${toString xerjMcp.timeoutMs}
 
             - id: mcp-playwright
               name: '@deepseek-ai/dsh-mcp-client'
@@ -3637,11 +3526,10 @@ in
 
     }
     // lib.optionalAttrs isDesktop {
-      # Package caches and the zvec-grep daemon state root are created eagerly
-      # so a first command in the sandbox cannot race directory creation.
+      # Package caches are created eagerly so a first command in the sandbox
+      # cannot race directory creation.
       ".local/share/pnpm/.keep".text = "";
       ".npm/.keep".text = "";
-      ".zvec-grep/.keep".text = "";
     }
     // lib.optionalAttrs hasInteractiveDsh {
       # Both interactive dsh surfaces get the shared hand-written patch,
@@ -3688,19 +3576,14 @@ in
         # lint (W20) flags seven sibling `mcp.<name>` assignments, the same
         # reason `xdg.configFile` above is nested rather than flat.
         mcp = {
-          # Declarative equivalent of `zg --install --target opencode
-          # --mcp-transport stdio` from zvec-grep 0.3.0. stdio means no daemon
-          # to keep up: each opencode session spawns `zg --server --stdio`,
-          # which manages its own
-          # shared daemon. Re-derive both this and `zgGuidance` from the new
-          # package (run the installer with HOME pointed at a scratch dir) when
-          # bumping zvec-grep's version.
-          ${zgServerName} = {
+          # XERJ stdio MCP wrapper talking to the shared `xerj` user service
+          # on loopback port 9200 (search, shared memory, second brain, and
+          # Query-1 facts). Replaces both zvec-grep and agent-memory.
+          ${xerjMcp.name} = {
             type = "local";
-            # Resolved from the session PATH; zvec-grep is in home.packages.
-            command = zgArgv;
+            command = [ xerjMcp.launcher ];
             enabled = true;
-            timeout = zgTimeoutMs;
+            timeout = xerjMcp.timeoutMs;
           };
 
           # Declarative equivalent of `ripwire wrap opencode`'s MCP alternative
@@ -3731,18 +3614,6 @@ in
             command = pwArgv;
             enabled = true;
             timeout = pwTimeoutMs;
-          };
-
-          # Shared agent memory, served once over loopback by the `agent-memory`
-          # user service (systemd unit at the end of this file). Remote rather
-          # than one stdio server per session: the JSONL store has a single
-          # writer, and the whole fleet must share the same graph.
-          ${memoryServerName} = {
-            type = "remote";
-            url = memoryUrl;
-            enabled = true;
-            # The service is idle-cheap; this only guards a slow first connect.
-            timeout = 30000;
           };
 
           # The email bridge dsh mounts (home/email-mcp.nix): the
@@ -3998,22 +3869,15 @@ in
         bridge or the Wrangler login is unavailable; report that and do not
         try another send path.
         <!-- EMAIL_END -->
-        <!-- ZVEC_GREP_START -->
-        ## zvec-grep tool names here
-
-        opencode names MCP tools `<server>_<tool>`, not the `mcp__<server>__<tool>` form the block below uses: where it says `mcp__zvec_grep__zvec_grep_search`, call `zvec_grep_zvec_grep_search`, and likewise for any other tool it names.
-
-        ${zgGuidance}
-        <!-- ZVEC_GREP_END -->
+        <!-- XERJ_START -->
+        ${xerjMcp.guidance}
+        <!-- XERJ_END -->
         <!-- RIPWIRE_START -->
         ${ripwireGuidance}
         <!-- RIPWIRE_END -->
         <!-- AGENT_BROWSER_START -->
         ${agentBrowserGuidance}
         <!-- AGENT_BROWSER_END -->
-        <!-- MEMORY_START -->
-        ${memoryGuidance}
-        <!-- MEMORY_END -->
         ${lib.optionalString hasViewportMcp ''
           <!-- VIEWPORT_START -->
           ${viewportMcp.guidance}
@@ -4065,34 +3929,35 @@ in
         # All five servers under one `mcpServers` key (statix W20; see the
         # opencode block above).
         mcpServers = {
-          ${zgServerName} = {
-            command = builtins.head zgArgv;
-            args = builtins.tail zgArgv;
-            requestTimeoutMs = zgTimeoutMs;
+          ${xerjMcp.name} = {
+            command = xerjMcp.launcher;
+            requestTimeoutMs = xerjMcp.timeoutMs;
 
-            # The proxy's search is the only way pi ever sees these tools, so the
-            # keywords carry the words pi's header above promises. Keys are tool
-            # names or globs -- matched against both the original and the prefixed
-            # name -- and the values are never shown to the model, they only rank
-            # `mcp({ search })` results.
             searchKeywords."*" = [
+              "xerj"
               "workspace"
               "codebase"
               "code"
               "semantic"
-              "similarity"
+              "hybrid"
               "index"
-              "grep"
-              "ripgrep"
-              "regex"
               "search"
+              "definition"
+              "memory"
+              "remember"
+              "recall"
+              "brain"
+              "knowledge"
+              "graph"
+              "facts"
+              "decision"
             ];
           };
 
           # The same server in the host-agnostic format pi-mcp-adapter reads:
           # `command` is only the executable, argv goes to `args`. No timeout
           # override: ripwire parses ~1s cold and answers warm in ~0.1s, so the
-          # adapter default is plenty, unlike zvec-grep's cold index builds.
+          # adapter default is plenty.
           #
           # Tool names come out as `ripwire_<verb>` (server name prefix +
           # upstream verb, e.g. `ripwire_for`, `ripwire_explore`), matching what
@@ -4141,29 +4006,6 @@ in
               "test"
             ];
           };
-
-          # Shared agent memory: the remote StreamableHTTP `agent-memory` service,
-          # reached through the adapter's lazy proxy like the others, so none of
-          # its schemas sit in context until `mcp({ search: "memory" })` is called.
-          # Tool names come out as `memory_<tool>` (server name + upstream name).
-          ${memoryServerName} = {
-            url = memoryUrl;
-            httpTransport = "streamable-http";
-            searchKeywords."*" = [
-              "memory"
-              "remember"
-              "recall"
-              "knowledge"
-              "graph"
-              "entity"
-              "entities"
-              "relation"
-              "relations"
-              "observation"
-              "fact"
-              "decision"
-            ];
-          };
         }
         // lib.optionalAttrs hasViewportMcp {
           # Viewport computer use: reached through the same lazy proxy, so the
@@ -4195,47 +4037,59 @@ in
     };
   };
 
-  # The shared agent-memory server. One process owns the JSONL graph and
-  # exposes it over loopback Streamable HTTP (`/mcp`) and SSE (`/sse`); every
-  # harness registers it as a remote server, so writes never race. Runs on all
-  # three hosts (each keeps its own preserved store), not just the desktop.
-  #
-  # The HTTP transport runs stateless (`--stateless`): each request is served
-  # on its own transport with no Mcp-Session-Id, so dsh's MCP SDK v2 client
-  # (and any other spec-conformant client) can talk to it without holding a
-  # session. The stdio backend below is untouched -- one persistent
-  # `mcp-server-memory` process is still the single writer for the JSONL graph;
-  # only the client-facing sessions go away. Do not drop this: the proxy
-  # default is a stateful session per client, which is pure state a restart
-  # throws away.
+  # The shared XERJ search, memory, and Query-1 facts daemon. One process owns
+  # `~/.local/share/xerj/data` on loopback port 9200 (`--insecure` is bounded
+  # to `127.0.0.1`, the same single-user loopback trust boundary the retired
+  # `agent-memory` service used). Runs on every host that imports this module.
   systemd.user.services = {
-    agent-memory = {
+    xerj = {
       Unit = {
-        Description = "Shared agent-memory knowledge-graph MCP server";
+        Description = "XERJ local AI search, agent memory, and Query-1 facts daemon";
         # Survive a slow start without tripping the default restart-rate limit.
         StartLimitIntervalSec = 0;
       };
       Service = {
         Type = "simple";
-        # The store directory must exist before the server opens its file; %h is
-        # expanded by systemd to the invoking user's home.
-        ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p %h/.local/share/agent-memory";
+        Environment = [
+          "XERJ_DISABLE_FEEDBACK=true"
+        ];
+        ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${xerjMcp.dataDirSpec}";
         ExecStart = lib.concatStringsSep " " [
-          "${pkgs.mcp-proxy}/bin/mcp-proxy"
-          "--host"
+          (lib.getExe pkgs.xerj)
+          "--bind"
           "127.0.0.1"
           "--port"
-          (toString memoryPort)
-          "--stateless"
-          "-e"
-          "MEMORY_FILE_PATH"
-          memoryFileSpec
-          "--"
-          "${pkgs.mcp-server-memory}/bin/mcp-server-memory"
+          (toString xerjMcp.port)
+          "--insecure"
+          "--data-dir"
+          xerjMcp.dataDirSpec
+          "--facts-model-dir"
+          "${pkgs.xerj-model-bundle}"
+          "--disable-feedback"
         ];
         Restart = "always";
         RestartSec = 2;
-        TimeoutStopSec = 10;
+        TimeoutStopSec = 15;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    # One-shot idempotent migration from the retired `agent-memory` JSONL store
+    # (`~/.local/share/agent-memory/memory.jsonl`) into XERJ's `/_memory/default`
+    # namespace. Runs once per host after `xerj.service` comes up and writes a
+    # sentinel under `~/.local/share/xerj/migrated-agent-memory.done`.
+    xerj-migrate-memory = {
+      Unit = {
+        Description = "Migrate legacy agent-memory JSONL graph into XERJ";
+        After = [ "xerj.service" ];
+        Wants = [ "xerj.service" ];
+      };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = lib.getExe xerjMcp.migrateScript;
         StandardOutput = "journal";
         StandardError = "journal";
       };

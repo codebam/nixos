@@ -101,13 +101,11 @@
       rcm
       ripgrep
       jq
-      zvec-grep
+      xerj
       ripwire
       agent-browser
       playwright-mcp
       cf
-      mcp-server-memory
-      mcp-proxy
       python3
     ];
   };

@@ -27,4 +27,6 @@
   "steam-unwrapped"
   "steamdeck-hw-theme"
   "steamcmd"
+  "xerj"
+  "xerj-model-bundle"
 ]

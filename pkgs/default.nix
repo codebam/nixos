@@ -45,13 +45,14 @@ rec {
   # upstream's install.sh.
   ripwire = pkgs.callPackage ./ripwire.nix { };
 
-  # npm CLI (@zvec/zvec-grep) with no nixpkgs package. Since 0.3.0 the tarball
-  # is a Rust native-binary wrapper: its postinstall materializes the platform
-  # binary from an exact-version optional dependency, and it ships no lockfile
-  # (the tag's root lockfile is the old TypeScript tree's), so the derivation
-  # vendors a generated production lockfile like pkgs/cf.nix does. See
-  # pkgs/zvec-grep.nix for why the install script must run.
-  zvec-grep = pkgs.callPackage ./zvec-grep.nix { };
+  # Local AI-native search engine, agent memory, and MCP server. Prebuilt
+  # static musl release binary (includes proprietary XERJ Query-1 crates for
+  # `/_facts` and `xerj_facts_ask`). See pkgs/xerj.nix.
+  xerj = pkgs.callPackage ./xerj.nix { };
+
+  # XERJ Query-1 model bundle (`xerj-model-bundle-v1`), passed to the xerj
+  # daemon via `--facts-model-dir`. See pkgs/xerj-model-bundle.nix.
+  xerj-model-bundle = pkgs.callPackage ./xerj-model-bundle.nix { };
 
   # Stdio -> Streamable HTTP MCP bridge for Agentic Inbox / mailflare
   # (mcp-bridge.mjs + mcp-tool-manifest.json), consumed by home/email-mcp.nix
@@ -77,22 +78,6 @@ rec {
   playwright-mcp = pkgs.callPackage ./playwright-mcp.nix {
     base = prev.playwright-mcp;
   };
-
-  # mcp-proxy is the stdio->HTTP bridge in front of the shared agent-memory
-  # server, so a broken build here breaks every harness. Its 0.13.0 release
-  # requires mcp<2 and imports APIs mcp 2.x deleted, while this pin's
-  # python3Packages.mcp is 2.2.0 -- the build dies in pythonRuntimeDepsCheck
-  # ("mcp<2,>=1.27.1 not satisfied by version 2.2.0"). Relaxing that check
-  # would build and then fail at import, so rebuild it against a 1.x mcp
-  # instead, which is what nixpkgs did upstream (NixOS/nixpkgs#578877). Both
-  # halves live here because the pin predates that fix; see pkgs/mcp-1.nix.
-  mcp-proxy = prev.mcp-proxy.overridePythonAttrs (_: {
-    dependencies = [
-      prev.python3Packages.httpx-auth
-      (prev.python3Packages.callPackage ./mcp-1.nix { })
-      prev.python3Packages.uvicorn
-    ];
-  });
 
   # DeepSeek Harness CLI (@deepseek-ai/dsh). The 0.2.2-rc.2 release was never
   # published to npm, so the derivation builds the release tarballs from the

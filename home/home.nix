@@ -221,8 +221,9 @@ in
       slurp
       jq
       weechat
-      # Agent-facing hybrid workspace search (provides the `zg` command).
-      zvec-grep
+      # Local AI-native search engine, shared agent memory, and MCP server
+      # (provides the `xerj` CLI; daemon + MCP wired by home/agents.nix).
+      xerj
       # Deterministic codebase maps for agents (provides the `ripwire` CLI,
       # used directly and as an MCP server by home/agents.nix).
       ripwire
@@ -242,14 +243,6 @@ in
       # secrets, and home/agents.nix carries the no-install tooling rules in
       # every harness's instruction surface.
       cf
-      # Shared agent-memory knowledge graph. mcp-proxy bridges the stdio
-      # knowledge-graph server to loopback Streamable HTTP so a single writer
-      # serves every harness; both are wired by home/agents.nix's `agent-memory`
-      # user service and the per-harness MCP entries. The proxy runs that HTTP
-      # transport stateless (no Mcp-Session-Id), which the harnesses' MCP
-      # clients negotiate transparently.
-      mcp-server-memory
-      mcp-proxy
       discord
       python3
     ];

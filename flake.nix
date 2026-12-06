@@ -169,7 +169,7 @@
       # adopting a host:
       #   nix run   github:codebam/nixos#ripwire
       #   nix build github:codebam/nixos#dsh
-      #   nix profile install github:codebam/nixos#zvec-grep
+      #   nix profile install github:codebam/nixos#xerj
       # `voxtype-plainify` is not here: it is a sed program, not a package
       # (see pkgs/default.nix).
       packages = forAllSystemsUnfree (pkgs: import ./pkgs { inherit pkgs; });

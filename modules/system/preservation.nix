@@ -169,9 +169,14 @@ _: {
             # command answers unauthenticated until the next interactive
             # `cf auth login`.
             ".config/cloudflare"
-            # Shared agent-memory knowledge graph (the `agent-memory` user
-            # service owned by home/agents.nix): one JSONL file, machine-local.
+            # Retired agent-memory knowledge graph JSONL: kept preserved so
+            # `xerj-migrate-memory.service` can migrate each host's existing
+            # memories into XERJ on first boot/switch after the cutover.
             ".local/share/agent-memory"
+            # XERJ data directory (autoindexed corpora, shared `/_memory/*`
+            # namespaces, second-brain graph, `/_facts`, and migration sentinel;
+            # owned by `xerj.service` in home/agents.nix).
+            ".local/share/xerj"
             # usplit timeline history (timelines.jsonl).
             ".local/share/usplit"
             # `flatpak --user install` and the app data those apps write.

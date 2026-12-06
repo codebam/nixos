@@ -3,8 +3,8 @@
 # global AGENTS.md files. The hand-written ~/.claude/CLAUDE.md
 # and ~/.gemini/GEMINI.md carry the same rule by hand (they stay hand-written
 # so each tool's own /memory-style editing keeps working). Qwen's
-# ~/.qwen/QWEN.md is flake-managed (home/agents.nix) and carries only the
-# zvec-grep block so far, not this one.
+# ~/.qwen/QWEN.md is flake-managed (home/agents.nix) and carries the XERJ
+# block and follow-through rule, not this one.
 #
 # Instruction-based on purpose: a git hook cannot know which model is
 # committing, and a global hook would also tag Sean's own commits.
