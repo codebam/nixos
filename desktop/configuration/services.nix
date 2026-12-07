@@ -1075,10 +1075,11 @@ in
     # ExLlamaV3 ROCm (gfx1100) OpenAI-compatible server for
     # Mia-AiLab/Qwen4-35B-A3B-EXL3-24GB (4.00 bpw routed / 8 bpw dense,
     # 18.51 GiB on GPU, PLE n-gram table streamed from host RAM/disk).
-    # Configured per the model card for 24 GiB VRAM: 256K context with 5-bit
-    # KV cache (`-cs 262144 -cq 5`, ~2.82 GiB incl. QSA planes) + Vision (BF16)
-    # + quantized MTP speculative head (`-mtp -ndt 2 -dds -sdh 4096`) +
-    # `-pcs 1024 -rcs 4` to keep peak workspace within the 24 GiB 7900 XTX.
+    # Sized for a desktop 24 GiB 7900 XTX (~1 GiB held by compositor/apps):
+    # 192K context with 5-bit KV (`-cs 196608 -cq 5`, ~2.1 GiB incl. QSA) +
+    # Vision (BF16) + MTP (`-mtp -ndt 2 -dds -sdh 4096`) + `-ambs 1 -pcs 512
+    # -ccs 2 -rcs 2` (~2.1 GiB lighter than 256K/-ambs 2/-pcs 1024 which
+    # spilled 1.6 GiB into GTT during warmup).
     # Conflicts with llama-cpp.service so only one engine holds the 24 GiB GPU
     # at a time (`run0 systemctl start exl3-server` / `llama-cpp`).
     # Binds 0.0.0.0:3953 with firewall closed so loopback + tailscale0 can
@@ -1119,17 +1120,17 @@ in
           "-keyf"
           config.sops.secrets.llama-cpp-api-key.path
           "-cs"
-          "262144"
+          "196608"
           "-cq"
           "5"
           "-ambs"
-          "2"
+          "1"
           "-pcs"
-          "1024"
+          "512"
           "-ccs"
-          "4"
+          "2"
           "-rcs"
-          "4"
+          "2"
           "-vision"
           "-rf"
           "auto"

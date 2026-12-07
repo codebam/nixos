@@ -2187,7 +2187,7 @@ let
 
       # Local ExLlamaV3 ROCm server (desktop/configuration/services.nix, port
       # 3953, mutually exclusive with llama-cpp.service on the 7900 XTX).
-      # Shared 256k paged Q5 KV pool across 2 parallel slots.
+      # 192k paged Q5 KV (24GB, 1 slot) or 640k paged Q4 KV (16GB, 2 slots).
       "exl3" = {
         api = "openai-completions";
         apiKey = "$LLAMA_API_KEY";
@@ -2195,13 +2195,13 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 245760; # 256k shared paged ctx less 16k output headroom
+            contextWindow = 180224; # 192k paged Q5 ctx less 16k output headroom
             id = "qwen4-35b-a3b-exl3-24gb";
             input = [
               "text"
               "image"
             ];
-            name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 256k Q5)";
+            name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2709,8 +2709,8 @@ let
           reasoning: high
           models:
             - id: qwen4-35b-a3b-exl3-24gb
-              name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 256k Q5)
-              contextWindow: 245760
+              name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)
+              contextWindow: 180224
               maxTokens: 16384
               input:
                 - text
@@ -3912,12 +3912,12 @@ in
               apiKey = "{env:LLAMA_API_KEY}";
             };
             models."qwen4-35b-a3b-exl3-24gb" = {
-              name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 256k Q5)";
+              name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)";
               attachment = true;
               reasoning = true;
               tool_call = true;
               limit = {
-                context = 245760;
+                context = 180224;
                 output = 16384;
               };
               modalities = {
