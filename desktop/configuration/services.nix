@@ -1073,18 +1073,18 @@ in
     };
 
     # ExLlamaV3 ROCm (gfx1100) OpenAI-compatible server for
-    # Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB (2.67 bpw, 12.99 GiB on GPU, PLE n-gram
-    # table streamed from disk). Paged Q4 KV cache (`-cs 655360 -cq 4` = 5.47 GiB)
-    # + vision (`~1.1 GiB`) + quantized MTP speculative head (`-mtp -ndt 2 -dds`,
-    # ~1.07 GiB, +32% single / +48% 2-slot decode) + 2 parallel slots (`-ambs 2`)
-    # with `-pcs 1024` (saves ~1.25 GiB workspace over 2048) peaks at ~23.2 GiB
-    # under 2x 7.5k parallel load, leaving ~1.36 GiB free VRAM on the 7900 XTX.
+    # Mia-AiLab/Qwen4-35B-A3B-EXL3-24GB (4.00 bpw routed / 8 bpw dense,
+    # 18.51 GiB on GPU, PLE n-gram table streamed from host RAM/disk).
+    # Configured per the model card for 24 GiB VRAM: 256K context with 5-bit
+    # KV cache (`-cs 262144 -cq 5`, ~2.82 GiB incl. QSA planes) + Vision (BF16)
+    # + quantized MTP speculative head (`-mtp -ndt 2 -dds -sdh 4096`) +
+    # `-pcs 1024 -rcs 4` to keep peak workspace within the 24 GiB 7900 XTX.
     # Conflicts with llama-cpp.service so only one engine holds the 24 GiB GPU
     # at a time (`run0 systemctl start exl3-server` / `llama-cpp`).
     # Binds 0.0.0.0:3953 with firewall closed so loopback + tailscale0 can
     # reach it using the same SOPS llama-cpp-api-key bearer token.
     exl3-server = {
-      description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-16GB)";
+      description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-24GB)";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
       unitConfig.Conflicts = [ "llama-cpp.service" ];
@@ -1106,9 +1106,9 @@ in
         ExecStart = lib.escapeShellArgs [
           "${exl3Server}/bin/exl3-server"
           "-m"
-          "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-16GB"
+          "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-24GB"
           "-smn"
-          "qwen4-35b-a3b-exl3-16gb"
+          "qwen4-35b-a3b-exl3-24gb"
           "-host"
           "0.0.0.0"
           "-port"
@@ -1116,9 +1116,9 @@ in
           "-keyf"
           config.sops.secrets.llama-cpp-api-key.path
           "-cs"
-          "655360"
+          "262144"
           "-cq"
-          "4"
+          "5"
           "-ambs"
           "2"
           "-pcs"
@@ -1126,7 +1126,7 @@ in
           "-ccs"
           "4"
           "-rcs"
-          "8"
+          "4"
           "-vision"
           "-rf"
           "auto"
