@@ -2203,7 +2203,7 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 180224; # 192k paged Q5 ctx less 16k output headroom
+            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 32k)
             id = "qwen4-35b-a3b-exl3-24gb";
             input = [
               "text"
@@ -2223,7 +2223,7 @@ let
           }
           {
             _launch = true;
-            contextWindow = 638976; # 640k shared paged ctx less 16k output headroom
+            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 32k)
             id = "qwen4-35b-a3b-exl3-16gb";
             input = [
               "text"
@@ -2243,7 +2243,7 @@ let
           }
           {
             _launch = true;
-            contextWindow = 180224; # 192k paged Q5 ctx less 16k output headroom
+            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 32k)
             id = "cyber-frost-35b-exl3-24gb";
             input = [
               "text"
@@ -2263,7 +2263,7 @@ let
           }
           {
             _launch = true;
-            contextWindow = 638976; # 640k shared paged ctx less 16k output headroom
+            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 32k)
             id = "cyber-frost-35b-exl3-16gb";
             input = [
               "text"
@@ -2758,8 +2758,8 @@ let
           models:
             - id: qwen4-35b-a3b-exl3-24gb
               name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)
-              contextWindow: 180224
-              maxTokens: 16384
+              contextWindow: 196608
+              maxTokens: 32768
               input:
                 - text
                 - image
@@ -2770,8 +2770,8 @@ let
                 xhigh: xhigh
             - id: qwen4-35b-a3b-exl3-16gb
               name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)
-              contextWindow: 638976
-              maxTokens: 16384
+              contextWindow: 655360
+              maxTokens: 32768
               input:
                 - text
                 - image
@@ -2782,8 +2782,8 @@ let
                 xhigh: xhigh
             - id: cyber-frost-35b-exl3-24gb
               name: Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)
-              contextWindow: 180224
-              maxTokens: 16384
+              contextWindow: 196608
+              maxTokens: 32768
               input:
                 - text
                 - image
@@ -2794,8 +2794,8 @@ let
                 xhigh: xhigh
             - id: cyber-frost-35b-exl3-16gb
               name: Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)
-              contextWindow: 638976
-              maxTokens: 16384
+              contextWindow: 655360
+              maxTokens: 32768
               input:
                 - text
                 - image
@@ -3990,8 +3990,8 @@ in
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 180224;
-                  output = 16384;
+                  context = 196608;
+                  output = 32768;
                 };
                 modalities = {
                   input = [
@@ -4007,8 +4007,8 @@ in
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 638976;
-                  output = 16384;
+                  context = 655360;
+                  output = 32768;
                 };
                 modalities = {
                   input = [
@@ -4024,8 +4024,8 @@ in
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 180224;
-                  output = 16384;
+                  context = 196608;
+                  output = 32768;
                 };
                 modalities = {
                   input = [
@@ -4041,8 +4041,8 @@ in
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 638976;
-                  output = 16384;
+                  context = 655360;
+                  output = 32768;
                 };
                 modalities = {
                   input = [
