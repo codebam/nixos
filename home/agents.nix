@@ -1771,6 +1771,14 @@ let
                 config:
                   - id: compaction-basic
                     name: '@deepseek-ai/dsh-compaction-basic'
+                    config:
+                      # Default headroomTokens (65536) clamps ~180K-200K models
+                      # down to ~55-60% via floor(min(W * ratio, W - O - headroom)).
+                      # 8192 headroom + 0.88 ratio compacts at ~86-88% instead,
+                      # while explicit maxTokens keeps summary output generous.
+                      thresholdRatio: 0.88
+                      headroomTokens: 8192
+                      maxTokens: 16384
 
                   - id: command-compact
                     name: '@deepseek-ai/dsh-command-compact'
