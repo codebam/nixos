@@ -140,8 +140,8 @@ let
     src = fetchFromGitHub {
       owner = "codebam";
       repo = "rocm_exl3";
-      rev = "2c36e3d4d2a5d0dd9b8e7554b27df2b88575475f";
-      hash = "sha256-Q55XTFPJ6cMI9Qa73JUoE8mShVTmRwG9kuJ4Q31k2Wc=";
+      rev = "b73ac8ef092c86c36476b4ff2707380af087a374";
+      hash = "sha256-rhwg9RgbEaUiMMRRjMIoIpypq15eXgZwjc0JuUokepc=";
     };
 
     build-system = with exl3Python.pkgs; [
