@@ -14,6 +14,7 @@
 
     ./boot.nix
     ./networking.nix
+    ./nix.nix
     ./nix-serve.nix
     ./services.nix
     ./security.nix

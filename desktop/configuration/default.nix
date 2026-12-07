@@ -9,6 +9,7 @@
     ./hardware.nix
     # ./cloudflare-ddns.nix
     ./networking.nix
+    ./nix.nix
     ./nix-serve.nix
     ./nixpkgs.nix
     ./preservation.nix
