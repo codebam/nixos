@@ -1087,7 +1087,10 @@ in
       description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-24GB)";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
-      unitConfig.Conflicts = [ "llama-cpp.service" ];
+      unitConfig.Conflicts = [
+        "llama-cpp.service"
+        "exl3-server-16gb.service"
+      ];
       serviceConfig = {
         Type = "simple";
         User = "llama-cpp";
@@ -1127,6 +1130,79 @@ in
           "4"
           "-rcs"
           "4"
+          "-vision"
+          "-rf"
+          "auto"
+          "-mtp"
+          "-ndt"
+          "2"
+          "-dds"
+          "-sdh"
+          "4096"
+          "-temp"
+          "1.0"
+          "-topp"
+          "0.95"
+          "-topk"
+          "20"
+          "-no_webui"
+        ];
+        Restart = "on-failure";
+        RestartSec = "5s";
+        MemoryDenyWriteExecute = false;
+      };
+    };
+
+    # Long-context alternative: Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB (2.67 bpw,
+    # 12.99 GiB on GPU) with 640K paged Q4 KV cache (`-cs 655360 -cq 4`).
+    # Conflicts with exl3-server.service and llama-cpp.service on :3953 / GPU.
+    exl3-server-16gb = {
+      description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-16GB)";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      unitConfig.Conflicts = [
+        "llama-cpp.service"
+        "exl3-server.service"
+      ];
+      serviceConfig = {
+        Type = "simple";
+        User = "llama-cpp";
+        Group = "llama-cpp";
+        SupplementaryGroups = [
+          "render"
+          "video"
+        ];
+        WorkingDirectory = "/var/lib/llama-server";
+        Environment = [
+          "HOME=/var/lib/llama-server"
+          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
+          "TRITON_CACHE_DIR=/var/lib/llama-server/.triton"
+          "TRITON_DEFAULT_FP_FUSION=1"
+        ];
+        ExecStart = lib.escapeShellArgs [
+          "${exl3Server}/bin/exl3-server"
+          "-m"
+          "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-16GB"
+          "-smn"
+          "qwen4-35b-a3b-exl3-16gb"
+          "-host"
+          "0.0.0.0"
+          "-port"
+          "3953"
+          "-keyf"
+          config.sops.secrets.llama-cpp-api-key.path
+          "-cs"
+          "655360"
+          "-cq"
+          "4"
+          "-ambs"
+          "2"
+          "-pcs"
+          "1024"
+          "-ccs"
+          "4"
+          "-rcs"
+          "8"
           "-vision"
           "-rf"
           "auto"

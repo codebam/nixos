@@ -2213,6 +2213,26 @@ let
               max = "xhigh";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 638976; # 640k shared paged ctx less 16k output headroom
+            id = "qwen4-35b-a3b-exl3-16gb";
+            input = [
+              "text"
+              "image"
+            ];
+            name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k Q4)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
         ];
       };
 
@@ -2691,6 +2711,18 @@ let
             - id: qwen4-35b-a3b-exl3-24gb
               name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 256k Q5)
               contextWindow: 245760
+              maxTokens: 16384
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+            - id: qwen4-35b-a3b-exl3-16gb
+              name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k Q4)
+              contextWindow: 638976
               maxTokens: 16384
               input:
                 - text
@@ -3886,6 +3918,23 @@ in
               tool_call = true;
               limit = {
                 context = 245760;
+                output = 16384;
+              };
+              modalities = {
+                input = [
+                  "text"
+                  "image"
+                ];
+                output = [ "text" ];
+              };
+            };
+            models."qwen4-35b-a3b-exl3-16gb" = {
+              name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k Q4)";
+              attachment = true;
+              reasoning = true;
+              tool_call = true;
+              limit = {
+                context = 638976;
                 output = 16384;
               };
               modalities = {
