@@ -121,6 +121,39 @@ let
           "-no_webui"
         ];
       };
+      "cyber-frost-35b-exl3-16gb" = {
+        path = "/var/cache/exl3-server/Cyber-Frost-35B-EXL3-16GB";
+        args = [
+          "-cs"
+          "786432"
+          "-cq"
+          "4"
+          "-ambs"
+          "2"
+          "-pcs"
+          "1024"
+          "-ccs"
+          "4"
+          "-rcs"
+          "8"
+          "-vision"
+          "-rf"
+          "auto"
+          "-mtp"
+          "-ndt"
+          "2"
+          "-dds"
+          "-sdh"
+          "4096"
+          "-temp"
+          "1.0"
+          "-topp"
+          "0.95"
+          "-topk"
+          "20"
+          "-no_webui"
+        ];
+      };
     }
   );
 
