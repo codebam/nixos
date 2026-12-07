@@ -1155,7 +1155,9 @@ in
     };
 
     # Long-context alternative: Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB (2.67 bpw,
-    # 12.99 GiB on GPU) with 640K paged Q4 KV cache (`-cs 655360 -cq 4`).
+    # 12.99 GiB on GPU) with 768K paged Q4 KV cache (`-cs 786432 -cq 4`,
+    # +128K / ~1.12 GiB over 640K, leaving ~2.1 GiB free after warmup for
+    # 2-slot prefill workspace and desktop compositor).
     # Conflicts with exl3-server.service and llama-cpp.service on :3953 / GPU.
     exl3-server-16gb = {
       description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-16GB)";
@@ -1193,7 +1195,7 @@ in
           "-keyf"
           config.sops.secrets.llama-cpp-api-key.path
           "-cs"
-          "655360"
+          "786432"
           "-cq"
           "4"
           "-ambs"
