@@ -140,8 +140,8 @@ let
     src = fetchFromGitHub {
       owner = "codebam";
       repo = "rocm_exl3";
-      rev = "3cd2f976b358c8e6b6a89d918ec9c196a4bd8f5f";
-      hash = "sha256-vfVRjxhpSY0lwbbpOMLzAI/mseXmkdD/OR/6P3mafFk=";
+      rev = "2c36e3d4d2a5d0dd9b8e7554b27df2b88575475f";
+      hash = "sha256-Q55XTFPJ6cMI9Qa73JUoE8mShVTmRwG9kuJ4Q31k2Wc=";
     };
 
     build-system = with exl3Python.pkgs; [
@@ -227,94 +227,8 @@ let
       ROCM_PATH = "${rocmToolkit}";
       HIP_PATH = "${rocmToolkit}";
     };
-    # Bootstrap `server.py` with a non-interactive PreTrainedTokenizerFast
-    # fallback (matches fork commit f333f60e without recompiling exllamav3_ext)
-    # so checkpoints naming unregistered tokenizer classes like Qwen4Tokenizer
-    # never block a headless systemd service on a trust_remote_code prompt.
     text = ''
-      exec ${lib.getExe pythonEnv} - "$@" <<'PY'
-      import argparse, os, runpy, sys
-      from exllamav3.tokenizer.tokenizer import Tokenizer
-
-      # Upstream v1.7.0 model_init.add_args now defines -ngl/--ngram_lock itself;
-      # allow server.py's duplicate flag definition to resolve cleanly without
-      # triggering a full exllamav3_ext recompile.
-      _orig_ap_init = argparse.ArgumentParser.__init__
-      def _resolving_ap_init(self, *args, **kwargs):
-          kwargs.setdefault("conflict_handler", "resolve")
-          return _orig_ap_init(self, *args, **kwargs)
-      argparse.ArgumentParser.__init__ = _resolving_ap_init
-
-      def _load_hf_tokenizer(self):
-          if self.hf_tokenizer is None:
-              from transformers import AutoTokenizer, PreTrainedTokenizerFast
-              try:
-                  self.hf_tokenizer = AutoTokenizer.from_pretrained(
-                      self.config.directory,
-                      trust_remote_code=False,
-                  )
-              except (ValueError, KeyError):
-                  tok_file = os.path.join(self.config.directory, "tokenizer.json")
-                  tok = PreTrainedTokenizerFast(tokenizer_file=tok_file)
-                  ct_file = os.path.join(self.config.directory, "chat_template.jinja")
-                  if os.path.isfile(ct_file):
-                      with open(ct_file, encoding="utf-8") as f:
-                          tok.chat_template = f.read()
-                  self.hf_tokenizer = tok
-          return self.hf_tokenizer
-
-      Tokenizer._load_hf_tokenizer = _load_hf_tokenizer
-
-      # Reconstruct EXL3-quantized hyper-connection projections (e.g.
-      # Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB) in GatedResidual.load (matches fork
-      # commit without recompiling exllamav3_ext). Must pass no_defer=True because
-      # Model._load_autosplit runs inside a deferred-load batch.
-      import torch as _torch
-      from exllamav3.modules.hyperconnections import GatedResidual
-      from exllamav3.modules.quant import LinearEXL3 as _LinearEXL3
-      from exllamav3.modules.quant.exl3_lib.quantize import (
-          codebook_mcg_mult as _cb_mcg,
-          codebook_mul1_mult as _cb_mul1,
-      )
-      def _gr_load(self, device, keep_source_weights=False, **kwargs):
-          super(GatedResidual, self).load(device, **kwargs)
-          stc = self.config.stc
-          self.norm_w_raw = stc.get_tensor(f"{self.key}.hc_norm.weight", device, no_defer=True)
-          def _load_mix(sub):
-              subkey = f"{self.key}.{sub}"
-              if stc.has_tensor(f"{subkey}.weight"):
-                  return stc.get_tensor(f"{subkey}.weight", device, no_defer=True, arena=False)
-              def _opt(suffix):
-                  k = f"{subkey}.{suffix}"
-                  return stc.get_tensor(k, device, optional=True, no_defer=True, arena=False) if stc.has_tensor(k) else None
-              su = _opt("su")
-              suh = _opt("suh")
-              sv = _opt("sv")
-              svh = _opt("svh")
-              trellis = stc.get_tensor(f"{subkey}.trellis", device, no_defer=True, arena=False)
-              mcg = stc.get_codebook_marker(f"{subkey}.mcg", _cb_mcg)
-              mul1 = stc.get_codebook_marker(f"{subkey}.mul1", _cb_mul1)
-              in_f = (suh if suh is not None else su).shape[0]
-              out_f = (svh if svh is not None else sv).shape[0]
-              q = _LinearEXL3(
-                  self.config, in_f, out_f,
-                  None, su, sv, suh, svh, trellis, mcg, mul1, None, _torch.half,
-                  key=subkey,
-              )
-              w = q.get_weight_tensor().T.contiguous()
-              q.unload()
-              return w
-          down = _load_mix("input_mix_weight_down")
-          up = _load_mix("input_mix_weight_up")
-          inject = stc.get_tensor(f"{self.key}.block_inject_weight.weight", device, no_defer=True, arena=False) if self.use_combine else None
-          self._prepare(down, up, inject, keep_source_weights)
-      GatedResidual.load = _gr_load
-
-      server_dir = "${exllamav3}/share/exl3_server"
-      sys.path.insert(0, server_dir)
-      sys.argv[0] = os.path.join(server_dir, "server.py")
-      runpy.run_path(sys.argv[0], run_name="__main__")
-      PY
+      exec ${lib.getExe pythonEnv} ${exllamav3}/share/exl3_server/server.py "$@"
     '';
   };
 in
