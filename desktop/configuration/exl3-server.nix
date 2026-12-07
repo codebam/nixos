@@ -231,5 +231,20 @@ let
       exec ${lib.getExe pythonEnv} ${exllamav3}/share/exl3_server/server.py "$@"
     '';
   };
+  exl3Router = writeShellApplication {
+    name = "exl3-router";
+    text = ''
+      exec ${lib.getExe pythonEnv} ${./exl3-router.py} \
+        --exl3-bin ${exl3Entrypoint}/bin/exl3-server \
+        --ui-html ${./exl3-chat.html} \
+        "$@"
+    '';
+  };
 in
-exl3Entrypoint
+symlinkJoin {
+  name = "exl3-server";
+  paths = [
+    exl3Entrypoint
+    exl3Router
+  ];
+}

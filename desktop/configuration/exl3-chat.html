@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ExLlamaV3 Chat</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --fg:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --user:#1f3a5f; --err:#f85149; --ok:#3fb950; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.55 system-ui,-apple-system,sans-serif; height:100dvh; display:flex; flex-direction:column; }
+  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--border); }
+  header select, header input, header button { background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 10px; font:inherit; }
+  header button { cursor:pointer; }
+  header button:hover { border-color:var(--accent); }
+  .pill { font-size:12px; padding:3px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
+  .pill.ready { color:var(--ok); border-color:var(--ok); }
+  .pill.loading { color:#d29922; border-color:#d29922; }
+  main { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px; max-width:960px; width:100%; margin:0 auto; }
+  .msg { padding:10px 14px; border-radius:10px; border:1px solid var(--border); background:var(--panel); white-space:pre-wrap; word-wrap:break-word; }
+  .msg.user { background:var(--user); align-self:flex-end; max-width:85%; }
+  .msg.assistant { align-self:stretch; }
+  .msg.error { border-color:var(--err); color:var(--err); }
+  details.think { margin-bottom:8px; border:1px solid var(--border); border-radius:6px; padding:6px 10px; background:var(--bg); color:var(--muted); }
+  details.think summary { cursor:pointer; font-size:12px; user-select:none; }
+  .thumbs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
+  .thumbs img { max-height:96px; border-radius:6px; border:1px solid var(--border); }
+  footer { padding:10px 14px; background:var(--panel); border-top:1px solid var(--border); }
+  .composer { max-width:960px; margin:0 auto; display:flex; gap:8px; align-items:flex-end; }
+  textarea { flex:1; resize:none; min-height:44px; max-height:200px; background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font:inherit; }
+  .btn-primary { background:var(--accent); color:#0d1117; border:none; font-weight:600; border-radius:8px; padding:10px 16px; cursor:pointer; }
+  .btn-secondary { background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:8px; padding:10px 12px; cursor:pointer; }
+  .meta { font-size:11px; color:var(--muted); margin-top:6px; }
+</style>
+</head>
+<body>
+<header>
+  <strong>exl3</strong>
+  <select id="modelSelect"></select>
+  <span id="statusPill" class="pill">idle</span>
+  <button id="loadBtn" title="Preload selected model">Load</button>
+  <button id="unloadBtn" title="Unload active model and free VRAM">Unload</button>
+  <button id="clearBtn" title="New conversation">New</button>
+  <input id="apiKey" type="password" placeholder="Bearer API key" style="margin-left:auto;width:180px">
+</header>
+<main id="chat"></main>
+<footer>
+  <div id="pendingImgs" class="thumbs" style="max-width:960px;margin:0 auto 6px"></div>
+  <div class="composer">
+    <input id="imgInput" type="file" accept="image/*" multiple hidden>
+    <button id="imgBtn" class="btn-secondary" title="Attach image">Img</button>
+    <textarea id="prompt" rows="1" placeholder="Message (Enter to send, Shift+Enter newline, paste images)..."></textarea>
+    <button id="sendBtn" class="btn-primary">Send</button>
+  </div>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const apiKeyInput = $('apiKey'), modelSelect = $('modelSelect'), statusPill = $('statusPill');
+const chatEl = $('chat'), promptEl = $('prompt'), sendBtn = $('sendBtn'), pendingEl = $('pendingImgs');
+
+let messages = [];
+let pendingImages = [];
+let controller = null;
+
+apiKeyInput.value = localStorage.getItem('exl3_api_key') || '';
+apiKeyInput.addEventListener('change', () => { localStorage.setItem('exl3_api_key', apiKeyInput.value.trim()); refreshModels(); });
+
+function authHeaders() {
+  const k = apiKeyInput.value.trim();
+  return k ? { 'Authorization': 'Bearer ' + k } : {};
+}
+
+async function refreshHealth() {
+  try {
+    const r = await fetch('./health');
+    const h = await r.json();
+    statusPill.className = 'pill ' + (h.state || '');
+    statusPill.textContent = h.loading_model ? ('loading ' + h.loading_model) : (h.loaded_model ? ('loaded: ' + h.loaded_model) : 'idle (0 VRAM)');
+  } catch { statusPill.className = 'pill'; statusPill.textContent = 'offline'; }
+}
+
+async function refreshModels() {
+  await refreshHealth();
+  try {
+    const r = await fetch('./v1/models', { headers: authHeaders() });
+    if (!r.ok) return;
+    const j = await r.json();
+    const prev = modelSelect.value || localStorage.getItem('exl3_model') || '';
+    modelSelect.innerHTML = '';
+    for (const m of (j.data || [])) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.id + (m.loaded ? ' [loaded]' : (m.available === false ? ' [missing]' : ''));
+      modelSelect.appendChild(opt);
+    }
+    if (prev && [...modelSelect.options].some(o => o.value === prev)) modelSelect.value = prev;
+  } catch {}
+}
+
+modelSelect.addEventListener('change', () => localStorage.setItem('exl3_model', modelSelect.value));
+
+$('loadBtn').onclick = async () => {
+  statusPill.className = 'pill loading'; statusPill.textContent = 'loading ' + modelSelect.value + '...';
+  try {
+    const r = await fetch('./v1/models/load', { method:'POST', headers:{ 'Content-Type':'application/json', ...authHeaders() }, body:JSON.stringify({ model: modelSelect.value }) });
+    if (!r.ok) alert(await r.text());
+  } finally { await refreshModels(); }
+};
+
+$('unloadBtn').onclick = async () => {
+  try {
+    const r = await fetch('./v1/models/unload', { method:'POST', headers: authHeaders() });
+    if (!r.ok) alert(await r.text());
+  } finally { await refreshModels(); }
+};
+
+$('clearBtn').onclick = () => { if (controller) controller.abort(); messages = []; chatEl.innerHTML = ''; };
+
+function addImageFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => { pendingImages.push(reader.result); renderPending(); };
+  reader.readAsDataURL(file);
+}
+function renderPending() {
+  pendingEl.innerHTML = '';
+  pendingImages.forEach((src, i) => {
+    const img = document.createElement('img'); img.src = src; img.title = 'Click to remove';
+    img.onclick = () => { pendingImages.splice(i, 1); renderPending(); };
+    pendingEl.appendChild(img);
+  });
+}
+$('imgBtn').onclick = () => $('imgInput').click();
+$('imgInput').onchange = e => { for (const f of e.target.files) addImageFile(f); e.target.value = ''; };
+promptEl.addEventListener('paste', e => {
+  for (const item of (e.clipboardData?.items || [])) if (item.type.startsWith('image/')) addImageFile(item.getAsFile());
+});
+
+function appendBubble(role, text, imgs = []) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  if (imgs.length) {
+    const t = document.createElement('div'); t.className = 'thumbs';
+    imgs.forEach(s => { const im = document.createElement('img'); im.src = s; t.appendChild(im); });
+    div.appendChild(t);
+  }
+  const content = document.createElement('div'); content.textContent = text;
+  div.appendChild(content);
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return { div, content };
+}
+
+async function send() {
+  if (controller) { controller.abort(); return; }
+  const text = promptEl.value.trim();
+  if (!text && !pendingImages.length) return;
+  const imgs = pendingImages.slice();
+  pendingImages = []; renderPending();
+  promptEl.value = ''; promptEl.style.height = 'auto';
+
+  const userContent = imgs.length
+    ? [{ type:'text', text }, ...imgs.map(url => ({ type:'image_url', image_url:{ url } }))]
+    : text;
+  messages.push({ role:'user', content: userContent });
+  appendBubble('user', text, imgs);
+
+  const aDiv = document.createElement('div'); aDiv.className = 'msg assistant';
+  const thinkDetails = document.createElement('details'); thinkDetails.className = 'think'; thinkDetails.style.display = 'none';
+  const thinkSum = document.createElement('summary'); thinkSum.textContent = 'Reasoning';
+  const thinkBody = document.createElement('div');
+  thinkDetails.append(thinkSum, thinkBody);
+  const outEl = document.createElement('div');
+  const metaEl = document.createElement('div'); metaEl.className = 'meta';
+  aDiv.append(thinkDetails, outEl, metaEl);
+  chatEl.appendChild(aDiv);
+  chatEl.scrollTop = chatEl.scrollHeight;
+
+  controller = new AbortController();
+  sendBtn.textContent = 'Stop';
+  let fullText = '', fullThink = '', t0 = performance.now(), tokens = 0;
+
+  try {
+    const res = await fetch('./v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', ...authHeaders() },
+      body:JSON.stringify({ model: modelSelect.value, messages, stream: true }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(res.status + ' ' + await res.text());
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          const chunk = JSON.parse(payload);
+          const d = chunk.choices?.[0]?.delta || {};
+          if (d.reasoning_content) {
+            thinkDetails.style.display = '';
+            fullThink += d.reasoning_content;
+            thinkBody.textContent = fullThink;
+            tokens++;
+          }
+          if (d.content) {
+            fullText += d.content;
+            outEl.textContent = fullText;
+            tokens++;
+          }
+          chatEl.scrollTop = chatEl.scrollHeight;
+        } catch {}
+      }
+    }
+    const sec = (performance.now() - t0) / 1000;
+    metaEl.textContent = `${modelSelect.value} · ${tokens} chunks · ${sec.toFixed(1)}s`;
+    messages.push({ role:'assistant', content: fullText });
+  } catch (err) {
+    if (err.name !== 'AbortError') { aDiv.classList.add('error'); outEl.textContent = 'Error: ' + err.message; }
+  } finally {
+    controller = null; sendBtn.textContent = 'Send'; refreshModels();
+  }
+}
+
+sendBtn.onclick = send;
+promptEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+promptEl.addEventListener('input', () => { promptEl.style.height = 'auto'; promptEl.style.height = Math.min(promptEl.scrollHeight, 200) + 'px'; });
+
+refreshModels();
+setInterval(refreshHealth, 5000);
+</script>
+</body>
+</html>

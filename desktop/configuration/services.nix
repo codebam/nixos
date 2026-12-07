@@ -17,6 +17,113 @@ let
 
   exl3Server = pkgs.callPackage ./exl3-server.nix { };
 
+  # Multi-model registry for exl3-router: one exl3-server.service on :3953
+  # spawns/terminates the per-model exl3-server subprocess on demand so
+  # switching models reclaims 100% of VRAM cleanly without HIP leaks.
+  exl3ModelsConfig = pkgs.writeText "exl3-models.json" (
+    builtins.toJSON {
+      "qwen4-35b-a3b-exl3-24gb" = {
+        path = "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-24GB";
+        args = [
+          "-cs"
+          "196608"
+          "-cq"
+          "5"
+          "-ambs"
+          "1"
+          "-pcs"
+          "512"
+          "-ccs"
+          "2"
+          "-rcs"
+          "2"
+          "-vision"
+          "-rf"
+          "auto"
+          "-mtp"
+          "-ndt"
+          "2"
+          "-dds"
+          "-sdh"
+          "4096"
+          "-temp"
+          "1.0"
+          "-topp"
+          "0.95"
+          "-topk"
+          "20"
+          "-no_webui"
+        ];
+      };
+      "qwen4-35b-a3b-exl3-16gb" = {
+        path = "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-16GB";
+        args = [
+          "-cs"
+          "786432"
+          "-cq"
+          "4"
+          "-ambs"
+          "2"
+          "-pcs"
+          "1024"
+          "-ccs"
+          "4"
+          "-rcs"
+          "8"
+          "-vision"
+          "-rf"
+          "auto"
+          "-mtp"
+          "-ndt"
+          "2"
+          "-dds"
+          "-sdh"
+          "4096"
+          "-temp"
+          "1.0"
+          "-topp"
+          "0.95"
+          "-topk"
+          "20"
+          "-no_webui"
+        ];
+      };
+      "cyber-frost-35b-exl3-24gb" = {
+        path = "/var/cache/exl3-server/Cyber-Frost-35B-EXL3-24GB";
+        args = [
+          "-cs"
+          "196608"
+          "-cq"
+          "5"
+          "-ambs"
+          "1"
+          "-pcs"
+          "512"
+          "-ccs"
+          "2"
+          "-rcs"
+          "2"
+          "-vision"
+          "-rf"
+          "auto"
+          "-mtp"
+          "-ndt"
+          "2"
+          "-dds"
+          "-sdh"
+          "4096"
+          "-temp"
+          "1.0"
+          "-topp"
+          "0.95"
+          "-topk"
+          "20"
+          "-no_webui"
+        ];
+      };
+    }
+  );
+
   # Stereo user-facing PipeWire bus. Keeping every visible Audio/Sink strictly
   # 2-channel prevents PulseAudio clients (Chrome, Electron, 5.1 games) from
   # negotiating 4 channels directly against a ducker and bleeding into its
@@ -419,11 +526,11 @@ in
                 proxy_set_header X-Forwarded-Protocol $scheme;
               '';
             };
-            # Built-in llama-server SvelteKit WebUI (relative base path derived
-            # from location, so bare /chat must redirect to /chat/).
+            # Built-in exl3-router chat UI (relative ./v1/... API paths, so
+            # bare /chat must redirect to /chat/).
             "= /chat".return = "301 /chat/";
             "/chat/" = {
-              proxyPass = "http://127.0.0.1:8080/";
+              proxyPass = "http://127.0.0.1:3953/";
               proxyWebsockets = true;
               extraConfig = ''
                 proxy_buffering off;
@@ -1072,27 +1179,16 @@ in
       MemoryDenyWriteExecute = lib.mkForce false;
     };
 
-    # ExLlamaV3 ROCm (gfx1100) OpenAI-compatible server for
-    # Mia-AiLab/Qwen4-35B-A3B-EXL3-24GB (4.00 bpw routed / 8 bpw dense,
-    # 18.51 GiB on GPU, PLE n-gram table streamed from host RAM/disk).
-    # Sized for a desktop 24 GiB 7900 XTX (~1 GiB held by compositor/apps):
-    # 192K context with 5-bit KV (`-cs 196608 -cq 5`, ~2.1 GiB incl. QSA) +
-    # Vision (BF16) + MTP (`-mtp -ndt 2 -dds -sdh 4096`) + `-ambs 1 -pcs 512
-    # -ccs 2 -rcs 2` (~2.1 GiB lighter than 256K/-ambs 2/-pcs 1024 which
-    # spilled 1.6 GiB into GTT during warmup).
-    # Conflicts with llama-cpp.service so only one engine holds the 24 GiB GPU
-    # at a time (`run0 systemctl start exl3-server` / `llama-cpp`).
-    # Binds 0.0.0.0:3953 with firewall closed so loopback + tailscale0 can
-    # reach it using the same SOPS llama-cpp-api-key bearer token.
+    # Single ExLlamaV3 ROCm (gfx1100) multi-model OpenAI-compatible router on
+    # :3953. Lists all configured models in /v1/models and transparently loads
+    # or unloads the active `exl3-server` child subprocess on :3954 when a
+    # request targets another model (or via POST /v1/models/{load,unload}).
+    # Conflicts with llama-cpp.service so only one engine holds the 24 GiB GPU.
     exl3-server = {
-      description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-24GB)";
+      description = "ExLlamaV3 ROCm multi-model router (:3953)";
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
-      unitConfig.Conflicts = [
-        "llama-cpp.service"
-        "exl3-server-16gb.service"
-        "exl3-server-cyber24gb.service"
-      ];
+      unitConfig.Conflicts = [ "llama-cpp.service" ];
       serviceConfig = {
         Type = "simple";
         User = "llama-cpp";
@@ -1109,196 +1205,21 @@ in
           "TRITON_DEFAULT_FP_FUSION=1"
         ];
         ExecStart = lib.escapeShellArgs [
-          "${exl3Server}/bin/exl3-server"
-          "-m"
-          "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-24GB"
-          "-smn"
+          "${exl3Server}/bin/exl3-router"
+          "--config"
+          "${exl3ModelsConfig}"
+          "--host"
+          "0.0.0.0"
+          "--port"
+          "3953"
+          "--backend-host"
+          "127.0.0.1"
+          "--backend-port"
+          "3954"
+          "--keyf"
+          config.sops.secrets.llama-cpp-api-key.path
+          "--default-model"
           "qwen4-35b-a3b-exl3-24gb"
-          "-host"
-          "0.0.0.0"
-          "-port"
-          "3953"
-          "-keyf"
-          config.sops.secrets.llama-cpp-api-key.path
-          "-cs"
-          "196608"
-          "-cq"
-          "5"
-          "-ambs"
-          "1"
-          "-pcs"
-          "512"
-          "-ccs"
-          "2"
-          "-rcs"
-          "2"
-          "-vision"
-          "-rf"
-          "auto"
-          "-mtp"
-          "-ndt"
-          "2"
-          "-dds"
-          "-sdh"
-          "4096"
-          "-temp"
-          "1.0"
-          "-topp"
-          "0.95"
-          "-topk"
-          "20"
-          "-no_webui"
-        ];
-        Restart = "on-failure";
-        RestartSec = "5s";
-        MemoryDenyWriteExecute = false;
-      };
-    };
-
-    # Long-context alternative: Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB (2.67 bpw,
-    # 12.99 GiB on GPU) with 768K paged Q4 KV cache (`-cs 786432 -cq 4`,
-    # +128K / ~1.12 GiB over 640K, leaving ~2.1 GiB free after warmup for
-    # 2-slot prefill workspace and desktop compositor).
-    # Conflicts with exl3-server.service and llama-cpp.service on :3953 / GPU.
-    exl3-server-16gb = {
-      description = "ExLlamaV3 ROCm HTTP server (Qwen4-35B-A3B EXL3-16GB)";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      unitConfig.Conflicts = [
-        "llama-cpp.service"
-        "exl3-server.service"
-        "exl3-server-cyber24gb.service"
-      ];
-      serviceConfig = {
-        Type = "simple";
-        User = "llama-cpp";
-        Group = "llama-cpp";
-        SupplementaryGroups = [
-          "render"
-          "video"
-        ];
-        WorkingDirectory = "/var/lib/llama-server";
-        Environment = [
-          "HOME=/var/lib/llama-server"
-          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
-          "TRITON_CACHE_DIR=/var/lib/llama-server/.triton"
-          "TRITON_DEFAULT_FP_FUSION=1"
-        ];
-        ExecStart = lib.escapeShellArgs [
-          "${exl3Server}/bin/exl3-server"
-          "-m"
-          "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-16GB"
-          "-smn"
-          "qwen4-35b-a3b-exl3-16gb"
-          "-host"
-          "0.0.0.0"
-          "-port"
-          "3953"
-          "-keyf"
-          config.sops.secrets.llama-cpp-api-key.path
-          "-cs"
-          "786432"
-          "-cq"
-          "4"
-          "-ambs"
-          "2"
-          "-pcs"
-          "1024"
-          "-ccs"
-          "4"
-          "-rcs"
-          "8"
-          "-vision"
-          "-rf"
-          "auto"
-          "-mtp"
-          "-ndt"
-          "2"
-          "-dds"
-          "-sdh"
-          "4096"
-          "-temp"
-          "1.0"
-          "-topp"
-          "0.95"
-          "-topk"
-          "20"
-          "-no_webui"
-        ];
-        Restart = "on-failure";
-        RestartSec = "5s";
-        MemoryDenyWriteExecute = false;
-      };
-    };
-
-    # Cybersecurity-tuned Qwen4-35B-A3B variant: Mia-AiLab/Cyber-Frost-35B-EXL3-24GB
-    # (4.00 bpw routed / 8 bpw dense, 18.51 GiB on GPU, same desktop-safe 192K Q5
-    # KV + Vision + MTP envelope as exl3-server.service).
-    # Conflicts with exl3-server, exl3-server-16gb, and llama-cpp on :3953 / GPU.
-    exl3-server-cyber24gb = {
-      description = "ExLlamaV3 ROCm HTTP server (Cyber-Frost-35B EXL3-24GB)";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      unitConfig.Conflicts = [
-        "llama-cpp.service"
-        "exl3-server.service"
-        "exl3-server-16gb.service"
-      ];
-      serviceConfig = {
-        Type = "simple";
-        User = "llama-cpp";
-        Group = "llama-cpp";
-        SupplementaryGroups = [
-          "render"
-          "video"
-        ];
-        WorkingDirectory = "/var/lib/llama-server";
-        Environment = [
-          "HOME=/var/lib/llama-server"
-          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
-          "TRITON_CACHE_DIR=/var/lib/llama-server/.triton"
-          "TRITON_DEFAULT_FP_FUSION=1"
-        ];
-        ExecStart = lib.escapeShellArgs [
-          "${exl3Server}/bin/exl3-server"
-          "-m"
-          "/var/cache/exl3-server/Cyber-Frost-35B-EXL3-24GB"
-          "-smn"
-          "cyber-frost-35b-exl3-24gb"
-          "-host"
-          "0.0.0.0"
-          "-port"
-          "3953"
-          "-keyf"
-          config.sops.secrets.llama-cpp-api-key.path
-          "-cs"
-          "196608"
-          "-cq"
-          "5"
-          "-ambs"
-          "1"
-          "-pcs"
-          "512"
-          "-ccs"
-          "2"
-          "-rcs"
-          "2"
-          "-vision"
-          "-rf"
-          "auto"
-          "-mtp"
-          "-ndt"
-          "2"
-          "-dds"
-          "-sdh"
-          "4096"
-          "-temp"
-          "1.0"
-          "-topp"
-          "0.95"
-          "-topk"
-          "20"
-          "-no_webui"
         ];
         Restart = "on-failure";
         RestartSec = "5s";
