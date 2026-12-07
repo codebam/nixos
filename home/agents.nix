@@ -2195,7 +2195,7 @@ let
 
       # Local ExLlamaV3 ROCm server (desktop/configuration/services.nix, port
       # 3953, mutually exclusive with llama-cpp.service on the 7900 XTX).
-      # 192k paged Q5 KV (24GB, 1 slot) or 768k paged Q4 KV (16GB, 2 slots).
+      # 192k paged Q5 KV (24GB, 1 slot) or 640k paged Q4 KV (16GB, 4 slots).
       "exl3" = {
         api = "openai-completions";
         apiKey = "$LLAMA_API_KEY";
@@ -2223,13 +2223,13 @@ let
           }
           {
             _launch = true;
-            contextWindow = 770048; # 768k shared paged ctx less 16k output headroom
+            contextWindow = 638976; # 640k shared paged ctx less 16k output headroom
             id = "qwen4-35b-a3b-exl3-16gb";
             input = [
               "text"
               "image"
             ];
-            name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 768k Q4)";
+            name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2263,13 +2263,13 @@ let
           }
           {
             _launch = true;
-            contextWindow = 770048; # 768k shared paged ctx less 16k output headroom
+            contextWindow = 638976; # 640k shared paged ctx less 16k output headroom
             id = "cyber-frost-35b-exl3-16gb";
             input = [
               "text"
               "image"
             ];
-            name = "Cyber-Frost 35B EXL3-16GB (2.67bpw, 768k Q4)";
+            name = "Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2769,8 +2769,8 @@ let
                 high: high
                 xhigh: xhigh
             - id: qwen4-35b-a3b-exl3-16gb
-              name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 768k Q4)
-              contextWindow: 770048
+              name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)
+              contextWindow: 638976
               maxTokens: 16384
               input:
                 - text
@@ -2793,8 +2793,8 @@ let
                 high: high
                 xhigh: xhigh
             - id: cyber-frost-35b-exl3-16gb
-              name: Cyber-Frost 35B EXL3-16GB (2.67bpw, 768k Q4)
-              contextWindow: 770048
+              name: Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)
+              contextWindow: 638976
               maxTokens: 16384
               input:
                 - text
@@ -4002,12 +4002,12 @@ in
                 };
               };
               "qwen4-35b-a3b-exl3-16gb" = {
-                name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 768k Q4)";
+                name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 770048;
+                  context = 638976;
                   output = 16384;
                 };
                 modalities = {
@@ -4036,12 +4036,12 @@ in
                 };
               };
               "cyber-frost-35b-exl3-16gb" = {
-                name = "Cyber-Frost 35B EXL3-16GB (2.67bpw, 768k Q4)";
+                name = "Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 770048;
+                  context = 638976;
                   output = 16384;
                 };
                 modalities = {

@@ -59,11 +59,11 @@ let
         path = "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-16GB";
         args = [
           "-cs"
-          "786432"
+          "655360"
           "-cq"
           "4"
           "-ambs"
-          "2"
+          "4"
           "-pcs"
           "1024"
           "-ccs"
@@ -125,11 +125,11 @@ let
         path = "/var/cache/exl3-server/Cyber-Frost-35B-EXL3-16GB";
         args = [
           "-cs"
-          "786432"
+          "655360"
           "-cq"
           "4"
           "-ambs"
-          "2"
+          "4"
           "-pcs"
           "1024"
           "-ccs"
