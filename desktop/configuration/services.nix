@@ -1091,6 +1091,7 @@ in
       unitConfig.Conflicts = [
         "llama-cpp.service"
         "exl3-server-16gb.service"
+        "exl3-server-cyber24gb.service"
       ];
       serviceConfig = {
         Type = "simple";
@@ -1166,6 +1167,7 @@ in
       unitConfig.Conflicts = [
         "llama-cpp.service"
         "exl3-server.service"
+        "exl3-server-cyber24gb.service"
       ];
       serviceConfig = {
         Type = "simple";
@@ -1206,6 +1208,81 @@ in
           "4"
           "-rcs"
           "8"
+          "-vision"
+          "-rf"
+          "auto"
+          "-mtp"
+          "-ndt"
+          "2"
+          "-dds"
+          "-sdh"
+          "4096"
+          "-temp"
+          "1.0"
+          "-topp"
+          "0.95"
+          "-topk"
+          "20"
+          "-no_webui"
+        ];
+        Restart = "on-failure";
+        RestartSec = "5s";
+        MemoryDenyWriteExecute = false;
+      };
+    };
+
+    # Cybersecurity-tuned Qwen4-35B-A3B variant: Mia-AiLab/Cyber-Frost-35B-EXL3-24GB
+    # (4.00 bpw routed / 8 bpw dense, 18.51 GiB on GPU, same desktop-safe 192K Q5
+    # KV + Vision + MTP envelope as exl3-server.service).
+    # Conflicts with exl3-server, exl3-server-16gb, and llama-cpp on :3953 / GPU.
+    exl3-server-cyber24gb = {
+      description = "ExLlamaV3 ROCm HTTP server (Cyber-Frost-35B EXL3-24GB)";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      unitConfig.Conflicts = [
+        "llama-cpp.service"
+        "exl3-server.service"
+        "exl3-server-16gb.service"
+      ];
+      serviceConfig = {
+        Type = "simple";
+        User = "llama-cpp";
+        Group = "llama-cpp";
+        SupplementaryGroups = [
+          "render"
+          "video"
+        ];
+        WorkingDirectory = "/var/lib/llama-server";
+        Environment = [
+          "HOME=/var/lib/llama-server"
+          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
+          "TRITON_CACHE_DIR=/var/lib/llama-server/.triton"
+          "TRITON_DEFAULT_FP_FUSION=1"
+        ];
+        ExecStart = lib.escapeShellArgs [
+          "${exl3Server}/bin/exl3-server"
+          "-m"
+          "/var/cache/exl3-server/Cyber-Frost-35B-EXL3-24GB"
+          "-smn"
+          "cyber-frost-35b-exl3-24gb"
+          "-host"
+          "0.0.0.0"
+          "-port"
+          "3953"
+          "-keyf"
+          config.sops.secrets.llama-cpp-api-key.path
+          "-cs"
+          "196608"
+          "-cq"
+          "5"
+          "-ambs"
+          "1"
+          "-pcs"
+          "512"
+          "-ccs"
+          "2"
+          "-rcs"
+          "2"
           "-vision"
           "-rf"
           "auto"

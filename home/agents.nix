@@ -2241,6 +2241,26 @@ let
               max = "xhigh";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 180224; # 192k paged Q5 ctx less 16k output headroom
+            id = "cyber-frost-35b-exl3-24gb";
+            input = [
+              "text"
+              "image"
+            ];
+            name = "Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
         ];
       };
 
@@ -2731,6 +2751,18 @@ let
             - id: qwen4-35b-a3b-exl3-16gb
               name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 768k Q4)
               contextWindow: 770048
+              maxTokens: 16384
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+            - id: cyber-frost-35b-exl3-24gb
+              name: Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)
+              contextWindow: 180224
               maxTokens: 16384
               input:
                 - text
@@ -3919,38 +3951,57 @@ in
               baseURL = "http://127.0.0.1:3953/v1";
               apiKey = "{env:LLAMA_API_KEY}";
             };
-            models."qwen4-35b-a3b-exl3-24gb" = {
-              name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)";
-              attachment = true;
-              reasoning = true;
-              tool_call = true;
-              limit = {
-                context = 180224;
-                output = 16384;
+            models = {
+              "qwen4-35b-a3b-exl3-24gb" = {
+                name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 180224;
+                  output = 16384;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
               };
-              modalities = {
-                input = [
-                  "text"
-                  "image"
-                ];
-                output = [ "text" ];
+              "qwen4-35b-a3b-exl3-16gb" = {
+                name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 768k Q4)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 770048;
+                  output = 16384;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
               };
-            };
-            models."qwen4-35b-a3b-exl3-16gb" = {
-              name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 768k Q4)";
-              attachment = true;
-              reasoning = true;
-              tool_call = true;
-              limit = {
-                context = 770048;
-                output = 16384;
-              };
-              modalities = {
-                input = [
-                  "text"
-                  "image"
-                ];
-                output = [ "text" ];
+              "cyber-frost-35b-exl3-24gb" = {
+                name = "Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 180224;
+                  output = 16384;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
               };
             };
           };
