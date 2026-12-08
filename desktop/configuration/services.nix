@@ -1177,6 +1177,13 @@ in
           ctx-size = 786432
           parallel = 2
           load-on-startup = false
+
+          [qwen4-35b-a3b-gsq-rco-iq2s]
+          model = ${gsqRcoDir}/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf
+          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
+          ctx-size = 1048576
+          parallel = 4
+          load-on-startup = false
         '';
 
         # Export HF_TOKEN from sops before exec'ing llama-server so gated repos

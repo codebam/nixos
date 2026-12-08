@@ -2190,6 +2190,26 @@ let
               max = "xhigh";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 262144; # 256k per-slot ctx (1M / 4 slots)
+            id = "qwen4-35b-a3b-gsq-rco-iq2s";
+            input = [
+              "text"
+              "image"
+            ];
+            name = "Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
         ];
       };
 
@@ -2741,6 +2761,18 @@ let
               name: Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)
               contextWindow: 376832
               maxTokens: 16384
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+            - id: qwen4-35b-a3b-gsq-rco-iq2s
+              name: Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)
+              contextWindow: 262144
+              maxTokens: 32768
               input:
                 - text
                 - image
@@ -3965,6 +3997,23 @@ in
                 limit = {
                   context = 376832;
                   output = 16384;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
+              };
+              "qwen4-35b-a3b-gsq-rco-iq2s" = {
+                name = "Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 262144;
+                  output = 32768;
                 };
                 modalities = {
                   input = [
