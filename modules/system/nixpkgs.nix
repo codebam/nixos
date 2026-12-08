@@ -69,12 +69,12 @@
                 rocmSupport = false;
               }).overrideAttrs
                 (_old: {
-                  version = "b12973";
+                  version = "b13056";
                   src = prev.fetchFromGitHub {
                     owner = "ggml-org";
                     repo = "llama.cpp";
-                    tag = "b12973";
-                    hash = "sha256-sgTY3x8G5wCiMdUd33k+OYpYAS4Z6Z3jnHBx0GTHZrc=";
+                    tag = "b13056";
+                    hash = "sha256-lE/w4gO6np/FBDVaSpweU2KAUsB+mnbMJX4Kbk7MJbo=";
                   };
                   npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
                   __intentionallyOverridingVersion = true;
