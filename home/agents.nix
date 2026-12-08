@@ -1561,6 +1561,24 @@ let
     '';
   };
 
+  # The dashboard run with the same provider environment a terminal pi has.
+  # It is not cosmetic: the registry lists a model only when its provider has
+  # a credential -- a resolvable `apiKey` in the block, or a stored entry in
+  # ~/.pi/agent/auth.json -- and never falls back to ambient env keys on its
+  # own. Without loadKey here, every env-keyed route in ~/.pi/agent/models.json
+  # (nano-gpt, llama-cpp, exl3) resolves to an empty key and the dashboard
+  # lists only the providers whose key is a literal. Sessions it spawns
+  # inherit the same environment, which the pi wrapper would have supplied
+  # anyway.
+  piDashboard = pkgs.symlinkJoin {
+    name = "pi-agent-dashboard-wrapped-${pkgs.pi-agent-dashboard.version}";
+    paths = [ pkgs.pi-agent-dashboard ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/pi-dashboard --run '. ${loadKey}'
+    '';
+  };
+
   # DeepSeek Harness (`dsh`), packaged in pkgs/dsh.nix. Wrapped with loadDshKey
   # for the same reason as opencode and pi: its llm-pi-ai `opencode-go` routes
   # name the OPENCODE_API_KEY credential reference, and the credential store
@@ -2075,15 +2093,19 @@ let
   };
 
   piSettings = {
-    defaultProvider = "qwen-token-plan-individual";
-    defaultModel = "qwen3.8-flash";
+    # The local llama-server router (llama-cpp below), not a hosted plan: the
+    # desktop runs the Qwen4 35B-A3B preset for daily work, so the default
+    # starts there instead of on a metered provider.
+    defaultProvider = "llama-cpp";
+    defaultModel = "qwen4-35b-a3b";
     enableInstallTelemetry = false;
     # Adjust per session with the thinking-level picker when a task wants
     # more or less.
     defaultThinkingLevel = "medium";
-    # qwen3.8-flash's thinking map only supports high/max (medium is null),
-    # so pin a valid level for it rather than letting startup clamp one.
-    modelThinkingLevels."qwen-token-plan-individual/qwen3.8-flash" = "high";
+    # qwen4's thinking map is complete (unlike qwen3.8-flash's high/max-only
+    # one), but pin the level so a preset swap cannot leave startup clamping
+    # an unsupported value.
+    modelThinkingLevels."llama-cpp/qwen4-35b-a3b" = "high";
     # Pi has no permission system, so this is the one guardrail it offers:
     # never load a project's own settings, resources, or extensions without an
     # explicit `/trust`.
@@ -2375,6 +2397,12 @@ let
         models = nanogptPiModels;
       };
 
+      # The key is named explicitly even though pi ships this provider and
+      # resolves OPENROUTER_API_KEY itself: the dashboard lists a provider only
+      # when its block carries a resolvable apiKey (or auth.json holds a stored
+      # credential) -- ambient env keys are deliberately not consulted for
+      # listing. Same variable, so both harnesses authenticate identically.
+      openrouter.apiKey = "$OPENROUTER_API_KEY";
       openrouter.models = [
         {
           id = codingModel;
@@ -2416,6 +2444,8 @@ let
       # endpoint. The Zen copy is deliberately absent: its free tier only
       # answers requests carrying the OpenCode client's session, which pi does
       # not send.
+      # Explicit for the dashboard's listing rule; see the openrouter note.
+      "opencode-go".apiKey = "$OPENCODE_API_KEY";
       "opencode-go".models = [
         {
           id = unionAlpha.opencodeId;
@@ -2429,6 +2459,8 @@ let
           inherit (unionAlpha) contextWindow maxTokens;
         }
       ];
+      # Explicit for the dashboard's listing rule; see the openrouter note.
+      "qwen-token-plan-individual".apiKey = "$QWEN_TOKEN_PLAN_API_KEY";
       "qwen-token-plan-individual".models = [
         {
           id = "qwen3.8-flash";
@@ -3372,7 +3404,7 @@ in
       # service below execs it from its store path, so the unit works without
       # this entry -- but pairing a device and reading status are user-facing
       # commands and need it on PATH.
-      pkgs.pi-agent-dashboard
+      piDashboard
     ]
     ++ lib.optionals hasDshWeb [
       dshWebUrl
@@ -4612,7 +4644,7 @@ in
       Service = {
         Type = "simple";
         ExecStart = lib.concatStringsSep " " [
-          (lib.getExe pkgs.pi-agent-dashboard)
+          (lib.getExe piDashboard)
           "--port"
           (toString piDashboardPort)
           "--host"
