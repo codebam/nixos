@@ -591,10 +591,22 @@ in
                 proxy_set_header X-Forwarded-Protocol $scheme;
               '';
             };
-            # Built-in exl3-router chat UI (relative ./v1/... API paths, so
-            # bare /chat must redirect to /chat/).
+            # Built-in llama-server SvelteKit WebUI (relative base path derived
+            # from location, so bare /chat must redirect to /chat/).
             "= /chat".return = "301 /chat/";
             "/chat/" = {
+              proxyPass = "http://127.0.0.1:8080/";
+              proxyWebsockets = true;
+              extraConfig = ''
+                proxy_buffering off;
+                proxy_cache off;
+                proxy_read_timeout 600s;
+                client_max_body_size 100m;
+              '';
+            };
+            # Built-in exl3-router chat UI (relative ./v1/... API paths).
+            "= /exl3".return = "301 /exl3/";
+            "/exl3/" = {
               proxyPass = "http://127.0.0.1:3953/";
               proxyWebsockets = true;
               extraConfig = ''
