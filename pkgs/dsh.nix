@@ -217,11 +217,13 @@ stdenvNoCC.mkDerivation {
 
     # Every shipped web preset (`standard`, `minimal`, `ptc`, `cordis`) mounts
     # its own isolated `@deepseek-ai/dsh-compaction-basic` with package defaults,
-    # so patching defaults once here covers CLI and all web presets without
-    # duplicating full preset plugin lists in home/agents.nix. Upstream's
-    # 65536-token headroom clamps ~180K-200K models down to ~55% via
-    # floor(min(W * ratio, W - O - headroom)); 0.88 / 8192 / 16384 compacts at
-    # ~86-88% while keeping summary output cap generous.
+    # so patching defaults once here covers CLI, web presets, and subagents
+    # without duplicating full preset plugin lists in home/agents.nix. Upstream's
+    # 65536-token headroom plus full `reservedCompletionTokens` (`maxTokens`)
+    # subtraction clamps 192K-256K models down to ~29-55% via
+    # floor(min(W * ratio, W - O - headroom)); 0.88 / 8192 / 16384 and capping
+    # the compaction reservation at 16384 compacts at ~87.5-88% while still
+    # allowing large per-request `max_tokens` (e.g. 128K output).
     compaction_basic="$out/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js"
     substituteInPlace "$compaction_basic" \
       --replace-fail 'const DEFAULT_THRESHOLD_RATIO = .8;' \
@@ -229,7 +231,9 @@ stdenvNoCC.mkDerivation {
       --replace-fail 'const headroomTokens = config.headroomTokens ?? 65536;' \
         'const headroomTokens = config.headroomTokens ?? 8192;' \
       --replace-fail 'const maxTokens = config.maxTokens ?? headroomTokens;' \
-        'const maxTokens = config.maxTokens ?? 16384;'
+        'const maxTokens = config.maxTokens ?? 16384;' \
+      --replace-fail 'const messageBudgetTokens = contextWindow - reservedCompletionTokens;' \
+        'const messageBudgetTokens = contextWindow - Math.min(reservedCompletionTokens, 16384);'
 
     # `minimal` also suppresses runtime context and fixes its persona to one
     # line, so nothing tells the model where the session's workspace is. Its
