@@ -122,6 +122,7 @@ in
         5000 # nix-serve binary cache (admin only via Tailscale Grants)
         8080 # llama-server API + WebUI (admin + friends)
         8443 # tailscale-serve-llama HTTPS -> llama-server (admin + friends)
+        8444 # tailscale-serve-pi-dashboard HTTPS -> PI Dashboard (admin only)
       ];
       # SSDP discovery replies. upnpc M-SEARCHes 239.255.255.250:1900 from an
       # ephemeral port; the IGD answers unicast from its own address, so the

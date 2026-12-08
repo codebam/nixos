@@ -628,6 +628,13 @@ in
                 proxy_read_timeout 3600s;
               '';
             };
+            # PI Dashboard (home/agents.nix). Its client bundle addresses the
+            # API and assets from the origin root (/api/..., /assets/...), so
+            # it cannot be proxied under a path: /pi sends the browser to the
+            # dashboard's own tailnet origin, Tailscale Serve :8444
+            # (desktop/configuration/systemd.nix).
+            "= /pi".return = "302 https://$host:8444/";
+            "/pi/".return = "302 https://$host:8444/";
           };
         };
       };

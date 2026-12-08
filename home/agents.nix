@@ -1586,6 +1586,10 @@ let
   # endpoint under /dsh/.
   dshWebBackendPort = 3080;
 
+  # PI Dashboard's loopback port (pkgs/pi-agent-dashboard.nix). Its own
+  # default is 8000; nothing else on the desktop claims it.
+  piDashboardPort = 8000;
+
   # dsh-web runs persistently on both desktop and nixos-server (autostarted on
   # boot via default.target + user linger), exposed at
   # https://<host>.<tailnet>.ts.net/dsh/.
@@ -4535,6 +4539,63 @@ in
         Restart = "always";
         RestartSec = 2;
         TimeoutStopSec = 10;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    # PI Dashboard (pkgs/pi-agent-dashboard.nix): the browser front end that
+    # mirrors pi sessions. Desktop-only -- that is where interactive pi runs
+    # and where the bridge extensions register from. Loopback-only: the
+    # tailnet reaches it through Tailscale Serve on :8444
+    # (desktop/configuration/systemd.nix), which strips nothing, so the client
+    # bundle's root-absolute /api and /assets URLs keep resolving.
+    #
+    # The zrok tunnel is off deliberately: the tailnet is the transport here,
+    # and a public share would expose a control plane that can spawn agents.
+    # The dashboard writes its own config on first start
+    # (~/.pi/dashboard/config.json), so port and host are passed as flags --
+    # flags win over the config file, which keeps the file editable from its
+    # own settings UI without fighting this unit.
+    #
+    # Non-loopback callers need device pairing by design
+    # (`pi-dashboard pair approve` on this host); the tailnet proxy is
+    # forwarded loopback, so the first tab from another machine parks a
+    # pairing request rather than signing itself in.
+    pi-dashboard = lib.mkIf isDesktop {
+      Unit = {
+        Description = "PI Dashboard web UI for pi agent sessions";
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        ExecStart = lib.concatStringsSep " " [
+          (lib.getExe pkgs.pi-agent-dashboard)
+          "--port"
+          (toString piDashboardPort)
+          "--host"
+          "127.0.0.1"
+          "--no-tunnel"
+        ];
+        # Sessions the dashboard spawns run `pi` from PATH, and `pi` is the
+        # wrapped build from this module: naming the home profile here is what
+        # gives a spawned session the same provider keys and MCP rows as a
+        # terminal one.
+        Environment = [
+          "PATH=${config.home.profileDirectory}/bin:/run/wrappers/bin:${
+            lib.makeBinPath [
+              pkgs.coreutils
+              pkgs.bash
+              pkgs.git
+              pkgs.nodejs_26
+              pkgs.ripgrep
+            ]
+          }"
+        ];
+        Restart = "always";
+        RestartSec = 3;
+        TimeoutStopSec = 15;
         StandardOutput = "journal";
         StandardError = "journal";
       };

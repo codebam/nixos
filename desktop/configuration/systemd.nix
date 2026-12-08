@@ -110,6 +110,30 @@
         };
       };
 
+      # Tailnet HTTPS on :8444 for the PI Dashboard (home/agents.nix, loopback
+      # :8000). A path on :443 cannot host it: the client bundle addresses its
+      # API and assets from the origin root (/api/..., /assets/...), so it
+      # needs an origin of its own. /pi on the :443 vhost redirects here.
+      tailscale-serve-pi-dashboard = {
+        description = "Expose the PI Dashboard over Tailscale Serve HTTPS on :8444";
+        after = [
+          "tailscaled.service"
+        ];
+        requires = [ "tailscaled.service" ];
+        wantedBy = [ "multi-user.target" ];
+        unitConfig = {
+          StartLimitIntervalSec = 300;
+          StartLimitBurst = 10;
+        };
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          Restart = "on-failure";
+          RestartSec = 5;
+          ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=8444 http://127.0.0.1:8000";
+        };
+      };
+
       navidrome = {
         serviceConfig.ProtectHome = lib.mkForce "read-only";
       };

@@ -132,6 +132,10 @@ rec {
   # pkgs/pi-coding-agent.nix.
   pi-coding-agent = pkgs.callPackage ./pi-coding-agent.nix { base = prev.pi-coding-agent; };
 
+  # PI Dashboard: the browser front end for pi sessions, run as a user
+  # service on the desktop (home/agents.nix). See pkgs/pi-agent-dashboard.nix.
+  pi-agent-dashboard = pkgs.callPackage ./pi-agent-dashboard.nix { };
+
   # Personal quantum Universe Splitter CLI (github:codebam/usplit). home/home.nix
   # wraps the binary so QUFLIP_API_KEY is read from /run/secrets/quflip-api-key
   # at runtime rather than baked into the store.
