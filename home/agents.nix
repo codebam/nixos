@@ -1317,7 +1317,6 @@ let
       ${xerjMcp.name} = {
         command = xerjMcp.launcher;
         timeout = xerjMcp.timeoutMs;
-        alwaysLoadTools = true;
       };
 
       ripwire = {
@@ -3598,7 +3597,7 @@ in
         <!-- XERJ_START -->
         ## XERJ MCP tools here
 
-        Qwen Code registers the `xerj` MCP server with `alwaysLoadTools`, so its tools (`mcp__xerj__*`) are normally listed directly. If a session defers them, discover with `tool_search` (`select:mcp__xerj__xerj_search` or keyword `xerj`).
+        Qwen Code defers `xerj` MCP tools (`mcp__xerj__*`) to keep the tool schema budget small; discover and load them on demand with `tool_search` (`select:mcp__xerj__xerj_search` or keyword `xerj`).
 
         ${xerjMcp.guidanceMcp}
         <!-- XERJ_END -->
@@ -3713,6 +3712,8 @@ in
                 transport: stdio
                 command: ${builtins.toJSON xerjMcp.launcher}
                 toolCallTimeoutMs: ${toString xerjMcp.timeoutMs}
+                toolLoading: on-demand
+                catalogDescriptionMaxLength: 80
 
             - id: mcp-playwright
               name: '@deepseek-ai/dsh-mcp-client'
@@ -3722,6 +3723,8 @@ in
                 command: ${builtins.toJSON (builtins.head pwArgv)}
                 args: ${builtins.toJSON (builtins.tail pwArgv)}
                 toolCallTimeoutMs: ${toString pwTimeoutMs}
+                toolLoading: on-demand
+                catalogDescriptionMaxLength: 80
 
             # email MCP, through the stdio bridge in the agentic-inbox
             # checkout. The launcher exports the `email-api-key` sops secret
@@ -3744,6 +3747,8 @@ in
                   ]
                 }
                 toolCallTimeoutMs: 180000
+                toolLoading: on-demand
+                catalogDescriptionMaxLength: 80
 
             # Google Calendar MCP (home/google-calendar-mcp.nix): the same
             # local stdio server the other harnesses mount, so dsh sees
@@ -3759,6 +3764,8 @@ in
                 transport: stdio
                 command: ${builtins.toJSON calendarMcp.launcher}
                 toolCallTimeoutMs: 180000
+                toolLoading: on-demand
+                catalogDescriptionMaxLength: 80
       '';
 
     }
