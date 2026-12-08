@@ -59,9 +59,12 @@
               __intentionallyOverridingVersion = true;
             });
 
-            # nixpkgs ships llama.cpp 1.1.0 (b12774), which predates qwen4
-            # architecture and Vulkan sparse flash-attention support (merged in
-            # b12973). Override rocmSupport = false so the desktop's
+            # Forked from ggml-org/llama.cpp (b13085) on branch qwen4-amd-perf:
+            # merges open Qwen4 & RDNA3 PRs (#33976, #34015, #33873, #33695,
+            # #33710, #30738, #33651, etc.) plus custom Vulkan RDNA3 kernels
+            # (LIGHTNING_INDEXER decode + KHR_coopmat WMMA, vectorized
+            # TOP_K_MASK, radix-select large-k TOP_K, and GQA sparse FA
+            # prefill). Override rocmSupport = false so the desktop's
             # config.rocmSupport = true does not compile ROCm alongside Vulkan.
             llama-cpp-vulkan =
               (prev.llama-cpp.override {
@@ -69,12 +72,12 @@
                 rocmSupport = false;
               }).overrideAttrs
                 (_old: {
-                  version = "b13056";
+                  version = "b13128-qwen4-amd";
                   src = prev.fetchFromGitHub {
-                    owner = "ggml-org";
+                    owner = "codebam";
                     repo = "llama.cpp";
-                    tag = "b13056";
-                    hash = "sha256-lE/w4gO6np/FBDVaSpweU2KAUsB+mnbMJX4Kbk7MJbo=";
+                    rev = "4cdb6e3dfa9032e8cacd42025f178d9475c33265";
+                    hash = "sha256-IZvAm+tP2BAXg4W3rAkS+bxVP86xOFrjgVkgroqe2mo=";
                   };
                   npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
                   __intentionallyOverridingVersion = true;
