@@ -2141,6 +2141,7 @@ let
               "text"
               "image"
             ];
+            maxTokens = 131072;
             name = "Qwen4 35B-A3B (UD-Q3_K_XL, 256k)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2158,6 +2159,7 @@ let
             contextWindow = 245760; # 256k ctx less 16k output headroom
             id = "qwen4-35b-a3b-abliterated";
             input = [ "text" ];
+            maxTokens = 131072;
             name = "Qwen4 35B-A3B Abliterated (Mix-31G, 256k)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2178,6 +2180,7 @@ let
               "text"
               "image"
             ];
+            maxTokens = 131072;
             name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2198,6 +2201,7 @@ let
               "text"
               "image"
             ];
+            maxTokens = 131072;
             name = "Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2223,12 +2227,13 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 32k)
+            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 128k)
             id = "qwen4-35b-a3b-exl3-24gb";
             input = [
               "text"
               "image"
             ];
+            maxTokens = 131072;
             name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2243,12 +2248,13 @@ let
           }
           {
             _launch = true;
-            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 32k)
+            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 128k)
             id = "qwen4-35b-a3b-exl3-16gb";
             input = [
               "text"
               "image"
             ];
+            maxTokens = 131072;
             name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2263,12 +2269,13 @@ let
           }
           {
             _launch = true;
-            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 32k)
+            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 128k)
             id = "cyber-frost-35b-exl3-24gb";
             input = [
               "text"
               "image"
             ];
+            maxTokens = 131072;
             name = "Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2283,12 +2290,13 @@ let
           }
           {
             _launch = true;
-            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 32k)
+            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 128k)
             id = "cyber-frost-35b-exl3-16gb";
             input = [
               "text"
               "image"
             ];
+            maxTokens = 131072;
             name = "Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)";
             reasoning = true;
             thinkingLevelMap = {
@@ -2737,7 +2745,7 @@ let
             - id: qwen4-35b-a3b
               name: Qwen4 35B-A3B (UD-Q3_K_XL, 256k)
               contextWindow: 245760
-              maxTokens: 16384
+              maxTokens: 131072
               input:
                 - text
                 - image
@@ -2749,7 +2757,7 @@ let
             - id: qwen4-35b-a3b-abliterated
               name: Qwen4 35B-A3B Abliterated (Mix-31G, 256k)
               contextWindow: 245760
-              maxTokens: 16384
+              maxTokens: 131072
               input:
                 - text
               reasoningEfforts:
@@ -2760,7 +2768,7 @@ let
             - id: qwen4-35b-a3b-gsq-rco
               name: Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)
               contextWindow: 376832
-              maxTokens: 16384
+              maxTokens: 131072
               input:
                 - text
                 - image
@@ -2772,7 +2780,7 @@ let
             - id: qwen4-35b-a3b-gsq-rco-iq2s
               name: Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)
               contextWindow: 262144
-              maxTokens: 32768
+              maxTokens: 131072
               input:
                 - text
                 - image
@@ -2791,7 +2799,7 @@ let
             - id: qwen4-35b-a3b-exl3-24gb
               name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)
               contextWindow: 196608
-              maxTokens: 32768
+              maxTokens: 131072
               input:
                 - text
                 - image
@@ -2803,7 +2811,7 @@ let
             - id: qwen4-35b-a3b-exl3-16gb
               name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)
               contextWindow: 655360
-              maxTokens: 32768
+              maxTokens: 131072
               input:
                 - text
                 - image
@@ -2815,7 +2823,7 @@ let
             - id: cyber-frost-35b-exl3-24gb
               name: Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)
               contextWindow: 196608
-              maxTokens: 32768
+              maxTokens: 131072
               input:
                 - text
                 - image
@@ -2827,7 +2835,7 @@ let
             - id: cyber-frost-35b-exl3-16gb
               name: Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)
               contextWindow: 655360
-              maxTokens: 32768
+              maxTokens: 131072
               input:
                 - text
                 - image
@@ -3965,7 +3973,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 245760;
-                  output = 16384;
+                  output = 131072;
                 };
                 modalities = {
                   input = [
@@ -3982,7 +3990,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 245760;
-                  output = 16384;
+                  output = 131072;
                 };
                 modalities = {
                   input = [ "text" ];
@@ -3996,7 +4004,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 376832;
-                  output = 16384;
+                  output = 131072;
                 };
                 modalities = {
                   input = [
@@ -4013,7 +4021,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 262144;
-                  output = 32768;
+                  output = 131072;
                 };
                 modalities = {
                   input = [
@@ -4040,7 +4048,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 196608;
-                  output = 32768;
+                  output = 131072;
                 };
                 modalities = {
                   input = [
@@ -4057,7 +4065,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 655360;
-                  output = 32768;
+                  output = 131072;
                 };
                 modalities = {
                   input = [
@@ -4074,7 +4082,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 196608;
-                  output = 32768;
+                  output = 131072;
                 };
                 modalities = {
                   input = [
@@ -4091,7 +4099,7 @@ in
                 tool_call = true;
                 limit = {
                   context = 655360;
-                  output = 32768;
+                  output = 131072;
                 };
                 modalities = {
                   input = [
