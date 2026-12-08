@@ -1590,6 +1590,33 @@ let
   # default is 8000; nothing else on the desktop claims it.
   piDashboardPort = 8000;
 
+  # The tailnet origin the dashboard is served on (Tailscale Serve :8444,
+  # desktop/configuration/systemd.nix). It refuses a Host it has not been told
+  # about -- 403 "This address is not allowed" -- and the Serve proxy forwards
+  # this MagicDNS name, so the name and its URL are merged into the
+  # dashboard's own config at activation. Same static name as the nginx vhost.
+  piDashboardHost = "nixos-desktop.tail7d7a2.ts.net";
+  piDashboardBaseUrl = "https://${piDashboardHost}:8444";
+
+  # The dashboard owns ~/.pi/dashboard/config.json: it writes tokens, the
+  # resolved Node runtime and every settings-UI change into it, so a
+  # home-manager symlink would make the file read-only and break the app.
+  # Merge the admission keys instead, leaving everything else alone.
+  piDashboardConfigMerge = pkgs.writeShellScript "pi-dashboard-config-merge" ''
+    cfg="$HOME/.pi/dashboard/config.json"
+    mkdir -p "$(dirname "$cfg")"
+    if [ ! -f "$cfg" ]; then
+      printf '{\n  "allowedHosts": ["%s"],\n  "publicBaseUrls": ["%s"]\n}\n' \
+        "${piDashboardHost}" "${piDashboardBaseUrl}" > "$cfg"
+      exit 0
+    fi
+    tmp=$(mktemp)
+    ${pkgs.jq}/bin/jq --arg host "${piDashboardHost}" --arg url "${piDashboardBaseUrl}" '
+      .allowedHosts = (((.allowedHosts // []) + [$host]) | unique)
+      | .publicBaseUrls = (((.publicBaseUrls // []) + [$url]) | unique)
+    ' "$cfg" > "$tmp" && mv "$tmp" "$cfg"
+  '';
+
   # dsh-web runs persistently on both desktop and nixos-server (autostarted on
   # boot via default.target + user linger), exposed at
   # https://<host>.<tailnet>.ts.net/dsh/.
@@ -3340,6 +3367,13 @@ in
     ++ lib.optionals (!isHeadless) [
       opencode-desktop-beta
     ]
+    ++ lib.optionals isDesktop [
+      # The dashboard's own CLI (`pi-dashboard status|open|pair|api`). The
+      # service below execs it from its store path, so the unit works without
+      # this entry -- but pairing a device and reading status are user-facing
+      # commands and need it on PATH.
+      pkgs.pi-agent-dashboard
+    ]
     ++ lib.optionals hasDshWeb [
       dshWebUrl
     ];
@@ -3352,6 +3386,13 @@ in
       # config. Merge instead, nix keys winning.
       piSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${piSettingsMerge}
+      '';
+
+      # The dashboard's config.json is the same kind of live document (the
+      # settings UI writes ports, spawn strategy, auth). Admission of the
+      # tailnet origin is the only thing Nix owns in it.
+      piDashboardHosts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run ${piDashboardConfigMerge}
       '';
 
       # opencode's cli.json is the same kind of live document (see the
