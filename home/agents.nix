@@ -4644,7 +4644,11 @@ in
       Service = {
         Type = "simple";
         ExecStart = lib.concatStringsSep " " [
-          (lib.getExe piDashboard)
+          # getExe' with the program named: symlinkJoin carries no meta, so
+          # lib.getExe falls back to the derivation name
+          # (pi-agent-dashboard-wrapped-0.12.1) and systemd exits 203 on the
+          # missing path.
+          (lib.getExe' piDashboard "pi-dashboard")
           "--port"
           (toString piDashboardPort)
           "--host"
