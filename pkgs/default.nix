@@ -127,6 +127,11 @@ rec {
   # pin carries 0.26.7). See pkgs/qwen-code.nix.
   qwen-code = pkgs.callPackage ./qwen-code.nix { base = prev.qwen-code; };
 
+  # Pi coding agent rebuilt from the v1.8.0 release; the nixpkgs pin carries
+  # 1.7.0. Installed and wrapped in home/agents.nix. See
+  # pkgs/pi-coding-agent.nix.
+  pi-coding-agent = pkgs.callPackage ./pi-coding-agent.nix { base = prev.pi-coding-agent; };
+
   # Personal quantum Universe Splitter CLI (github:codebam/usplit). home/home.nix
   # wraps the binary so QUFLIP_API_KEY is read from /run/secrets/quflip-api-key
   # at runtime rather than baked into the store.

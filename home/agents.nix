@@ -1538,12 +1538,28 @@ let
     '';
   };
 
-  # qwen and pi are no longer installed, so the credential wrappers that used to
-  # sit here are gone with them. The derivations stay (pkgs/qwen-code.nix and
-  # nixpkgs' pi-coding-agent) and so does everything declared around them --
-  # the catalogs, ~/.qwen/settings.json and ~/.pi settings merges, the MCP rows,
-  # the secrets. Re-installing is a wrapper here plus a home.packages line
-  # below; nothing else has to come back.
+  # qwen and qwen-code-desktop are gone; pi is back. Its wrapper sits below,
+  # rebuilt from pkgs/pi-coding-agent.nix (the v1.8.0 release rather than the
+  # nixpkgs pin's 1.7.0). Everything declared around the harnesses stays --
+  # the catalogs, the ~/.qwen/settings.json and ~/.pi settings merges, the MCP
+  # rows, the secrets -- so dropping or re-adding one is a wrapper here plus a
+  # home.packages line below.
+
+  # Pi ships its own updater and an install/version ping, neither of which
+  # applies to a /nix/store copy it cannot write to. loadKey exports the same
+  # provider secrets the other harnesses get, which is how the qwen, NanoGPT
+  # and OpenCode Go routes in ~/.pi/agent/models.json authenticate.
+  pi = pkgs.symlinkJoin {
+    name = "pi-coding-agent-wrapped-${pkgs.pi-coding-agent.version}";
+    paths = [ pkgs.pi-coding-agent ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/pi \
+        --run '. ${loadKey}' \
+        --set PI_SKIP_VERSION_CHECK 1 \
+        --set PI_TELEMETRY 0
+    '';
+  };
 
   # DeepSeek Harness (`dsh`), packaged in pkgs/dsh.nix. Wrapped with loadDshKey
   # for the same reason as opencode and pi: its llm-pi-ai `opencode-go` routes
@@ -3313,6 +3329,7 @@ in
       # the CLI is installed for.
       pkgs.antigravity-cli
       opencode
+      pi
       dshInstalled
       dshSubscription
     ]
