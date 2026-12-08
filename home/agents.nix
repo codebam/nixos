@@ -3380,6 +3380,49 @@ let
       };
     }
   );
+
+  # Model metadata projected from qwenProvider / nanogptModels so Hermes shares
+  # the same curated catalogs as opencode, pi, and dsh.
+  hermesProviderModels = {
+    qwen-token-plan = lib.mapAttrs (_: model: {
+      context_length = model.limit.context;
+      supports_reasoning = model.reasoning or false;
+      supports_tools = model.tool_call or false;
+      supports_vision = builtins.elem "image" (model.modalities.input or [ ]);
+    }) qwenProvider.qwen.models;
+
+    nanogpt = builtins.listToAttrs (
+      map (model: {
+        name = model.id;
+        value = {
+          context_length = model.context;
+          supports_reasoning = model.efforts != [ ];
+          supports_tools = model.tool_call;
+          supports_vision = model.vision;
+        };
+      }) nanogptModels
+    );
+  };
+
+  hermesProviders = {
+    qwen-token-plan = {
+      name = "Qwen Cloud (Token Plan)";
+      api = "https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic/v1";
+      key_env = "QWEN_TOKEN_PLAN_API_KEY";
+      transport = "anthropic_messages";
+      discover_models = false;
+      models = hermesProviderModels.qwen-token-plan;
+    };
+
+    nano-gpt = {
+      name = "NanoGPT";
+      api = "https://nano-gpt.com/api/v1";
+      key_env = "NANOGPT_API_KEY";
+      transport = "chat_completions";
+      discover_models = false;
+      models = hermesProviderModels.nanogpt;
+    };
+  };
 in
 {
   home = {
@@ -4710,4 +4753,7 @@ in
     };
 
   };
+}
+// lib.optionalAttrs isDesktop {
+  services.hermes-agent.settings.providers = hermesProviders;
 }

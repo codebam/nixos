@@ -72,6 +72,16 @@
       url = "github:peteonrails/voxtype/v1.3.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Separate nixpkgs for hermes-agent, pinned to the rev its own flake.lock
+    # names (02c087f, patchelf 0.19.2). Its pm-* packages patch patchelf 0.19.2
+    # (NixOS/patchelf#672), while the root nixpkgs pins patchelf 0.15.2 for
+    # stdenv stability, so following the root makes that patch fail to apply.
+    nixpkgs-hermes.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
+
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent/8c402791620a14a100eb98be30aef4413dbd38e8";
+      inputs.nixpkgs.follows = "nixpkgs-hermes";
+    };
   };
 
   outputs =
@@ -150,6 +160,7 @@
                 extraSpecialArgs = { inherit inputs; };
                 users.codebam = {
                   imports = [
+                    inputs.hermes-agent.homeManagerModules.default
                     ./home
                   ];
                 };
