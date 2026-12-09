@@ -14,12 +14,19 @@ let
   xerj = import ./xerj.nix { inherit lib pkgs; };
   cfCli = import ./cf.nix;
   commitTrailer = import ./commit-trailer.nix;
+  followThrough = import ./follow-through.nix;
 
   xerjGuidance = "\n\n" + xerj.guidanceMcp;
   viewportGuidance = "\n\n" + viewportMcp.guidance;
 
   agentGuidance =
-    emailMcp.policy + cfCli.guidance + commitTrailer.guidance + xerjGuidance + viewportGuidance;
+    followThrough.guidance
+    + "\n\n"
+    + emailMcp.policy
+    + cfCli.guidance
+    + commitTrailer.guidance
+    + xerjGuidance
+    + viewportGuidance;
 in
 {
   # Desktop-only: the sops hermes-env template, Telegram webhook tunnel

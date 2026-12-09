@@ -1,9 +1,10 @@
 # The follow-through rule, defined once for every harness: finish the task end
 # to end -- sync first, verify, commit atomically, push, and deploy after CI --
-# instead of stopping at a plan or an uncommitted worktree. home/agents.nix
-# interpolates `guidance` into the dsh, pi, opencode, qwen, and Antigravity
-# (`agy`, via ~/.gemini/config/plugins/nixos-rules/rules/AGENTS.md) global
-# instruction files.
+# instead of stopping at a plan or an uncommitted worktree. home/agents.nix and
+# home/hermes.nix interpolate `guidance` into every agent's global instruction
+# set: dsh, pi, opencode, qwen, Antigravity (`agy`, via
+# ~/.gemini/config/plugins/nixos-rules/rules/AGENTS.md), Claude Code (via
+# ~/.claude/rules/follow-through.md), and Hermes (agentGuidance).
 #
 # The workspace keeps the final say: where an instruction file reserves a step
 # for the human (this flake reserves NixOS activation), the agent stops before

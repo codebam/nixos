@@ -3634,6 +3634,11 @@ in
         ${commitTrailer.guidance}
       '';
 
+      # Declarative rules for Claude Code (~/.claude/rules/ is loaded on every
+      # session without touching hand-written ~/.claude/CLAUDE.md, so `/memory`
+      # keeps working).
+      ".claude/rules/follow-through.md".text = followThrough.guidance;
+
       # The same version-matched discovery stub for the two non-opencode roots:
       # pi scans `~/.pi/agent/skills` and dsh scans `~/.dsh/skills`. opencode's
       # copy lives under xdg.configFile below.
