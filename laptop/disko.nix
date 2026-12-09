@@ -9,7 +9,7 @@
           partitions = {
             esp = {
               type = "EF00";
-              size = "500M";
+              size = "1G";
               content = {
                 type = "filesystem";
                 format = "vfat";
@@ -17,41 +17,35 @@
                 mountOptions = [ "umask=0077" ];
               };
             };
-            swap = {
-              size = "8G";
-              content = {
-                type = "swap";
-              };
-            };
-            root = {
+            luks = {
               size = "100%";
               content = {
-                type = "bcachefs";
-                filesystem = "impermanence_subvolumes";
+                type = "luks";
+                name = "crypted";
+                passwordFile = "/tmp/secret.key";
+                settings = {
+                  allowDiscards = true;
+                };
+                content = {
+                  type = "btrfs";
+                  extraArgs = [ "-f" ];
+                  subvolumes = {
+                    "/@root" = {
+                      mountOptions = [ "compress=zstd" ];
+                      mountpoint = "/";
+                    };
+                    "/@nix" = {
+                      mountOptions = [ "compress=zstd" ];
+                      mountpoint = "/nix";
+                    };
+                    "/@persist" = {
+                      mountOptions = [ "compress=zstd" ];
+                      mountpoint = "/persistent";
+                    };
+                  };
+                };
               };
             };
-          };
-        };
-      };
-    };
-    bcachefs_filesystems = {
-      impermanence_subvolumes = {
-        type = "bcachefs_filesystem";
-        passwordFile = "/tmp/secret.key";
-        extraFormatArgs = [
-          "--compression=lz4"
-          "--background_compression=lz4"
-        ];
-        subvolumes = {
-          "@root" = {
-            mountpoint = "/";
-            mountOptions = [ "verbose" ];
-          };
-          "@nix" = {
-            mountpoint = "/nix";
-          };
-          "@persist" = {
-            mountpoint = "/persistent";
           };
         };
       };

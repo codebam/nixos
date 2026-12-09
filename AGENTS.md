@@ -75,7 +75,7 @@ A package or service belongs in the narrowest place that fits: host-specific in
   Viewport (Smithay) is the primary compositor, Sway the UWSM fallback. Services
   live in `desktop/configuration/` (nginx/ACME, SearXNG on `127.0.0.1:8081`,
   FlareSolverr, Ollama, media stack).
-- **Laptop** is bcachefs, no discrete GPU, power-management oriented.
+- **Laptop** is btrfs on LUKS, no discrete GPU, power-management oriented.
 - **Steam Deck** runs the vendored Jovian module; keep gaming-specific modules
   (lsfg-vk, extest, Gamescope) out of other hosts. Builds are distributed to the
   desktop.

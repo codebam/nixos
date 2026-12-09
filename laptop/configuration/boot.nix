@@ -3,18 +3,19 @@
 {
   cleanupRoot = {
     enable = true;
-    fsType = "bcachefs";
-    devices = [
-      "/dev/disk/by-id/nvme-SAMSUNG_MZVLB1T0HALR-000L7_S3TPNX0K805497-part3"
+    fsType = "btrfs";
+    devices = [ "/dev/mapper/crypted" ];
+    mountOptions = "defaults,compress=zstd";
+    extraAfter = [
+      "cryptsetup.target"
+      "systemd-udev-settle.service"
+      "dev-mapper-crypted.device"
     ];
-    extraAfter = [ "unlock-bcachefs--.service" ];
+    extraWants = [ "dev-mapper-crypted.device" ];
   };
 
   boot = {
     kernelPackages = pkgs.linuxPackages_latest;
-    supportedFilesystems = [ "bcachefs" ];
-    # The root filesystem is only unlocked partway through stage 1, so the
-    # cleanup service has to wait for it.
-    initrd.systemd.services.create-needed-for-boot-dirs.after = [ "unlock-bcachefs--.service" ];
+    supportedFilesystems = [ "btrfs" ];
   };
 }

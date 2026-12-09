@@ -11,7 +11,7 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 | Host | Arch | Root FS | Disk |
 |------|------|---------|------|
 | `nixos-desktop` | x86_64 | btrfs on LUKS | Patriot P400L 1 TB |
-| `nixos-laptop` | x86_64 | bcachefs | Samsung MZVLB1T0HALR 1 TB |
+| `nixos-laptop` | x86_64 | btrfs on LUKS | Samsung MZVLB1T0HALR 1 TB |
 | `nixos-steamdeck` | x86_64 | btrfs | Micron 2500 1 TB |
 
 ### Desktop (`nixos-desktop`)
@@ -25,7 +25,7 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 - ROCm support enabled (Ollama)
 
 ### Laptop (`nixos-laptop`)
-- Samsung SSD, bcachefs root filesystem
+- Samsung SSD, btrfs on LUKS root filesystem
 - `linuxPackages_latest`
 - Power management: `power-profiles-daemon`, `thermald`, `upower`, `powertop`
 - No Steam or discrete GPU
@@ -83,7 +83,7 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 │                                  daily flake update + kernel/firmware reboot notice
 ├── desktop-laptop/              # Shared: Podman, IVPN, OBS Studio
 ├── laptop/
-│   └── configuration/           # cleanupRoot (bcachefs), power-profiles-daemon, thermald
+│   └── configuration/           # cleanupRoot (btrfs), power-profiles-daemon, thermald
 ├── steamdeck/
 │   └── configuration/           # cleanupRoot (btrfs), Jovian, Viewport desktop
 │                                  session, Decky, Steam, RetroArch,
