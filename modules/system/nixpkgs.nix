@@ -59,12 +59,12 @@
               __intentionallyOverridingVersion = true;
             });
 
-            # Forked from ggml-org/llama.cpp (b13085) on branch qwen4-amd-perf:
-            # merges open Qwen4 & RDNA3 PRs (#33976, #34015, #33873, #33695,
-            # #33710, #30738, #33651, etc.) plus custom Vulkan RDNA3 kernels
-            # (LIGHTNING_INDEXER decode + KHR_coopmat WMMA, vectorized
-            # TOP_K_MASK, radix-select large-k TOP_K, and GQA sparse FA
-            # prefill). Override rocmSupport = false so the desktop's
+            # Forked from ggml-org/llama.cpp (b13119 / d26407674) on branch
+            # qwen4-amd-perf: rebases open Qwen4 & RDNA3 PRs (#33976, #34015,
+            # #33873, #33695, #33710, #30738, #33651, etc.) plus custom Vulkan
+            # RDNA3 kernels (LIGHTNING_INDEXER decode + KHR_coopmat WMMA,
+            # vectorized TOP_K_MASK, radix-select large-k TOP_K, and GQA sparse
+            # FA prefill). Override rocmSupport = false so the desktop's
             # config.rocmSupport = true does not compile ROCm alongside Vulkan.
             llama-cpp-vulkan =
               (prev.llama-cpp.override {
@@ -72,14 +72,14 @@
                 rocmSupport = false;
               }).overrideAttrs
                 (_old: {
-                  version = "b13128-qwen4-amd";
+                  version = "b13145-qwen4-amd";
                   src = prev.fetchFromGitHub {
                     owner = "codebam";
                     repo = "llama.cpp";
-                    rev = "4cdb6e3dfa9032e8cacd42025f178d9475c33265";
-                    hash = "sha256-IZvAm+tP2BAXg4W3rAkS+bxVP86xOFrjgVkgroqe2mo=";
+                    rev = "9f662fe1440f174b92f81750734260e0d1fc9032";
+                    hash = "sha256-50p1k2Nb8w2zdgRu1fGvIzp9/v4Q0QHcRc0L0GaMSOk=";
                   };
-                  npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
+                  npmDepsHash = "sha256-DTRhawes52okfj8z8F5fhrU7KeAOUoxyAcb1xaaRyiw=";
                   __intentionallyOverridingVersion = true;
                 });
 
