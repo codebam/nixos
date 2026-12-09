@@ -3573,7 +3573,7 @@ in
 
       # Patch Hermes's `gemini-postpaid` provider URL with the sops-managed
       # Gemini Platform project ID after hermesAgentSetup merges config.yaml.
-      hermesGeminiPostpaid = lib.mkIf isServer (
+      hermesGeminiPostpaid = lib.mkIf (isDesktop || isServer) (
         lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
           cfg="$HOME/.hermes/config.yaml"
           vp_project=/run/secrets/gemini-platform-project
@@ -4858,6 +4858,6 @@ in
 
   };
 }
-// lib.optionalAttrs isDesktop {
+// lib.optionalAttrs (isDesktop || isServer) {
   services.hermes-agent.settings.providers = hermesProviders;
 }

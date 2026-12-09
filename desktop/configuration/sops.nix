@@ -1,4 +1,4 @@
-_:
+{ config, ... }:
 
 {
   sops = {
@@ -148,6 +148,11 @@ _:
         owner = "codebam";
         mode = "0400";
       };
+      # Tavily API key backing Hermes' web.extract_backend (home/hermes.nix).
+      tavily-api-key = {
+        owner = "codebam";
+        mode = "0400";
+      };
       # cloudflared credentials for the tg.codebam.ca tunnel
       # (desktop/configuration/cloudflared.nix), loaded by the tunnel unit as
       # a runtime credential -- systemd reads it as root, so root ownership is
@@ -203,6 +208,26 @@ _:
         mode = "0400";
       };
       searx-secret = { };
+    };
+
+    # Assembled .env for Hermes CLI on the desktop (home/hermes.nix). No
+    # Telegram token here: the Telegram bot gateway runs on nixos-server.
+    templates."hermes-env" = {
+      content = ''
+        OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+        DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
+        QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
+        OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key-2}
+        OPENCODE_GO_API_KEY_2=${config.sops.placeholder.opencode-go-api-key}
+        NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+        LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
+        GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
+        GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
+        TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+      '';
+      owner = "codebam";
+      group = "users";
+      mode = "0400";
     };
   };
 }

@@ -337,8 +337,10 @@
                 overwriteBackup = true;
                 extraSpecialArgs = { inherit inputs; };
                 users.codebam.imports = [
+                  inputs.hermes-agent.homeManagerModules.default
                   ./server/home.nix
                   ./home/agents.nix
+                  ./home/hermes.nix
                   ./home/rewrite.nix
                 ];
                 sharedModules = [

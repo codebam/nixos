@@ -7,15 +7,19 @@
 }:
 
 let
+  isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = osConfig.networking.hostName == "nixos-server";
+  hasHermes = isDesktop || isServer;
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
+  viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
   xerj = import ./xerj.nix { inherit lib pkgs; };
   cfCli = import ./cf.nix;
   commitTrailer = import ./commit-trailer.nix;
   followThrough = import ./follow-through.nix;
 
   xerjGuidance = "\n\n" + xerj.guidanceMcp;
+  viewportGuidance = lib.optionalString isDesktop ("\n\n" + viewportMcp.guidance);
 
   agentGuidance =
     followThrough.guidance
@@ -23,12 +27,14 @@ let
     + emailMcp.policy
     + cfCli.guidance
     + commitTrailer.guidance
-    + xerjGuidance;
+    + xerjGuidance
+    + viewportGuidance;
 in
 {
-  # Server-only: the Hermes Telegram bot and its sops hermes-env template run
-  # on nixos-server so it stays online 24/7 independent of nixos-desktop.
-  services.hermes-agent = lib.mkIf isServer {
+  # Interactive Hermes CLI runs on both nixos-desktop and nixos-server; the
+  # Telegram bot gateway runs on nixos-server only (outbound long polling) so
+  # only one instance polls Telegram and it stays online 24/7.
+  services.hermes-agent = lib.mkIf hasHermes {
     enable = true;
     environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
 
@@ -47,17 +53,22 @@ in
       ${xerj.name} = {
         command = "${xerj.launcher}";
       };
+    }
+    // lib.optionalAttrs isDesktop {
+      ${viewportMcp.name} = {
+        command = builtins.head viewportMcp.argv;
+        args = builtins.tail viewportMcp.argv;
+      };
     };
 
-    # Long-polling mode (outbound-only): no inbound webhook port or tunnel
-    # needed on nixos-server. TELEGRAM_BOT_TOKEN rides the sops hermes-env
-    # template above.
-    environment = {
+    # Long-polling mode (outbound-only) on nixos-server: no inbound webhook
+    # port or tunnel needed. TELEGRAM_BOT_TOKEN rides server's hermes-env.
+    environment = lib.mkIf isServer {
       TELEGRAM_ALLOWED_USERS = "69148517";
       TELEGRAM_HOME_CHANNEL = "69148517";
       TELEGRAM_HOME_CHANNEL_NAME = "Sean";
     };
-    gateway.enable = true;
+    gateway.enable = isServer;
 
     settings = {
       model = {
@@ -71,7 +82,7 @@ in
         reasoning_effort = "max";
       };
       web = {
-        search_backend = "tavily";
+        search_backend = if isDesktop then "searxng" else "tavily";
         extract_backend = "tavily";
       };
       memory = {
@@ -88,6 +99,6 @@ in
   };
 
   programs.hermes-agent = {
-    enable = isServer;
+    enable = hasHermes;
   };
 }
