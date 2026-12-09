@@ -3619,6 +3619,21 @@ in
       # mcp_config.json.hm-backup by the flake's backupFileExtension.
       ".gemini/config/mcp_config.json".source = agyMcpConfig;
 
+      # Declarative global rules plugin for Antigravity CLI (`agy`).
+      # Discovered automatically from `~/.gemini/config/plugins/` and enabled
+      # by default; mirrors the shared follow-through and commit-trailer rules
+      # that pi, dsh, opencode, and qwen receive above/below.
+      ".gemini/config/plugins/nixos-rules/plugin.json".text = builtins.toJSON {
+        name = "nixos-rules";
+        version = "0.1.0";
+        description = "Declarative global agent rules managed by the NixOS flake.";
+      };
+      ".gemini/config/plugins/nixos-rules/rules/AGENTS.md".text = ''
+        ${followThrough.guidance}
+
+        ${commitTrailer.guidance}
+      '';
+
       # The same version-matched discovery stub for the two non-opencode roots:
       # pi scans `~/.pi/agent/skills` and dsh scans `~/.dsh/skills`. opencode's
       # copy lives under xdg.configFile below.
