@@ -3448,6 +3448,11 @@ let
       key_env = "LLAMA_API_KEY";
       transport = "chat_completions";
       discover_models = false;
+      # Over Tailscale (nixos-server -> nixos-desktop) Hermes treats the URL as
+      # remote and applies the 180s default instead of the 900s local ceiling;
+      # set both explicitly so cold model loads and long prefills don't time out.
+      request_timeout_seconds = 900;
+      stale_timeout_seconds = 900;
       models = hermesProviderModels.llama-cpp;
     };
 
@@ -3477,6 +3482,8 @@ let
       key_env = "LLAMA_API_KEY";
       transport = "chat_completions";
       discover_models = false;
+      request_timeout_seconds = 900;
+      stale_timeout_seconds = 900;
       models = hermesProviderModels.exl3;
     };
 
@@ -3486,6 +3493,8 @@ let
       api_key = "ollama";
       transport = "chat_completions";
       discover_models = false;
+      request_timeout_seconds = 900;
+      stale_timeout_seconds = 900;
       models = hermesProviderModels.ollama;
     };
   };
