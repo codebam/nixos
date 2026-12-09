@@ -2908,18 +2908,6 @@ let
           apiKeyEnv: LLAMA_API_KEY
           reasoning: high
           models:
-            - id: qwen4-35b-a3b-rocmfp4-fast
-              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)
-              contextWindow: 245760
-              maxTokens: 131072
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: off
-                low: low
-                high: high
-                xhigh: xhigh
             - id: qwen4-35b-a3b-exl3-24gb
               name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)
               contextWindow: 196608
