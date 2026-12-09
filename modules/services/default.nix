@@ -19,8 +19,8 @@
     #
     # nixpkgs 26.11 removed services.scx in favour of the scx-loader daemon
     # (services.scx-loader); default_sched replaces the old `scheduler`.
-    # Both pins live in modules/system/nixpkgs.nix: scx for the scheduler
-    # binaries, scx-loader for the daemon, whose v1.1.3 predates scx_eevdf.
+    # nixpkgs now ships scx v1.1.5 and scx-loader v1.2.0 directly (including
+    # scx_cake and scx_eevdf), so no custom pins are needed.
     scx-loader = {
       enable = false;
       config.default_sched = "scx_eevdf"; # https://github.com/sched-ext/scx/blob/main/scheds/rust/scx_eevdf/README.md
