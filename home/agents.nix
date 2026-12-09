@@ -2097,7 +2097,7 @@ let
     # desktop runs the Qwen4 35B-A3B preset for daily work, so the default
     # starts there instead of on a metered provider.
     defaultProvider = "llama-cpp";
-    defaultModel = "qwen4-35b-a3b-rocmfp4-fast";
+    defaultModel = "qwen4-35b-a3b-rocmfp3";
     enableInstallTelemetry = false;
     # Adjust per session with the thinking-level picker when a task wants
     # more or less.
@@ -2105,6 +2105,7 @@ let
     # qwen4's thinking map is complete (unlike qwen3.8-flash's high/max-only
     # one), but pin the level so a preset swap cannot leave startup clamping
     # an unsupported value.
+    modelThinkingLevels."llama-cpp/qwen4-35b-a3b-rocmfp3" = "high";
     modelThinkingLevels."llama-cpp/qwen4-35b-a3b-rocmfp4-fast" = "high";
     modelThinkingLevels."llama-cpp/qwen4-35b-a3b" = "high";
     # Pi has no permission system, so this is the one guardrail it offers:
@@ -2205,13 +2206,34 @@ let
           {
             _launch = true;
             contextWindow = 245760; # 256k ctx less 16k output headroom
-            id = "qwen4-35b-a3b-rocmfp4-fast";
+            id = "qwen4-35b-a3b-rocmfp3";
             input = [
               "text"
               "image"
             ];
             maxTokens = 131072;
-            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)";
+            name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 256k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
+          {
+            _launch = true;
+            contextWindow = 114688; # 128k ctx less 16k output headroom
+            id = "qwen4-35b-a3b-rocmfp4-fast";
+            input = [
+              "text"
+              "image"
+            ];
+            maxTokens = 65536;
+            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 128k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2842,10 +2864,22 @@ let
           apiKeyEnv: LLAMA_API_KEY
           reasoning: high
           models:
-            - id: qwen4-35b-a3b-rocmfp4-fast
-              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)
+            - id: qwen4-35b-a3b-rocmfp3
+              name: Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 256k)
               contextWindow: 245760
               maxTokens: 131072
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+            - id: qwen4-35b-a3b-rocmfp4-fast
+              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 128k)
+              contextWindow: 114688
+              maxTokens: 65536
               input:
                 - text
                 - image
@@ -4257,14 +4291,31 @@ in
               apiKey = "{env:LLAMA_API_KEY}";
             };
             models = {
-              "qwen4-35b-a3b-rocmfp4-fast" = {
-                name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)";
+              "qwen4-35b-a3b-rocmfp3" = {
+                name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 256k)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
                   context = 245760;
                   output = 131072;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
+              };
+              "qwen4-35b-a3b-rocmfp4-fast" = {
+                name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 128k)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 114688;
+                  output = 65536;
                 };
                 modalities = {
                   input = [

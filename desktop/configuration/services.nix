@@ -1169,12 +1169,20 @@ in
           top-k = 20
           jinja = true
 
-          [qwen4-35b-a3b-rocmfp4-fast]
-          model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
+          [qwen4-35b-a3b-rocmfp3]
+          model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP3.gguf
           ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
           ubatch-size = 512
           load-on-startup = true
+
+          [qwen4-35b-a3b-rocmfp4-fast]
+          model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
+          ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
+          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
+          ctx-size = 131072
+          ubatch-size = 512
+          load-on-startup = false
 
           [qwen4-35b-a3b]
           hf-repo = unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL
