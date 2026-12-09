@@ -1,4 +1,4 @@
-{ config, ... }:
+_:
 
 {
   sops = {
@@ -141,22 +141,10 @@
         owner = "codebam";
         mode = "0400";
       };
-      # Telegram bot token shared with Hermes' Telegram webhook gateway
-      # (sops.templates."hermes-env" below). Deliberately not in
+      # Telegram bot token for dsh-im on the desktop. Deliberately not in
       # home/agents.nix's shared secretVars so interactive wrappers stay
       # isolated from the bot token.
       qwen-bot-telegram-key = {
-        owner = "codebam";
-        mode = "0400";
-      };
-      # Telegram echoes this on every webhook delivery; the Hermes gateway
-      # refuses to start in webhook mode without it (GHSA-3vpc-7q5r-276h).
-      telegram-webhook-secret = {
-        owner = "codebam";
-        mode = "0400";
-      };
-      # Tavily API key backing Hermes' web.extract_backend (home/hermes.nix).
-      tavily-api-key = {
         owner = "codebam";
         mode = "0400";
       };
@@ -215,27 +203,6 @@
         mode = "0400";
       };
       searx-secret = { };
-    };
-
-    # Assembled .env for Hermes (home/hermes.nix's environmentFiles): pulls
-    # from the individual sops keys above so no separate blob needs to be
-    # maintained in secrets.yaml.
-    templates."hermes-env" = {
-      content = ''
-        OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
-        DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
-        QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
-        OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key-2}
-        OPENCODE_GO_API_KEY_2=${config.sops.placeholder.opencode-go-api-key}
-        NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
-        GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
-        TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
-        TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}
-        TELEGRAM_WEBHOOK_SECRET=${config.sops.placeholder.telegram-webhook-secret}
-      '';
-      owner = "codebam";
-      group = "users";
-      mode = "0400";
     };
   };
 }

@@ -3381,8 +3381,23 @@ let
     }
   );
 
-  # Model metadata projected from qwenProvider / nanogptModels so Hermes shares
-  # the same curated catalogs as opencode, pi, and dsh.
+  # Model metadata projected from qwenProvider, nanogptModels, and piModels so
+  # Hermes shares the same curated cloud and local catalogs as opencode, pi,
+  # and dsh.
+  projectPiProviderModels =
+    models:
+    builtins.listToAttrs (
+      map (model: {
+        name = model.id;
+        value = {
+          context_length = model.contextWindow;
+          supports_reasoning = model.reasoning or false;
+          supports_tools = true;
+          supports_vision = builtins.elem "image" (model.input or [ ]);
+        };
+      }) models
+    );
+
   hermesProviderModels = {
     qwen-token-plan = lib.mapAttrs (_: model: {
       context_length = model.limit.context;
@@ -3402,6 +3417,10 @@ let
         };
       }) nanogptModels
     );
+
+    llama-cpp = projectPiProviderModels piModels.providers.llama-cpp.models;
+    exl3 = projectPiProviderModels piModels.providers.exl3.models;
+    ollama = projectPiProviderModels piModels.providers.ollama.models;
   };
 
   hermesProviders = {
@@ -3421,6 +3440,53 @@ let
       transport = "chat_completions";
       discover_models = false;
       models = hermesProviderModels.nanogpt;
+    };
+
+    llama-cpp = {
+      name = "llama.cpp (Local)";
+      api = llamaBaseUrl;
+      key_env = "LLAMA_API_KEY";
+      transport = "chat_completions";
+      discover_models = false;
+      models = hermesProviderModels.llama-cpp;
+    };
+
+    gemini-prepaid = {
+      name = "Gemini (Prepaid)";
+      api = "https://generativelanguage.googleapis.com/v1beta/openai";
+      key_env = "GEMINI_API_KEY";
+      transport = "chat_completions";
+      discover_models = true;
+    };
+
+    # Project-scoped endpoint is substituted at activation time from
+    # /run/secrets/gemini-platform-project (hermesGeminiPostpaid below) so the
+    # project ID never enters the Nix store.
+    gemini-postpaid = {
+      name = "Gemini (Postpaid)";
+      api = "https://aiplatform.googleapis.com/v1beta1/projects/placeholder/locations/${geminiPlatformLocation}/endpoints/openapi";
+      key_env = "GOOGLE_CLOUD_API_KEY";
+      transport = "chat_completions";
+      discover_models = true;
+    };
+  }
+  // lib.optionalAttrs isDesktop {
+    exl3 = {
+      name = "EXL3 (Local)";
+      api = piModels.providers.exl3.baseUrl;
+      key_env = "LLAMA_API_KEY";
+      transport = "chat_completions";
+      discover_models = false;
+      models = hermesProviderModels.exl3;
+    };
+
+    ollama = {
+      name = "Ollama (Local)";
+      api = piModels.providers.ollama.baseUrl;
+      api_key = "ollama";
+      transport = "chat_completions";
+      discover_models = false;
+      models = hermesProviderModels.ollama;
     };
   };
 in
@@ -3504,6 +3570,24 @@ in
       dshCrofCleanup = lib.hm.dag.entryAfter [ "writeBoundary" "dshSettings" ] ''
         run ${pkgs.yq-go}/bin/yq -i 'del(.llm-pi-ai.providers.crofai)' "$HOME/.dsh/settings.yaml"
       '';
+
+      # Patch Hermes's `gemini-postpaid` provider URL with the sops-managed
+      # Gemini Platform project ID after hermesAgentSetup merges config.yaml.
+      hermesGeminiPostpaid = lib.mkIf isServer (
+        lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
+          cfg="$HOME/.hermes/config.yaml"
+          vp_project=/run/secrets/gemini-platform-project
+          if [ -f "$cfg" ]; then
+            if [ -r "$vp_project" ]; then
+              vp_base="https://aiplatform.googleapis.com/v1beta1/projects/$(cat "$vp_project")/locations/${geminiPlatformLocation}/endpoints/openapi"
+              VP_BASE="$vp_base" run ${pkgs.yq-go}/bin/yq -i \
+                '.providers."gemini-postpaid".api = strenv(VP_BASE)' "$cfg"
+            else
+              run ${pkgs.yq-go}/bin/yq -i 'del(.providers."gemini-postpaid")' "$cfg"
+            fi
+          fi
+        ''
+      );
 
       # One-shot cleanup after switching llama-cpp from a static placeholder
       # Authorization header to apiKeyEnv = LLAMA_API_KEY: the additive merge
