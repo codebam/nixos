@@ -2097,7 +2097,7 @@ let
     # desktop runs the Qwen4 35B-A3B preset for daily work, so the default
     # starts there instead of on a metered provider.
     defaultProvider = "llama-cpp";
-    defaultModel = "qwen4-35b-a3b";
+    defaultModel = "qwen4-35b-a3b-rocmfp4-fast";
     enableInstallTelemetry = false;
     # Adjust per session with the thinking-level picker when a task wants
     # more or less.
@@ -2105,6 +2105,7 @@ let
     # qwen4's thinking map is complete (unlike qwen3.8-flash's high/max-only
     # one), but pin the level so a preset swap cannot leave startup clamping
     # an unsupported value.
+    modelThinkingLevels."llama-cpp/qwen4-35b-a3b-rocmfp4-fast" = "high";
     modelThinkingLevels."llama-cpp/qwen4-35b-a3b" = "high";
     # Pi has no permission system, so this is the one guardrail it offers:
     # never load a project's own settings, resources, or extensions without an
@@ -2201,6 +2202,27 @@ let
         apiKey = "$LLAMA_API_KEY";
         baseUrl = llamaBaseUrl;
         models = [
+          {
+            _launch = true;
+            contextWindow = 245760; # 256k ctx less 16k output headroom
+            id = "qwen4-35b-a3b-rocmfp4-fast";
+            input = [
+              "text"
+              "image"
+            ];
+            maxTokens = 131072;
+            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
           {
             _launch = true;
             contextWindow = 245760; # 256k ctx less 16k output headroom
@@ -2820,6 +2842,18 @@ let
           apiKeyEnv: LLAMA_API_KEY
           reasoning: high
           models:
+            - id: qwen4-35b-a3b-rocmfp4-fast
+              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)
+              contextWindow: 245760
+              maxTokens: 131072
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
             - id: qwen4-35b-a3b
               name: Qwen4 35B-A3B (UD-Q3_K_XL, 256k)
               contextWindow: 245760
@@ -2874,6 +2908,18 @@ let
           apiKeyEnv: LLAMA_API_KEY
           reasoning: high
           models:
+            - id: qwen4-35b-a3b-rocmfp4-fast
+              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)
+              contextWindow: 245760
+              maxTokens: 131072
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
             - id: qwen4-35b-a3b-exl3-24gb
               name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)
               contextWindow: 196608
@@ -4223,6 +4269,23 @@ in
               apiKey = "{env:LLAMA_API_KEY}";
             };
             models = {
+              "qwen4-35b-a3b-rocmfp4-fast" = {
+                name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 256k)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 245760;
+                  output = 131072;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
+              };
               "qwen4-35b-a3b" = {
                 name = "Qwen4 35B-A3B (UD-Q3_K_XL, 256k)";
                 attachment = true;

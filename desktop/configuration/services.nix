@@ -1169,9 +1169,16 @@ in
           top-k = 20
           jinja = true
 
+          [qwen4-35b-a3b-rocmfp4-fast]
+          model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
+          ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
+          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
+          ubatch-size = 512
+          load-on-startup = true
+
           [qwen4-35b-a3b]
           hf-repo = unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL
-          load-on-startup = true
+          load-on-startup = false
 
           [qwen4-35b-a3b-abliterated]
           hf-repo = orcarouter/Qwen4-35B-A3B-abliterated-GGUF
@@ -1266,6 +1273,7 @@ in
       Environment = lib.mkForce [
         "LLAMA_CACHE=/var/cache/llama-server"
         "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
+        "GGML_VK_ROCMFP4_COOPMAT=1"
       ];
       MemoryDenyWriteExecute = lib.mkForce false;
     };

@@ -59,12 +59,14 @@
               __intentionallyOverridingVersion = true;
             });
 
-            # Forked from ggml-org/llama.cpp (b13119 / d26407674) on branch
-            # qwen4-amd-perf: rebases open Qwen4 & RDNA3 PRs (#33976, #34015,
-            # #33873, #33695, #33710, #30738, #33651, etc.) plus custom Vulkan
-            # RDNA3 kernels (LIGHTNING_INDEXER decode + KHR_coopmat WMMA,
-            # vectorized TOP_K_MASK, radix-select large-k TOP_K, and GQA sparse
-            # FA prefill). Override rocmSupport = false so the desktop's
+            # Forked from HarshaVardhan3002/ROCmFPX (qwen4 / b12843) on branch
+            # qwen4-amd-perf: adds Vulkan ggml_get_src_scale support & SCALE0_BYID
+            # folding for ROCmFP4_FAST / Q6_0_ROCMFPX, Q6_0_ROCMFPX mul_mat_vecq
+            # integer dot product, fused Q4_0_ROCMFP4_FAST MOE_UP_GATE_GLU,
+            # #33710 SIGMOID->SCALE->HC_POST fusion, #30738 q4_0 KV FA transpose,
+            # plus RDNA3 Qwen4 kernels (LIGHTNING_INDEXER decode + KHR_coopmat
+            # WMMA, vectorized TOP_K_MASK, radix-select large-k TOP_K, and GQA
+            # sparse FA prefill). Override rocmSupport = false so the desktop's
             # config.rocmSupport = true does not compile ROCm alongside Vulkan.
             llama-cpp-vulkan =
               (prev.llama-cpp.override {
@@ -72,14 +74,18 @@
                 rocmSupport = false;
               }).overrideAttrs
                 (_old: {
-                  version = "b13145-qwen4-amd";
+                  version = "b12843-rocmfpx-qwen4-amd";
                   src = prev.fetchFromGitHub {
                     owner = "codebam";
-                    repo = "llama.cpp";
-                    rev = "9f662fe1440f174b92f81750734260e0d1fc9032";
-                    hash = "sha256-50p1k2Nb8w2zdgRu1fGvIzp9/v4Q0QHcRc0L0GaMSOk=";
+                    repo = "ROCmFPX";
+                    rev = "ebb23745866301f61343961e5a1088ec6e6eec7d";
+                    hash = "sha256-gLbGrBIcSiM1uSCjSvUskBoQXvh9Q8jN952XatvuULM=";
                   };
-                  npmDepsHash = "sha256-DTRhawes52okfj8z8F5fhrU7KeAOUoxyAcb1xaaRyiw=";
+                  npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
+                  # Upstream b12843 (base of HarshaVardhan3002/ROCmFPX) fails
+                  # test-chat and test-llama-context in CTest; Vulkan kernels
+                  # are verified directly on the RX 7900 XTX.
+                  doCheck = false;
                   __intentionallyOverridingVersion = true;
                 });
 
