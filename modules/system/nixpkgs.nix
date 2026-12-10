@@ -78,8 +78,8 @@
                   src = prev.fetchFromGitHub {
                     owner = "codebam";
                     repo = "ROCmFPX";
-                    rev = "ebb23745866301f61343961e5a1088ec6e6eec7d";
-                    hash = "sha256-gLbGrBIcSiM1uSCjSvUskBoQXvh9Q8jN952XatvuULM=";
+                    rev = "a6d98306e18517db986c6f1329f2df49dec1234d";
+                    hash = "sha256-9LlryQGeQ7nNDNSjGUcxU8Oc2HBQbDZTgFZLlAfzD5E=";
                   };
                   npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
                   # Upstream b12843 (base of HarshaVardhan3002/ROCmFPX) fails

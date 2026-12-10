@@ -2268,11 +2268,35 @@ let
           }
           {
             _launch = true;
-            contextWindow = 245760; # 256k ctx less 16k output headroom
+            contextWindow = 114688; # 128k ctx less 16k output headroom
             id = "qwen4-35b-a3b-abliterated";
-            input = [ "text" ];
+            input = [
+              "text"
+              "image"
+            ];
+            maxTokens = 65536;
+            name = "Qwen4 35B-A3B Abliterated (ROCmFP4-STRIX_LEAN, 128k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
+          {
+            _launch = true;
+            contextWindow = 376832; # 384k per-slot ctx (768k / 2 slots) less 16k output headroom
+            id = "qwen4-35b-a3b-uncensored-iq2xxs";
+            input = [
+              "text"
+              "image"
+            ];
             maxTokens = 131072;
-            name = "Qwen4 35B-A3B Abliterated (Mix-31G, 256k)";
+            name = "Qwen4 35B-A3B Uncensored (ROCmIQ2_XXS, 384k x2)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2901,11 +2925,24 @@ let
                 high: high
                 xhigh: xhigh
             - id: qwen4-35b-a3b-abliterated
-              name: Qwen4 35B-A3B Abliterated (Mix-31G, 256k)
-              contextWindow: 245760
+              name: Qwen4 35B-A3B Abliterated (ROCmFP4-STRIX_LEAN, 128k)
+              contextWindow: 114688
+              maxTokens: 65536
+              input:
+                - text
+                - image
+              reasoningEfforts:
+                off: off
+                low: low
+                high: high
+                xhigh: xhigh
+            - id: qwen4-35b-a3b-uncensored-iq2xxs
+              name: Qwen4 35B-A3B Uncensored (ROCmIQ2_XXS, 384k x2)
+              contextWindow: 376832
               maxTokens: 131072
               input:
                 - text
+                - image
               reasoningEfforts:
                 off: off
                 low: low
@@ -4343,16 +4380,36 @@ in
                 };
               };
               "qwen4-35b-a3b-abliterated" = {
-                name = "Qwen4 35B-A3B Abliterated (Mix-31G, 256k)";
-                attachment = false;
+                name = "Qwen4 35B-A3B Abliterated (ROCmFP4-STRIX_LEAN, 128k)";
+                attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 245760;
+                  context = 114688;
+                  output = 65536;
+                };
+                modalities = {
+                  input = [
+                    "text"
+                    "image"
+                  ];
+                  output = [ "text" ];
+                };
+              };
+              "qwen4-35b-a3b-uncensored-iq2xxs" = {
+                name = "Qwen4 35B-A3B Uncensored (ROCmIQ2_XXS, 384k x2)";
+                attachment = true;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 376832;
                   output = 131072;
                 };
                 modalities = {
-                  input = [ "text" ];
+                  input = [
+                    "text"
+                    "image"
+                  ];
                   output = [ "text" ];
                 };
               };

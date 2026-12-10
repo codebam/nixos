@@ -1189,8 +1189,17 @@ in
           load-on-startup = false
 
           [qwen4-35b-a3b-abliterated]
-          hf-repo = orcarouter/Qwen4-35B-A3B-abliterated-GGUF
-          hf-file = Qwen4-35B-A3B-abliterated-Mix-31G.gguf
+          model = /games/models/ROCmFPX/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf
+          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
+          ctx-size = 131072
+          ubatch-size = 512
+          load-on-startup = false
+
+          [qwen4-35b-a3b-uncensored-iq2xxs]
+          model = /games/models/ROCmFPX/Qwen4-35B-A3B-IQ2_XXS_ROCMIQ.gguf
+          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
+          ctx-size = 786432
+          parallel = 2
           load-on-startup = false
 
           [qwen4-35b-a3b-gsq-rco]
