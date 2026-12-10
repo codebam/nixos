@@ -1193,7 +1193,6 @@ in
           # Both SG-ROCmFP* quants ship the official blk.40.nextn MTP head;
           # draft-mtp gives ~7-25% faster decode over ngram-mod at ~60 MiB extra VRAM.
           spec-type = draft-mtp
-          ubatch-size = 512
           load-on-startup = true
 
           [qwen4-35b-a3b-rocmfp4-fast]
