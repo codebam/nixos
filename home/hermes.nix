@@ -22,6 +22,13 @@ let
   googlePlugin = pkgs.runCommand "google" { } ''
     cp -r ${hermesOfficialPlugins}/google $out
   '';
+  # Official Advanced Delegation plugin (model_map + profile_routes backends
+  # and /delegation command): adds an optional per-task `option` parameter to
+  # delegate_task so individual subagents can target a named model route
+  # without pinning all subagents to one model.
+  advancedDelegationPlugin = pkgs.runCommand "advanced-delegation" { } ''
+    cp -r ${hermesOfficialPlugins}/advanced-delegation $out
+  '';
   # Bubblewrap sandbox plugin (/bwrap command, bwrap tool, terminal jail
   # middleware), modeled after @codebam/dsh-bwrap.
   bwrapPlugin = pkgs.runCommand "bwrap" { } ''
@@ -235,6 +242,7 @@ in
     extraPlugins = [
       googlePlugin
       bwrapPlugin
+      advancedDelegationPlugin
     ];
     environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
 
@@ -302,6 +310,51 @@ in
       # Account 1 first: fill_first keeps the primary OpenCode Go subscription
       # in front if a second key is ever re-added to hermes-env.
       credential_pool_strategies."opencode-go" = "fill_first";
+      # Named per-task model routes via the advanced-delegation plugin.
+      # `default` is intentionally omitted so unrouted tasks inherit the
+      # parent session's model rather than pinning every subagent to one route.
+      delegation = {
+        backend = "model_map";
+        max_concurrent_children = 20;
+        backends.model_map.options = [
+          {
+            name = "muse-ember-1.1-free";
+            description = "OpenCode Go Muse Ember 1.1 Free — high-throughput free coding and audit swarm worker.";
+            provider = "opencode-go";
+            model = "muse-ember-1.1-free";
+          }
+          {
+            name = "deepseek-v4.1-flash";
+            description = "OpenCode Go DeepSeek V4.1 Flash — fast coding and analysis worker.";
+            provider = "opencode-go";
+            model = "deepseek-v4.1-flash";
+          }
+          {
+            name = "glm-5.3";
+            description = "OpenCode Go GLM-5.3 — general-purpose coding worker.";
+            provider = "opencode-go";
+            model = "glm-5.3";
+          }
+          {
+            name = "qwen3.8-max";
+            description = "OpenCode Go Qwen 3.8 Max — deep reasoning coding worker.";
+            provider = "opencode-go";
+            model = "qwen3.8-max";
+          }
+          {
+            name = "gemini-4-neon";
+            description = "Google AI Ultra Gemini 4 Neon — strong reasoning and architecture worker.";
+            provider = "google-ai-ultra";
+            model = "gemini-4-neon";
+          }
+          {
+            name = "qwen4-local";
+            description = "Local llama.cpp Qwen4 35B-A3B on nixos-desktop — private, zero cloud cost.";
+            provider = "llama-cpp";
+            model = "qwen4-35b-a3b";
+          }
+        ];
+      };
       # Allowlist above is the whole access policy: drop unknown DMs silently.
       unauthorized_dm_behavior = "ignore";
       terminal = {
@@ -359,17 +412,19 @@ in
     packages = lib.optionals isDesktop [ skillsBackup ];
 
     activation = {
-      # Hermes user plugins are opt-in: ensure "bwrap" is listed in plugins.enabled
-      # after hermesAgentSetup merges config.yaml without clobbering other
-      # user-enabled plugins. Also prune retired memory keys (the old native
-      # agent-memory provider and 127.0.0.1:7979 MCP entry) that survive the
-      # add/override-only config merge.
+      # Hermes user plugins are opt-in: ensure "bwrap" and "advanced-delegation"
+      # are listed in plugins.enabled after hermesAgentSetup merges config.yaml
+      # without clobbering other user-enabled plugins. Also prune retired memory
+      # keys (the old native agent-memory provider and 127.0.0.1:7979 MCP entry)
+      # that survive the add/override-only config merge.
       hermesBwrapEnable = lib.mkIf hasHermes (
         lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
           cfg="$HOME/.hermes/config.yaml"
           if [ -f "$cfg" ]; then
             run ${pkgs.yq-go}/bin/yq -i '
-              .plugins.enabled = ((.plugins.enabled // []) | if any_c(. == "bwrap") then . else . + ["bwrap"] end)
+              .plugins.enabled = ((.plugins.enabled // [])
+                | if any_c(. == "bwrap") then . else . + ["bwrap"] end
+                | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
             ' "$cfg"
