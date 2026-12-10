@@ -97,6 +97,127 @@ let
     "software-development/python-debugpy"
     "software-development/terminal-skills-daily"
   ];
+
+  # ── Backing up what the agent wrote ──────────────────────────────────────
+  # HERMES_HOME/skills is agent-writable, so everything the agent authors
+  # there is unbacked state that a reinstall, an `hermes update`, or a bad
+  # edit takes with it. Restored from fe5cea3 (dropped in f2d8906) and fixed
+  # to match upstream skills by basename at any depth plus .bundled_manifest,
+  # and to mirror only the custom skills currently present in Hermes.
+  #
+  # Manual on purpose: it runs as the operator, so it uses the operator's git
+  # credentials and no deploy key has to exist on this host.
+  hermesHome = config.services.hermes-agent.hermesHome;
+  skillsWorkTree = "/home/codebam/Documents/git/hermes-skills";
+
+  skillsBackup = pkgs.writeShellApplication {
+    name = "hermes-skills-backup";
+    runtimeInputs = with pkgs; [
+      coreutils
+      findutils
+      git
+    ];
+    text = ''
+      upstream=${inputs.hermes-agent}
+      repo=''${HERMES_SKILLS_REPO:-${skillsWorkTree}}
+      push=1
+      if [ "''${1:-}" = "--no-push" ]; then
+        push=0
+      fi
+
+      [ -d "$repo/.git" ] || { echo "not a git work tree: $repo" >&2; exit 1; }
+
+      # Collect every upstream skill name (at any depth) from both trees Hermes
+      # ships, so skills that moved categories (e.g. github/codebase-inspection
+      # -> software-development/codebase-inspection) still count as upstream.
+      declare -A upstream_names=()
+      for tree in "$upstream/skills" "$upstream/optional-skills"; do
+        [ -d "$tree" ] || continue
+        while IFS= read -r -d "" skill_md; do
+          sname=$(basename "$(dirname "$skill_md")")
+          upstream_names["$sname"]=1
+        done < <(find "$tree" -type f -name SKILL.md -print0)
+      done
+
+      # $1 = skill tree to read, $2 = destination inside the repo.
+      collect() {
+        local src=$1
+        local dst=$2
+        [ -d "$src" ] || return 0
+
+        # Also treat names recorded in .bundled_manifest as upstream, so skills
+        # synced by an older Hermes build that upstream later dropped or moved
+        # never leak into the backup.
+        local -A manifest_names=()
+        if [ -f "$src/.bundled_manifest" ]; then
+          local line mname
+          while IFS= read -r line || [ -n "$line" ]; do
+            mname=''${line%%:*}
+            mname=''${mname#"''${mname%%[![:space:]]*}"}
+            mname=''${mname%"''${mname##*[![:space:]]}"}
+            if [ -n "$mname" ]; then
+              manifest_names["$mname"]=1
+            fi
+          done < "$src/.bundled_manifest"
+        fi
+
+        local skill_md skill_dir rel sname
+        while IFS= read -r -d "" skill_md; do
+          skill_dir=$(dirname "$skill_md")
+          [ "$skill_dir" = "$src" ] && continue
+          rel=''${skill_dir#"$src"/}
+          sname=$(basename "$skill_dir")
+          if [ -n "''${upstream_names[$sname]:-}" ] || [ -n "''${manifest_names[$sname]:-}" ]; then
+            continue
+          fi
+          mkdir -p "$(dirname "$dst/$rel")"
+          cp -rT "$skill_dir" "$dst/$rel"
+          echo "  $rel"
+        done < <(find "$src" \( -path "$src/.*" -o -path "$src/index-cache" \) -prune -o -type f -name SKILL.md -print0 | sort -z)
+      }
+
+      # Mirror only the agent-authored skills currently present in Hermes so
+      # removed or previously-leaked prebuilt skills do not linger in the repo.
+      # Git history preserves prior revisions.
+      rm -rf "$repo/skills" "$repo/profiles"
+
+      echo "default profile:"
+      collect "${hermesHome}/skills" "$repo/skills"
+
+      shopt -s nullglob
+      for pdir in "${hermesHome}"/profiles/*; do
+        [ -d "$pdir/skills" ] || continue
+        pname=$(basename "$pdir")
+        echo "profile $pname:"
+        collect "$pdir/skills" "$repo/profiles/$pname"
+      done
+      shopt -u nullglob
+
+      # Copies land read-only when the source was; make them editable again so
+      # the work tree behaves like a normal checkout.
+      for d in "$repo/skills" "$repo/profiles"; do
+        if [ -d "$d" ]; then
+          chmod -R u+w "$d"
+        fi
+      done
+
+      cd "$repo"
+      if git diff --quiet && git diff --cached --quiet && [ -z "$(git status --porcelain)" ]; then
+        echo "no changes"
+        exit 0
+      fi
+
+      git add -A
+      git status --short
+      git commit -m "backup: hermes-authored skills $(date -u +%Y-%m-%dT%H:%MZ)"
+
+      if [ "$push" = 1 ]; then
+        git push
+      else
+        echo "committed; not pushed (--no-push)"
+      fi
+    '';
+  };
 in
 {
   # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
@@ -228,46 +349,55 @@ in
     enable = hasHermes;
   };
 
-  # Hermes user plugins are opt-in: ensure "bwrap" is listed in plugins.enabled
-  # after hermesAgentSetup merges config.yaml without clobbering other
-  # user-enabled plugins. Also prune retired memory keys (the old native
-  # agent-memory provider and 127.0.0.1:7979 MCP entry) that survive the
-  # add/override-only config merge.
-  home.activation.hermesBwrapEnable = lib.mkIf hasHermes (
-    lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
-      cfg="$HOME/.hermes/config.yaml"
-      if [ -f "$cfg" ]; then
-        run ${pkgs.yq-go}/bin/yq -i '
-          .plugins.enabled = ((.plugins.enabled // []) | if any_c(. == "bwrap") then . else . + ["bwrap"] end)
-          | del(.memory.provider)
-          | del(.mcp_servers.memory)
-        ' "$cfg"
-      fi
-    ''
-  );
+  home = {
+    # The skills backup tool from the let block: an operator tool, not an agent
+    # tool — it reads the agent's skill trees and pushes with this user's git
+    # credentials. Desktop-only since ~/Documents/git/hermes-skills lives here.
+    packages = lib.optionals isDesktop [ skillsBackup ];
 
-  home.activation.hermesLegacySkillsCleanup = lib.mkIf hasHermes (
-    lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
-      skills_dir="$HOME/.hermes/skills"
-      if [ -d "$skills_dir" ]; then
-        for rel in ${lib.concatMapStringsSep " " lib.escapeShellArg legacySkillsToDelete}; do
-          target="$skills_dir/$rel"
-          if [ -e "$target" ]; then
-            parent="$(dirname "$target")"
-            [ -w "$parent" ] || run chmod u+w "$parent"
-            run chmod -R u+w "$target"
-            run rm -rf "$target"
+    activation = {
+      # Hermes user plugins are opt-in: ensure "bwrap" is listed in plugins.enabled
+      # after hermesAgentSetup merges config.yaml without clobbering other
+      # user-enabled plugins. Also prune retired memory keys (the old native
+      # agent-memory provider and 127.0.0.1:7979 MCP entry) that survive the
+      # add/override-only config merge.
+      hermesBwrapEnable = lib.mkIf hasHermes (
+        lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
+          cfg="$HOME/.hermes/config.yaml"
+          if [ -f "$cfg" ]; then
+            run ${pkgs.yq-go}/bin/yq -i '
+              .plugins.enabled = ((.plugins.enabled // []) | if any_c(. == "bwrap") then . else . + ["bwrap"] end)
+              | del(.memory.provider)
+              | del(.mcp_servers.memory)
+            ' "$cfg"
           fi
-        done
-        for cat in mlops/evaluation mlops/inference mlops smart-home; do
-          dir="$skills_dir/$cat"
-          if [ -d "$dir" ]; then
-            parent="$(dirname "$dir")"
-            [ -w "$parent" ] || run chmod u+w "$parent"
-            run rmdir --ignore-fail-on-non-empty "$dir"
+        ''
+      );
+
+      hermesLegacySkillsCleanup = lib.mkIf hasHermes (
+        lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
+          skills_dir="$HOME/.hermes/skills"
+          if [ -d "$skills_dir" ]; then
+            for rel in ${lib.concatMapStringsSep " " lib.escapeShellArg legacySkillsToDelete}; do
+              target="$skills_dir/$rel"
+              if [ -e "$target" ]; then
+                parent="$(dirname "$target")"
+                [ -w "$parent" ] || run chmod u+w "$parent"
+                run chmod -R u+w "$target"
+                run rm -rf "$target"
+              fi
+            done
+            for cat in mlops/evaluation mlops/inference mlops smart-home; do
+              dir="$skills_dir/$cat"
+              if [ -d "$dir" ]; then
+                parent="$(dirname "$dir")"
+                [ -w "$parent" ] || run chmod u+w "$parent"
+                run rmdir --ignore-fail-on-non-empty "$dir"
+              fi
+            done
           fi
-        done
-      fi
-    ''
-  );
+        ''
+      );
+    };
+  };
 }
