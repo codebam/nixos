@@ -22,6 +22,14 @@ let
   googlePlugin = pkgs.runCommand "google" { } ''
     cp -r ${hermesOfficialPlugins}/google $out
   '';
+  # Bubblewrap sandbox plugin (/bwrap command, bwrap tool, terminal jail
+  # middleware), modeled after @codebam/dsh-bwrap.
+  bwrapPlugin = pkgs.runCommand "bwrap" { } ''
+    mkdir -p $out
+    cp ${./hermes-bwrap/plugin.yaml} $out/plugin.yaml
+    cp ${./hermes-bwrap/__init__.py} $out/__init__.py
+    cp ${./hermes-bwrap/bwrap.py} $out/bwrap.py
+  '';
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
   viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
@@ -54,7 +62,11 @@ in
     package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
       version = "1.0.0";
     };
-    extraPlugins = [ googlePlugin ];
+    extraPackages = [ pkgs.bubblewrap ];
+    extraPlugins = [
+      googlePlugin
+      bwrapPlugin
+    ];
     environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
 
     mcpServers = {
@@ -127,4 +139,18 @@ in
   programs.hermes-agent = {
     enable = hasHermes;
   };
+
+  # Hermes user plugins are opt-in: ensure "bwrap" is listed in plugins.enabled
+  # after hermesAgentSetup merges config.yaml without clobbering other
+  # user-enabled plugins.
+  home.activation.hermesBwrapEnable = lib.mkIf hasHermes (
+    lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
+      cfg="$HOME/.hermes/config.yaml"
+      if [ -f "$cfg" ]; then
+        run ${pkgs.yq-go}/bin/yq -i '
+          .plugins.enabled = ((.plugins.enabled // []) | if any_c(. == "bwrap") then . else . + ["bwrap"] end)
+        ' "$cfg"
+      fi
+    ''
+  );
 }
