@@ -2315,6 +2315,15 @@ let
             maxTokens = 65536;
             name = "Nanbeige4.3 3B (Q8_0 + DFlash2, 128k)";
             reasoning = true;
+            thinkingLevelMap = {
+              off = "none";
+              minimal = "high";
+              low = "high";
+              medium = "high";
+              high = "high";
+              xhigh = "high";
+              max = "high";
+            };
           }
         ];
       };
@@ -2825,6 +2834,9 @@ let
               maxTokens: 65536
               input:
                 - text
+              reasoningEfforts:
+                off: none
+                high: high
         # DeepSeek V4.1 Flash (OpenCode model id `deepseek-flash`) is served by
         # OpenCode Go but is not in pi-ai's bundled `opencode-go` catalog
         # (1.8.0), and a hand-declared model cannot be appended to that route:
