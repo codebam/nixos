@@ -6,6 +6,8 @@
   "antigravity-cli"
   "claude-code"
   "discord"
+  "discord-canary"
+  "discord-canary-unwrapped"
   "discord-unwrapped"
   "epic-games-launcher"
   "google-chrome"

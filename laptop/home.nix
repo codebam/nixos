@@ -1,6 +1,8 @@
-_:
+{ pkgs, ... }:
 
 {
+  home.packages = [ pkgs.discord ];
+
   programs = {
     git = {
       signing = {

@@ -150,6 +150,7 @@ in
       # to use it.
       # Launches the vendor AppImage kept at ~/Downloads (pkgs/polariumcode).
       polariumcode
+      discord-canary
       youtubeMusic
       privateAudio
       streamAudioCheck

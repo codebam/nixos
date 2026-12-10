@@ -61,13 +61,15 @@
 
             # Forked from HarshaVardhan3002/ROCmFPX (qwen4 / b12843) on branch
             # qwen4-amd-perf: adds Vulkan ggml_get_src_scale support & SCALE0_BYID
-            # folding for ROCmFP4_FAST / Q6_0_ROCMFPX, Q6_0_ROCMFPX mul_mat_vecq
-            # integer dot product, fused Q4_0_ROCMFP4_FAST MOE_UP_GATE_GLU,
-            # #33710 SIGMOID->SCALE->HC_POST fusion, #30738 q4_0 KV FA transpose,
-            # plus RDNA3 Qwen4 kernels (LIGHTNING_INDEXER decode + KHR_coopmat
-            # WMMA, vectorized TOP_K_MASK, radix-select large-k TOP_K, and GQA
-            # sparse FA prefill). Override rocmSupport = false so the desktop's
-            # config.rocmSupport = true does not compile ROCm alongside Vulkan.
+            # folding for ROCmFP4_FAST / Q6_0_ROCMFPX, Q6_0_ROCMFPX / Q3_0_ROCMFPX
+            # mul_mat_vecq integer dot product, pure-ALU SWAR fp3 decode, fused
+            # Q4_0_ROCMFP4_FAST & Q3_0_ROCMFPX MOE_UP_GATE_GLU, Q3_0_ROCMFPX
+            # coopmat1 int8 MUL_MAT_ID (mul_mmq_cm1), #33710 SIGMOID->SCALE->HC_POST
+            # fusion, #30738 q4_0 KV FA transpose, plus RDNA3 Qwen4 kernels
+            # (LIGHTNING_INDEXER decode + KHR_coopmat WMMA, vectorized TOP_K_MASK,
+            # radix-select large-k TOP_K, and GQA sparse FA prefill). Override
+            # rocmSupport = false so the desktop's config.rocmSupport = true does
+            # not compile ROCm alongside Vulkan.
             llama-cpp-vulkan =
               (prev.llama-cpp.override {
                 vulkanSupport = true;
@@ -78,8 +80,8 @@
                   src = prev.fetchFromGitHub {
                     owner = "codebam";
                     repo = "ROCmFPX";
-                    rev = "a6d98306e18517db986c6f1329f2df49dec1234d";
-                    hash = "sha256-9LlryQGeQ7nNDNSjGUcxU8Oc2HBQbDZTgFZLlAfzD5E=";
+                    rev = "fd22737666ceab87662871ea900a724cf1f917af";
+                    hash = "sha256-wmEIKWk0UQyEYvVzEDSOkDib7sbZIpiLItC3g0WG4d4=";
                   };
                   npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
                   # Upstream b12843 (base of HarshaVardhan3002/ROCmFPX) fails
@@ -96,37 +98,6 @@
             # false`: that drops the runtime entirely and YouTube playback in
             # mpv fails on any nsig-protected video.
             yt-dlp = prev.yt-dlp.override { jsRuntime = prev.quickjs-ng; };
-
-            # Discord 1.0.171 migrated Linux from the legacy moduleUpdater
-            # (which read ~/.config/discord/<ver>/modules/installed.json and
-            # honored SKIP_MODULE_UPDATE) to the native Rust updater
-            # (updater.node). nixpkgs still stages modules into ~/.config via
-            # discord-stage-modules, so when updater.node fails to initialize
-            # against the read-only Nix store rootPath, bundle.js falls back
-            # to registerLocalModulePaths(buildInfo), which is a no-op unless
-            # build_info.json sets standaloneModules (or localModulesRoot),
-            # leaving globalPaths empty and crashing on `requireNative
-            # ("discord_desktop_core")`. Setting disableUpdater +
-            # standaloneModules and symlinking resources/standalone_modules to
-            # ../modules lets Discord resolve the Nix-packaged modules
-            # directly. Drop this once nixpkgs' discord/linux.nix handles the
-            # new updater.
-            discord =
-              let
-                unwrappedDiscord = prev.discord.passthru.unwrappedDiscord.overrideAttrs (old: {
-                  nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ prev.jq ];
-                  postInstall = ''
-                    ${old.postInstall or ""}
-                    jq '. + { disableUpdater: true, standaloneModules: true }' \
-                      $out/opt/Discord/resources/build_info.json \
-                      > $out/opt/Discord/resources/build_info.json.tmp
-                    mv $out/opt/Discord/resources/build_info.json.tmp \
-                      $out/opt/Discord/resources/build_info.json
-                    ln -s ../modules $out/opt/Discord/resources/standalone_modules
-                  '';
-                });
-              in
-              prev.discord.override { inherit unwrappedDiscord; };
 
             # Prebuilt Electron instead of source builds: upstream binaries
             # are trusted here to avoid compiling Chromium per Electron

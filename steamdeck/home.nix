@@ -25,6 +25,7 @@
       performance_mode = true
     '';
     packages = with pkgs; [
+      discord
       prismlauncher
       moonlight-qt
       wvkbd
