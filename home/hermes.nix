@@ -49,6 +49,54 @@ let
     + commitTrailer.guidance
     + xerjGuidance
     + viewportGuidance;
+
+  # Legacy bundled and official-optional skills synced by older Hermes builds
+  # that are no longer wanted. Removed via home.activation because older store
+  # copies kept read-only (0555) permissions that block in-app deletion.
+  legacySkillsToDelete = [
+    "autonomous-ai-agents/merge-reconciler"
+    "autonomous-ai-agents/opencode"
+    "autonomous-ai-agents/subagent-driven-plan-execution"
+    "creative/ascii-art"
+    "creative/comfyui"
+    "creative/design-md"
+    "creative/excalidraw"
+    "creative/pretext"
+    "creative/sketch"
+    "creative/touchdesigner-mcp"
+    "github/github-auth"
+    "github/github-code-review"
+    "github/github-issue-to-pr"
+    "github/github-issues"
+    "github/github-pr-workflow"
+    "github/github-repo-management"
+    "media/gif-search"
+    "media/songsee"
+    "mlops/evaluation/evaluating-llms-harness"
+    "mlops/evaluation/weights-and-biases"
+    "mlops/huggingface-hub"
+    "mlops/inference/llama-cpp"
+    "mlops/inference/serving-llms-vllm"
+    "productivity/airtable"
+    "productivity/box"
+    "productivity/docx"
+    "productivity/nano-pdf"
+    "productivity/notion"
+    "productivity/ocr-and-documents"
+    "productivity/powerpoint"
+    "productivity/session-librarian"
+    "productivity/xlsx"
+    "research/blogwatcher"
+    "research/llm-wiki"
+    "research/research-paper-writing"
+    "smart-home/openhue"
+    "software-development/hermes-agent-skill-authoring"
+    "software-development/inspecting-hermes-desktop-dom"
+    "software-development/node-inspect-debugger"
+    "software-development/plan"
+    "software-development/python-debugpy"
+    "software-development/terminal-skills-daily"
+  ];
 in
 {
   # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
@@ -135,6 +183,44 @@ in
       terminal = {
         cwd = ".";
       };
+      # Hide unwanted bundled skills from the system prompt and skill tools
+      # so upstream skill syncs do not re-expose them.
+      skills.disabled = [
+        # autonomous-ai-agents
+        "claude-code"
+        "codex"
+        # creative
+        "architecture-diagram"
+        "ascii-video"
+        "baoyu-infographic"
+        "claude-design"
+        "humanizer"
+        "manim-video"
+        "p5js"
+        "popular-web-designs"
+        "songwriting-and-ai-music"
+        # email
+        "email-inbox-triage"
+        "himalaya"
+        # media
+        "youtube-content"
+        # note-taking
+        "obsidian"
+        # productivity
+        "document-to-action-items"
+        "google-workspace"
+        "maps"
+        "meeting-action-items"
+        "microsoft-office"
+        "pdf"
+        "product-price-monitor"
+        "teams-meeting-pipeline"
+        "weekly-review-planning"
+        # social-media
+        "xurl"
+        # web (keeps research/blocked-page-recovery active)
+        "web/blocked-page-recovery"
+      ];
     };
   };
 
@@ -156,6 +242,31 @@ in
           | del(.memory.provider)
           | del(.mcp_servers.memory)
         ' "$cfg"
+      fi
+    ''
+  );
+
+  home.activation.hermesLegacySkillsCleanup = lib.mkIf hasHermes (
+    lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
+      skills_dir="$HOME/.hermes/skills"
+      if [ -d "$skills_dir" ]; then
+        for rel in ${lib.concatMapStringsSep " " lib.escapeShellArg legacySkillsToDelete}; do
+          target="$skills_dir/$rel"
+          if [ -e "$target" ]; then
+            parent="$(dirname "$target")"
+            [ -w "$parent" ] || run chmod u+w "$parent"
+            run chmod -R u+w "$target"
+            run rm -rf "$target"
+          fi
+        done
+        for cat in mlops/evaluation mlops/inference mlops smart-home; do
+          dir="$skills_dir/$cat"
+          if [ -d "$dir" ]; then
+            parent="$(dirname "$dir")"
+            [ -w "$parent" ] || run chmod u+w "$parent"
+            run rmdir --ignore-fail-on-non-empty "$dir"
+          fi
+        done
       fi
     ''
   );
