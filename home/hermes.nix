@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   osConfig,
   pkgs,
   lib,
@@ -10,6 +11,17 @@ let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = osConfig.networking.hostName == "nixos-server";
   hasHermes = isDesktop || isServer;
+  # Official Google model-provider plugin (Google AI Ultra plan + Gemini API key).
+  # Pinned to the catalog rev Hermes expects for 8c402791.
+  hermesOfficialPlugins = pkgs.fetchFromGitHub {
+    owner = "NousResearch";
+    repo = "hermes-official-plugins";
+    rev = "006253fa6fd766b05461b44b28aa613111be701b";
+    hash = "sha256-8jSGkItTePx4bQVsElOBHKvS6xr0tNe9JXsW+lp/pJI=";
+  };
+  googlePlugin = pkgs.runCommand "google" { } ''
+    cp -r ${hermesOfficialPlugins}/google $out
+  '';
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
   viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
@@ -36,6 +48,13 @@ in
   # only one instance polls Telegram and it stays online 24/7.
   services.hermes-agent = lib.mkIf hasHermes {
     enable = true;
+    # Upstream's nix/packages.nix omits `version`, leaving the install stamp at
+    # 0.0.0 so plugins declaring `requires_hermes: ">=0.23.6"` (like `google`)
+    # fail version gates. 8c402791 sits right after v1.0.0.
+    package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+      version = "1.0.0";
+    };
+    extraPlugins = [ googlePlugin ];
     environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
 
     mcpServers = {
@@ -73,8 +92,8 @@ in
     settings = {
       model = {
         base_url = "";
-        default = "deepseek/deepseek-v4.1-flash-1017";
-        provider = "nano-gpt";
+        default = "gemini-4-neon";
+        provider = "google-ai-ultra";
       };
       agent = {
         environment_hint = agentGuidance;
