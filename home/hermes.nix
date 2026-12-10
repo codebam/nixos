@@ -322,7 +322,24 @@ let
     hicolor-icon-theme
     gnome-themes-extra
     cuaDriver
+    botScreenBrowser
   ];
+
+  # Native Chromium wrapper for Hermes `browser_exec` and Bot Desktop's dock:
+  # Hermes's PM-downloaded Chrome-for-Testing binary is unpatched for NixOS
+  # (fails with missing libglib-2.0.so.0), while nixpkgs' ungoogled-chromium
+  # carries its full runtime closure. Placing product_logo_48.png beside the
+  # wrapper lets bots/desktop/launcher.sh render a real dock icon instead of
+  # falling back to an absent `internet-web-browser` icon name.
+  botScreenBrowser = pkgs.runCommand "hermes-bot-chromium" { } ''
+    mkdir -p $out/bin
+    cat > $out/bin/hermes-chromium <<'EOF'
+    #!${pkgs.runtimeShell}
+    exec ${lib.getExe pkgs.ungoogled-chromium} "$@"
+    EOF
+    chmod +x $out/bin/hermes-chromium
+    ln -s ${pkgs.ungoogled-chromium}/share/icons/hicolor/48x48/apps/chromium.png $out/bin/product_logo_48.png
+  '';
 in
 {
   # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
@@ -401,6 +418,9 @@ in
       web = {
         search_backend = if isDesktop then "searxng" else "tavily";
         extract_backend = "tavily";
+      };
+      browser = {
+        executable_path = "${botScreenBrowser}/bin/hermes-chromium";
       };
       # Shared durable memory lives in the XERJ MCP server (`xerj_memory_*`),
       # so disable Hermes's built-in MEMORY.md / USER.md stores.
