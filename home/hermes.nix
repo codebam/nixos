@@ -355,6 +355,9 @@ in
           }
         ];
       };
+      # Skip interactive command-approval prompts on both hosts (matches
+      # desktop's live setting instead of Hermes's default "smart" guardian).
+      approvals.mode = "off";
       # Allowlist above is the whole access policy: drop unknown DMs silently.
       unauthorized_dm_behavior = "ignore";
       terminal = {
