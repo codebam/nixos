@@ -299,6 +299,9 @@ in
         user_profile_enabled = false;
       };
       openrouter.min_coding_score = 0.65;
+      # Account 1 first: fill_first keeps the primary OpenCode Go subscription
+      # in front if a second key is ever re-added to hermes-env.
+      credential_pool_strategies."opencode-go" = "fill_first";
       # Allowlist above is the whole access policy: drop unknown DMs silently.
       unauthorized_dm_behavior = "ignore";
       terminal = {

@@ -50,14 +50,16 @@ in
 
     # Assembled .env for Hermes (home/hermes.nix's environmentFiles): pulls
     # from the individual sops keys above so no separate blob needs to be
-    # maintained in secrets.yaml.
+    # maintained in secrets.yaml. Only the first OpenCode Go subscription is
+    # exported: Hermes seeds OPENCODE_GO_API_KEY_2 as a second pool credential,
+    # and that subscription has ended. The secret stays mounted for dsh, which
+    # selects it explicitly.
     templates."hermes-env" = {
       content = ''
         OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
         DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
         QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
         OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
-        OPENCODE_GO_API_KEY_2=${config.sops.placeholder.opencode-go-api-key-2}
         NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
         LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
         GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
