@@ -2225,14 +2225,14 @@ let
           }
           {
             _launch = true;
-            contextWindow = 49152; # 64k ctx less 16k output headroom
+            contextWindow = 90112; # 104k ctx less 16k output headroom
             id = "qwen4-35b-a3b-rocmfp4-fast";
             input = [
               "text"
               "image"
             ];
             maxTokens = 32768;
-            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 64k)";
+            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 104k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2781,8 +2781,8 @@ let
                 high: high
                 xhigh: xhigh
             - id: qwen4-35b-a3b-rocmfp4-fast
-              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 64k)
-              contextWindow: 49152
+              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 104k)
+              contextWindow: 90112
               maxTokens: 32768
               input:
                 - text
@@ -4144,12 +4144,12 @@ in
                 };
               };
               "qwen4-35b-a3b-rocmfp4-fast" = {
-                name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 64k)";
+                name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 104k)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 49152;
+                  context = 90112;
                   output = 32768;
                 };
                 modalities = {
