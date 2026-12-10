@@ -71,6 +71,10 @@ in
       owner = "codebam";
       group = "users";
       mode = "0400";
+      # Re-run Home Manager activation whenever hermes-env changes so
+      # hermesAgentSetup refreshes ~/.hermes/.env even when the HM
+      # generation store path itself did not change.
+      restartUnits = [ "home-manager-codebam.service" ];
     };
   };
 }
