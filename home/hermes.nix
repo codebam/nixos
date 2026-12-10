@@ -88,6 +88,11 @@ in
       TELEGRAM_HOME_CHANNEL_NAME = "Sean";
     };
     gateway.enable = isServer;
+    backend = {
+      mode = "dashboard";
+      host = "127.0.0.1";
+      port = 9119;
+    };
 
     settings = {
       model = {

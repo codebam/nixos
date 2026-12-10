@@ -628,6 +628,26 @@ in
                 proxy_read_timeout 3600s;
               '';
             };
+            # Local Hermes dashboard user service (home/hermes.nix), served
+            # under /hermes/ using Hermes's native X-Forwarded-Prefix support.
+            # Rewrite Host/Origin to loopback so Hermes's DNS-rebinding and WS
+            # Origin guards accept tailnet requests behind tailscale-serve-nginx.
+            "= /hermes".return = "301 /hermes/";
+            "/hermes/" = {
+              proxyPass = "http://127.0.0.1:9119/";
+              proxyWebsockets = true;
+              extraConfig = ''
+                proxy_set_header Host 127.0.0.1:9119;
+                proxy_set_header Origin http://127.0.0.1:9119;
+                proxy_set_header X-Forwarded-Prefix /hermes;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_buffering off;
+                proxy_cache off;
+                proxy_read_timeout 3600s;
+              '';
+            };
             # PI Dashboard (home/agents.nix). Its client bundle addresses the
             # API and assets from the origin root (/api/..., /assets/...), so
             # it cannot be proxied under a path: /pi sends the browser to the
