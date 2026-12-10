@@ -140,7 +140,7 @@
         # than PATH lookups — a popup gets the login environment, not this
         # shell's, and a missing binary there fails with an empty flash.
         bind g display-popup -E -w 90% -h 90% "${pkgs.lazygit}/bin/lazygit"
-        bind - display-popup -E -w 80% -h 70% "$SHELL"
+        bind - display-popup -E -w 80% -h 70% "${config.programs.tmux.shell}"
 
         # Which agents are running, working, or stuck on a permission prompt.
         # --watch redraws in place, so the popup stays live while it is open,

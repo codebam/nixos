@@ -38,6 +38,8 @@
   programs = {
     # Base options and key bindings come from home/shell-common.nix.
     tmux = {
+      # Pin default-shell so a direnv/nix-shell $SHELL never overrides fish.
+      shell = lib.getExe pkgs.fish;
       extraConfig = ''
         set -sg escape-time 300
       '';

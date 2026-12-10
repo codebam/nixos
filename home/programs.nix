@@ -590,6 +590,12 @@
     };
     # Base options and key bindings come from home/shell-common.nix.
     tmux = {
+      # Pin default-shell instead of inheriting $SHELL at server start:
+      # nix-direnv's `nix print-dev-env` exports stdenv's non-interactive
+      # pkgs.bash as SHELL, so starting tmux from a flake directory otherwise
+      # spawns bash without readline/progcomp (breaking ~/.bashrc and leaking
+      # literal \[ \] escapes in starship's PS1).
+      shell = lib.getExe pkgs.nushell;
       extraConfig = ''
         set -sg escape-time 100
         set-option -g status-interval 5

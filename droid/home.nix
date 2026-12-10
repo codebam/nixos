@@ -164,6 +164,8 @@
 
     tmux = {
       enable = true;
+      # Pin default-shell so a direnv/nix-shell $SHELL never overrides nu.
+      shell = lib.getExe pkgs.nushell;
       terminal = "tmux-256color";
       prefix = "C-a";
       mouse = true;
@@ -210,7 +212,7 @@
         bind r respawn-pane -k
 
         bind g display-popup -E -w 90% -h 90% "${pkgs.lazygit}/bin/lazygit"
-        bind - display-popup -E -w 80% -h 70% "$SHELL"
+        bind - display-popup -E -w 80% -h 70% "${config.programs.tmux.shell}"
       '';
     };
 
