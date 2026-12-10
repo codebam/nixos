@@ -351,7 +351,7 @@ in
             name = "qwen4-local";
             description = "Local llama.cpp Qwen4 35B-A3B on nixos-desktop — private, zero cloud cost.";
             provider = "llama-cpp";
-            model = "qwen4-35b-a3b";
+            model = "qwen4-35b-a3b-rocmfp3";
           }
         ];
       };
