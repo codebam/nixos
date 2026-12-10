@@ -23,29 +23,12 @@ _: {
     polkit = {
       enable = true;
       extraConfig = ''
-        // Allow members of the wheel group to execute any action without a
-        // prompt from any local active session -- including user@1000.service's
-        // seatless manager session, where the agent harnesses (dsh,
-        // opencode) run their shells and need run0 for host maintenance such as
-        // nix-collect-garbage. SSH sessions stay excluded: they are remote, so
-        // `subject.local` is false and they must authenticate
-        // (`--ask-elevate-password` covers remote deploys).
+        // Allow members of the wheel group to execute any polkit action
+        // (including run0) without authentication from any session -- local,
+        // user@1000.service, locked, or SSH -- so agents and remote maintenance
+        // never stall on an interactive auth prompt.
         polkit.addRule(function(action, subject) {
-            if (subject.isInGroup("wheel") &&
-                subject.local &&
-                subject.active) {
-                return polkit.Result.YES;
-            }
-        });
-
-        // Safe unit check for systemd user services. Pinned to
-        // user@1000.service (codebam): the old ^user@\d+\.service$
-        // pattern let any UID's user manager be driven passwordless.
-        polkit.addRule(function(action, subject) {
-            var unit = action.lookup("unit");
-            if (action.id && action.id.match("org.freedesktop.systemd1.manage-units") &&
-                subject.user == "codebam" &&
-                unit && unit == "user@1000.service") {
+            if (subject.isInGroup("wheel")) {
                 return polkit.Result.YES;
             }
         });

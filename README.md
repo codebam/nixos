@@ -257,7 +257,7 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
 - **Gaming**: MangoHud, Prism Launcher (Deck), Moonlight (Deck)
 
 ### Security
-- AppArmor enabled, polkit (local/active wheel passwordless), no sudo
+- AppArmor enabled, polkit (wheel passwordless), no sudo
 - OpenSSH: key-only, no root, kbd-interactive off, tailnet-only (`openFirewall = false`)
 - GPG agent with Yubikeys (graphical pinentry)
 - SOPS secrets via age + Yubikeys

@@ -8,19 +8,11 @@
     polkit = {
       enable = true;
       extraConfig = ''
+        // Allow members of the wheel group to execute any polkit action
+        // (including run0) without authentication from any session, including
+        // SSH and user@1000.service, so agents never stall on an auth prompt.
         polkit.addRule(function(action, subject) {
-            if (subject.isInGroup("wheel") &&
-                subject.local &&
-                subject.active) {
-                return polkit.Result.YES;
-            }
-        });
-
-        polkit.addRule(function(action, subject) {
-            var unit = action.lookup("unit");
-            if (action.id && action.id.match("org.freedesktop.systemd1.manage-units") &&
-                subject.user == "codebam" &&
-                unit && unit == "user@1000.service") {
+            if (subject.isInGroup("wheel")) {
                 return polkit.Result.YES;
             }
         });
