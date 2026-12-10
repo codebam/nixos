@@ -1190,6 +1190,9 @@ in
           model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP3.gguf
           ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
+          # Official blk.40.nextn MTP head (~20.57 GiB VRAM at 128k ctx, 3.42 GiB free).
+          spec-type = draft-mtp
+          ctx-size = 131072
           ubatch-size = 512
           load-on-startup = true
 
@@ -1197,7 +1200,9 @@ in
           model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
           ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
-          ctx-size = 131072
+          # Official blk.40.nextn MTP head (~21.81 GiB VRAM at 64k ctx, 2.18 GiB free).
+          spec-type = draft-mtp
+          ctx-size = 65536
           ubatch-size = 512
           load-on-startup = false
 
