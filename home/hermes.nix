@@ -29,13 +29,11 @@ let
   advancedDelegationPlugin = pkgs.runCommand "advanced-delegation" { } ''
     cp -r ${hermesOfficialPlugins}/advanced-delegation $out
   '';
-  # Bubblewrap sandbox plugin (/bwrap command, bwrap tool, terminal jail
-  # middleware), modeled after @codebam/dsh-bwrap.
-  bwrapPlugin = pkgs.runCommand "bwrap" { } ''
-    mkdir -p $out
-    cp ${./hermes-bwrap/plugin.yaml} $out/plugin.yaml
-    cp ${./hermes-bwrap/__init__.py} $out/__init__.py
-    cp ${./hermes-bwrap/bwrap.py} $out/bwrap.py
+  # Official Bubblewrap terminal backend plugin (Linux): confines terminal,
+  # execute_code, and file tools when a profile selects
+  # `terminal.backend: bubblewrap`.
+  bubblewrapPlugin = pkgs.runCommand "bubblewrap" { } ''
+    cp -r ${hermesOfficialPlugins}/bubblewrap $out
   '';
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
@@ -225,6 +223,65 @@ let
       fi
     '';
   };
+
+  # Declarative `sandbox` profile (`~/.hermes/profiles/sandbox/`): mirrors the
+  # primary profile's providers, models, MCP servers, delegation routes, and
+  # Nix-managed plugins, but selects the official `bubblewrap` terminal backend
+  # so the primary profile stays unconfined (`local`) while sandboxed runs are
+  # one profile switch away (`hermes -p sandbox` or the Desktop/Webapp switcher).
+  # Deliberately omits `.managed` so per-profile tweaks (`profile`, `cwd`,
+  # `binds`) can be adjusted with `hermes -p sandbox config set ...` and survive
+  # subsequent rebuilds.
+  sandboxProfileSync = pkgs.writeShellApplication {
+    name = "hermes-sandbox-profile-sync";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnugrep
+      yq-go
+    ];
+    text = ''
+      umask 077
+      base_home=${lib.escapeShellArg hermesHome}
+      base_cfg="$base_home/config.yaml"
+      base_env="$base_home/.env"
+      pdir="$base_home/profiles/sandbox"
+
+      [ -f "$base_cfg" ] || exit 0
+
+      mkdir -p "$pdir"/{memories,sessions,skills,skins,logs,plans,workspace,cron,home,plugins}
+      chmod 700 "$pdir"
+
+      rm -f "$pdir"/plugins/nix-managed-*
+      ln -sfn ${lib.escapeShellArg "${googlePlugin}"} "$pdir/plugins/nix-managed-google"
+      ln -sfn ${lib.escapeShellArg "${bubblewrapPlugin}"} "$pdir/plugins/nix-managed-bubblewrap"
+      ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
+
+      if [ -f "$base_env" ]; then
+        tmp_env=$(mktemp "$pdir/.env.XXXXXX")
+        grep -v '^TELEGRAM_' "$base_env" > "$tmp_env" || true
+        chmod 600 "$tmp_env"
+        mv "$tmp_env" "$pdir/.env"
+      fi
+
+      tmp_cfg=$(mktemp "$pdir/config.yaml.XXXXXX")
+      if [ -f "$pdir/config.yaml" ]; then
+        # shellcheck disable=SC2016
+        yq eval-all '
+          select(fileIndex == 0) as $base |
+          select(fileIndex == 1) as $cur |
+          $base
+          | .terminal = ($base.terminal * ($cur.terminal // {}))
+          | .terminal.backend = ($cur.terminal.backend // "bubblewrap")
+          | .plugins.entries.bubblewrap = ($base.plugins.entries.bubblewrap * ($cur.plugins.entries.bubblewrap // {}))
+          | .webapp.enabled = false
+        ' "$base_cfg" "$pdir/config.yaml" > "$tmp_cfg"
+      else
+        yq '.terminal.backend = "bubblewrap" | .webapp.enabled = false' "$base_cfg" > "$tmp_cfg"
+      fi
+      chmod 600 "$tmp_cfg"
+      mv "$tmp_cfg" "$pdir/config.yaml"
+    '';
+  };
 in
 {
   # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
@@ -238,10 +295,13 @@ in
     package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
       version = "1.0.0";
     };
-    extraPackages = [ pkgs.bubblewrap ];
+    extraPackages = [
+      pkgs.bubblewrap
+      pkgs.util-linux
+    ];
     extraPlugins = [
       googlePlugin
-      bwrapPlugin
+      bubblewrapPlugin
       advancedDelegationPlugin
     ];
     environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
@@ -360,8 +420,21 @@ in
       approvals.mode = "off";
       # Allowlist above is the whole access policy: drop unknown DMs silently.
       unauthorized_dm_behavior = "ignore";
+      # Primary profile stays unconfined (`local`); sandboxed work uses the
+      # declarative `sandbox` profile (`hermes -p sandbox`) backed by the
+      # official `bubblewrap` plugin.
       terminal = {
+        backend = "local";
         cwd = ".";
+      };
+      # Sensible NixOS defaults for the official `bubblewrap` plugin (raised
+      # above the upstream 256 MB / 30 s defaults that kill nix/node/cargo).
+      # Inactive while `terminal.backend = "local"`; inherited by `sandbox`.
+      plugins.entries.bubblewrap.settings = {
+        profile = "workspace";
+        memory_mb = 4096;
+        cpu_seconds = 600;
+        max_procs = 256;
       };
       # Hide unwanted bundled skills from the system prompt and skill tools
       # so upstream skill syncs do not re-expose them.
@@ -415,24 +488,38 @@ in
     packages = lib.optionals isDesktop [ skillsBackup ];
 
     activation = {
-      # Hermes user plugins are opt-in: ensure "bwrap" and "advanced-delegation"
-      # are listed in plugins.enabled after hermesAgentSetup merges config.yaml
-      # without clobbering other user-enabled plugins. Also prune retired memory
-      # keys (the old native agent-memory provider and 127.0.0.1:7979 MCP entry)
-      # that survive the add/override-only config merge.
-      hermesBwrapEnable = lib.mkIf hasHermes (
+      # Hermes user plugins are opt-in: ensure "bubblewrap" and
+      # "advanced-delegation" are listed in plugins.enabled (and drop the
+      # retired custom "bwrap" plugin) after hermesAgentSetup merges
+      # config.yaml without clobbering other user-enabled plugins. Also prune
+      # retired memory keys that survive the add/override-only config merge.
+      hermesPluginsEnable = lib.mkIf hasHermes (
         lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
           cfg="$HOME/.hermes/config.yaml"
           if [ -f "$cfg" ]; then
             run ${pkgs.yq-go}/bin/yq -i '
               .plugins.enabled = ((.plugins.enabled // [])
-                | if any_c(. == "bwrap") then . else . + ["bwrap"] end
+                | map(select(. != "bwrap"))
+                | if any_c(. == "bubblewrap") then . else . + ["bubblewrap"] end
                 | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
             ' "$cfg"
           fi
         ''
+      );
+
+      hermesSandboxProfile = lib.mkIf hasHermes (
+        lib.hm.dag.entryAfter
+          [
+            "writeBoundary"
+            "hermesAgentSetup"
+            "hermesPluginsEnable"
+            "hermesGeminiPostpaid"
+          ]
+          ''
+            run ${lib.getExe sandboxProfileSync}
+          ''
       );
 
       hermesLegacySkillsCleanup = lib.mkIf hasHermes (
