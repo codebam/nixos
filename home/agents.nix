@@ -2204,14 +2204,14 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 245760; # 256k ctx less 16k output headroom
+            contextWindow = 114688; # 128k ctx less 16k output headroom
             id = "qwen4-35b-a3b-rocmfp3";
             input = [
               "text"
               "image"
             ];
-            maxTokens = 131072;
-            name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 256k)";
+            maxTokens = 65536;
+            name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 128k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2225,14 +2225,14 @@ let
           }
           {
             _launch = true;
-            contextWindow = 114688; # 128k ctx less 16k output headroom
+            contextWindow = 49152; # 64k ctx less 16k output headroom
             id = "qwen4-35b-a3b-rocmfp4-fast";
             input = [
               "text"
               "image"
             ];
-            maxTokens = 65536;
-            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 128k)";
+            maxTokens = 32768;
+            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 64k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2769,9 +2769,9 @@ let
           reasoning: high
           models:
             - id: qwen4-35b-a3b-rocmfp3
-              name: Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 256k)
-              contextWindow: 245760
-              maxTokens: 131072
+              name: Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 128k)
+              contextWindow: 114688
+              maxTokens: 65536
               input:
                 - text
                 - image
@@ -2781,9 +2781,9 @@ let
                 high: high
                 xhigh: xhigh
             - id: qwen4-35b-a3b-rocmfp4-fast
-              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 128k)
-              contextWindow: 114688
-              maxTokens: 65536
+              name: Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 64k)
+              contextWindow: 49152
+              maxTokens: 32768
               input:
                 - text
                 - image
@@ -4127,13 +4127,13 @@ in
             };
             models = {
               "qwen4-35b-a3b-rocmfp3" = {
-                name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 256k)";
+                name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 128k)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 245760;
-                  output = 131072;
+                  context = 114688;
+                  output = 65536;
                 };
                 modalities = {
                   input = [
@@ -4144,13 +4144,13 @@ in
                 };
               };
               "qwen4-35b-a3b-rocmfp4-fast" = {
-                name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 128k)";
+                name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 64k)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 114688;
-                  output = 65536;
+                  context = 49152;
+                  output = 32768;
                 };
                 modalities = {
                   input = [
