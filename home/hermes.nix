@@ -43,9 +43,9 @@ let
     + viewportGuidance;
 in
 {
-  # Interactive Hermes CLI runs on both nixos-desktop and nixos-server; the
-  # Telegram bot gateway runs on nixos-server only (outbound long polling) so
-  # only one instance polls Telegram and it stays online 24/7.
+  # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
+  # nixos-server; Telegram long-polling runs on nixos-server only (desktop's
+  # hermes-env omits TELEGRAM_BOT_TOKEN).
   services.hermes-agent = lib.mkIf hasHermes {
     enable = true;
     # Upstream's nix/packages.nix omits `version`, leaving the install stamp at
@@ -87,14 +87,15 @@ in
       TELEGRAM_HOME_CHANNEL = "69148517";
       TELEGRAM_HOME_CHANNEL_NAME = "Sean";
     };
-    gateway.enable = isServer;
-    backend = {
-      mode = "dashboard";
-      host = "127.0.0.1";
-      port = 9119;
-    };
+    gateway.enable = true;
+    backend.mode = "none";
 
     settings = {
+      webapp = {
+        enabled = true;
+        host = "127.0.0.1";
+        port = 9119;
+      };
       model = {
         base_url = "";
         default = "gemini-4-neon";
