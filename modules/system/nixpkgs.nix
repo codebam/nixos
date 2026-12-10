@@ -63,8 +63,10 @@
             # qwen4-amd-perf: adds Vulkan ggml_get_src_scale support & SCALE0_BYID
             # folding for ROCmFP4_FAST / Q6_0_ROCMFPX, Q6_0_ROCMFPX / Q3_0_ROCMFPX
             # mul_mat_vecq integer dot product, pure-ALU SWAR fp3 decode, fused
-            # Q4_0_ROCMFP4_FAST & Q3_0_ROCMFPX MOE_UP_GATE_GLU, Q3_0_ROCMFPX
-            # coopmat1 int8 MUL_MAT_ID (mul_mmq_cm1), #33710 SIGMOID->SCALE->HC_POST
+            # Q4_0_ROCMFP4_FAST / Q4_0_ROCMFP4 / Q3_0_ROCMFPX MOE_UP_GATE_GLU,
+            # Q4_0_ROCMFP4 & Q3_0_ROCMFPX coopmat1 int8 MUL_MAT_ID (mul_mmq_cm1),
+            # Qwen4 decode micro-op fusions (MUL_MAT_SCALE, RMS_NORM_SCALE,
+            # MUL_MAT_ID_MUL w/ src_scale, SIGMOID_MUL), #33710 SIGMOID->SCALE->HC_POST
             # fusion, #30738 q4_0 KV FA transpose, plus RDNA3 Qwen4 kernels
             # (LIGHTNING_INDEXER decode + KHR_coopmat WMMA, vectorized TOP_K_MASK,
             # radix-select large-k TOP_K, and GQA sparse FA prefill). Override
@@ -80,8 +82,8 @@
                   src = prev.fetchFromGitHub {
                     owner = "codebam";
                     repo = "ROCmFPX";
-                    rev = "fd22737666ceab87662871ea900a724cf1f917af";
-                    hash = "sha256-wmEIKWk0UQyEYvVzEDSOkDib7sbZIpiLItC3g0WG4d4=";
+                    rev = "2af377e1ffbf0e137b66ffd62b309928ef9e55ac";
+                    hash = "sha256-tw4+qji+sIFo22u6yM9MCjSh3zAyf9lWjYIqt7Hb6ro=";
                   };
                   npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
                   # Upstream b12843 (base of HarshaVardhan3002/ROCmFPX) fails
