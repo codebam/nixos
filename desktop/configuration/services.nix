@@ -1195,13 +1195,6 @@ in
           ubatch-size = 512
           load-on-startup = false
 
-          [qwen4-35b-a3b-uncensored-iq2xxs]
-          model = /games/models/ROCmFPX/Qwen4-35B-A3B-IQ2_XXS_ROCMIQ.gguf
-          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
-          ctx-size = 786432
-          parallel = 2
-          load-on-startup = false
-
           [qwen4-35b-a3b-gsq-rco]
           model = ${gsqRcoDir}/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
