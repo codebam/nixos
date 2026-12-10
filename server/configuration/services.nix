@@ -69,19 +69,18 @@
                 proxy_read_timeout 3600s;
               '';
             };
-            # Local Hermes dashboard user service (home/hermes.nix), served
-            # under /hermes/ using Hermes's native X-Forwarded-Prefix support.
+            # Local Hermes Webapp gateway (home/hermes.nix), served under
+            # /hermes/ with webapp.public_url + basic_auth (hermes-env).
             "= /hermes".return = "301 /hermes/";
             "/hermes/" = {
               proxyPass = "http://127.0.0.1:9119/";
               proxyWebsockets = true;
               extraConfig = ''
-                proxy_set_header Host 127.0.0.1:9119;
-                proxy_set_header Origin http://127.0.0.1:9119;
+                proxy_set_header Host $host;
                 proxy_set_header X-Forwarded-Prefix /hermes;
                 proxy_set_header X-Real-IP $remote_addr;
                 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_set_header X-Forwarded-Proto https;
                 proxy_buffering off;
                 proxy_cache off;
                 proxy_read_timeout 3600s;

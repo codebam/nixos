@@ -95,6 +95,7 @@ in
         enabled = true;
         host = "127.0.0.1";
         port = 9119;
+        public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
       };
       model = {
         base_url = "";
