@@ -407,8 +407,8 @@ in
       };
       model = {
         base_url = "";
-        default = "gemini-4-neon";
-        provider = "google-ai-ultra";
+        default = "muse-ember-1.1-free";
+        provider = "opencode-go";
       };
       agent = {
         environment_hint = agentGuidance;
