@@ -1221,6 +1221,23 @@ in
           ctx-size = 1048576
           parallel = 4
           load-on-startup = false
+
+          # Nanbeige4.3-3B (Looped Transformer, 44 effective layers) paired with
+          # its official DFlash2 block-diffusion draft (block_size = 8 -> n-max = 7;
+          # llama-server defaults to 3). Q8_0 KV cache on both target and draft
+          # fits 128k ctx in ~20.7 GiB VRAM (~3.9 GiB headroom on the 7900 XTX).
+          [nanbeige4.3-3b-dflash2]
+          model = /games/models/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf
+          model-draft = /games/models/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+          spec-type = draft-dflash2
+          spec-draft-n-max = 7
+          n-gpu-layers-draft = 999
+          cache-type-k = q8_0
+          cache-type-v = q8_0
+          cache-type-k-draft = q8_0
+          cache-type-v-draft = q8_0
+          ctx-size = 131072
+          load-on-startup = false
         '';
 
         # Export HF_TOKEN from sops before exec'ing llama-server so gated repos

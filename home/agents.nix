@@ -2307,6 +2307,15 @@ let
               max = "xhigh";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 114688; # 128k ctx less 16k output headroom
+            id = "nanbeige4.3-3b-dflash2";
+            input = [ "text" ];
+            maxTokens = 65536;
+            name = "Nanbeige4.3 3B (Q8_0 + DFlash2, 128k)";
+            reasoning = true;
+          }
         ];
       };
 
@@ -2810,6 +2819,12 @@ let
                 low: low
                 high: high
                 xhigh: xhigh
+            - id: nanbeige4.3-3b-dflash2
+              name: Nanbeige4.3 3B (Q8_0 + DFlash2, 128k)
+              contextWindow: 114688
+              maxTokens: 65536
+              input:
+                - text
         # DeepSeek V4.1 Flash (OpenCode model id `deepseek-flash`) is served by
         # OpenCode Go but is not in pi-ai's bundled `opencode-go` catalog
         # (1.8.0), and a hand-declared model cannot be appended to that route:
@@ -4181,6 +4196,20 @@ in
                     "text"
                     "image"
                   ];
+                  output = [ "text" ];
+                };
+              };
+              "nanbeige4.3-3b-dflash2" = {
+                name = "Nanbeige4.3 3B (Q8_0 + DFlash2, 128k)";
+                attachment = false;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 114688;
+                  output = 65536;
+                };
+                modalities = {
+                  input = [ "text" ];
                   output = [ "text" ];
                 };
               };
