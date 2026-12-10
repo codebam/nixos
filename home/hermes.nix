@@ -123,9 +123,11 @@ in
         search_backend = if isDesktop then "searxng" else "tavily";
         extract_backend = "tavily";
       };
+      # Shared durable memory lives in the XERJ MCP server (`xerj_memory_*`),
+      # so disable Hermes's built-in MEMORY.md / USER.md stores.
       memory = {
-        memory_enabled = true;
-        user_profile_enabled = true;
+        memory_enabled = false;
+        user_profile_enabled = false;
       };
       openrouter.min_coding_score = 0.65;
       # Allowlist above is the whole access policy: drop unknown DMs silently.
@@ -142,13 +144,17 @@ in
 
   # Hermes user plugins are opt-in: ensure "bwrap" is listed in plugins.enabled
   # after hermesAgentSetup merges config.yaml without clobbering other
-  # user-enabled plugins.
+  # user-enabled plugins. Also prune retired memory keys (the old native
+  # agent-memory provider and 127.0.0.1:7979 MCP entry) that survive the
+  # add/override-only config merge.
   home.activation.hermesBwrapEnable = lib.mkIf hasHermes (
     lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
       cfg="$HOME/.hermes/config.yaml"
       if [ -f "$cfg" ]; then
         run ${pkgs.yq-go}/bin/yq -i '
           .plugins.enabled = ((.plugins.enabled // []) | if any_c(. == "bwrap") then . else . + ["bwrap"] end)
+          | del(.memory.provider)
+          | del(.mcp_servers.memory)
         ' "$cfg"
       fi
     ''
