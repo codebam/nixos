@@ -282,6 +282,47 @@ let
       mv "$tmp_cfg" "$pdir/config.yaml"
     '';
   };
+
+  # Prebuilt cua-driver from hermes-agent's pm lockfile; upstream's pm-packages
+  # derivation only passes stdenv.cc.cc.lib to autoPatchelfHook, so add the
+  # X11/xkb runtime libraries cua-driver and libcua_driver_sdk.so link.
+  cuaDriver =
+    inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.pm-cua-driver.overrideAttrs
+      (old: {
+        buildInputs = (old.buildInputs or [ ]) ++ [
+          pkgs.libx11
+          pkgs.libxi
+          pkgs.libxkbcommon
+        ];
+      });
+
+  # Bot Desktop (`hermes computer-use screen`): TigerVNC Xvnc + Xfce core
+  # (deliberately not xfce4-session/screensaver/power-manager, which lock or
+  # prompt a headless screen), the X11/D-Bus/shell utilities launcher.sh execs
+  # under the gateway unit's minimal PATH, xfconf for D-Bus settings activation,
+  # basic dark theme/icon assets, and cua-driver for `computer_use`.
+  botScreenPackages = with pkgs; [
+    tigervnc
+    xfwm4
+    xfce4-panel
+    xfdesktop
+    xfce4-settings
+    xfce4-terminal
+    xfconf
+    dbus
+    xauth
+    xdpyinfo
+    setxkbmap
+    xprop
+    xsetroot
+    xset
+    gnused
+    gnugrep
+    adwaita-icon-theme
+    hicolor-icon-theme
+    gnome-themes-extra
+    cuaDriver
+  ];
 in
 {
   # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
@@ -298,7 +339,8 @@ in
     extraPackages = [
       pkgs.bubblewrap
       pkgs.util-linux
-    ];
+    ]
+    ++ botScreenPackages;
     extraPlugins = [
       googlePlugin
       bubblewrapPlugin

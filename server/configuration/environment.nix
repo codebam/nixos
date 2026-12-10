@@ -6,11 +6,20 @@
     fish.enable = true;
     nushell.enable = true;
     nix-ld.enable = true;
+    # Hermes Bot Desktop (home/hermes.nix) runs a headless Xfce screen under
+    # Xvnc + dbus-run-session; register xfconf's D-Bus service and SVG icon
+    # loader so GTK3/Xfce components activate and render icons cleanly.
+    xfconf.enable = true;
+    gdk-pixbuf.modulePackages = [ pkgs.librsvg ];
     # OpenSSH 10 aborts when an included client config file is owned by someone
     # other than root or the caller, which breaks ssh inside dsh's bwrap
     # sandbox (see modules/programs/default.nix).
     ssh.systemd-ssh-proxy.enable = false;
   };
+
+  # System-wide DejaVu fonts for Hermes Bot Desktop (launcher.sh sets a
+  # per-profile XDG_CONFIG_HOME and configures DejaVu Sans / DejaVu Sans Mono).
+  fonts.packages = [ pkgs.dejavu_fonts ];
 
   environment = {
     shells = [ pkgs.nushell ];
