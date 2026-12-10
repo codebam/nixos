@@ -79,7 +79,7 @@
     nixpkgs-hermes.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
 
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent/8c402791620a14a100eb98be30aef4413dbd38e8";
+      url = "github:NousResearch/hermes-agent/main";
       inputs.nixpkgs.follows = "nixpkgs-hermes";
     };
   };
