@@ -2204,14 +2204,14 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 114688; # 128k ctx less 16k output headroom
+            contextWindow = 180224; # 192k ctx less 16k output headroom
             id = "qwen4-35b-a3b-rocmfp3";
             input = [
               "text"
               "image"
             ];
             maxTokens = 65536;
-            name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 128k)";
+            name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 192k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2769,8 +2769,8 @@ let
           reasoning: high
           models:
             - id: qwen4-35b-a3b-rocmfp3
-              name: Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 128k)
-              contextWindow: 114688
+              name: Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 192k)
+              contextWindow: 180224
               maxTokens: 65536
               input:
                 - text
@@ -4127,12 +4127,12 @@ in
             };
             models = {
               "qwen4-35b-a3b-rocmfp3" = {
-                name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 128k)";
+                name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 192k)";
                 attachment = true;
                 reasoning = true;
                 tool_call = true;
                 limit = {
-                  context = 114688;
+                  context = 180224;
                   output = 65536;
                 };
                 modalities = {
