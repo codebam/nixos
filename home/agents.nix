@@ -2107,7 +2107,6 @@ let
     # an unsupported value.
     modelThinkingLevels."llama-cpp/qwen4-35b-a3b-rocmfp3" = "high";
     modelThinkingLevels."llama-cpp/qwen4-35b-a3b-rocmfp4-fast" = "high";
-    modelThinkingLevels."llama-cpp/qwen4-35b-a3b" = "high";
     # Pi has no permission system, so this is the one guardrail it offers:
     # never load a project's own settings, resources, or extensions without an
     # explicit `/trust`.
@@ -2247,27 +2246,6 @@ let
           }
           {
             _launch = true;
-            contextWindow = 245760; # 256k ctx less 16k output headroom
-            id = "qwen4-35b-a3b";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 131072;
-            name = "Qwen4 35B-A3B (UD-Q3_K_XL, 256k)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
             contextWindow = 114688; # 128k ctx less 16k output headroom
             id = "qwen4-35b-a3b-abliterated";
             input = [
@@ -2318,101 +2296,6 @@ let
             ];
             maxTokens = 131072;
             name = "Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-        ];
-      };
-
-      # Local ExLlamaV3 ROCm server (desktop/configuration/services.nix, port
-      # 3953, mutually exclusive with llama-cpp.service on the 7900 XTX).
-      # 192k paged Q5 KV (24GB, 1 slot) or 640k paged Q4 KV (16GB, 4 slots).
-      "exl3" = {
-        api = "openai-completions";
-        apiKey = "$LLAMA_API_KEY";
-        baseUrl = "http://127.0.0.1:3953/v1";
-        models = [
-          {
-            _launch = true;
-            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 128k)
-            id = "qwen4-35b-a3b-exl3-24gb";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 131072;
-            name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 128k)
-            id = "qwen4-35b-a3b-exl3-16gb";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 131072;
-            name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 196608; # 192k paged Q5 KV pool (output cap 128k)
-            id = "cyber-frost-35b-exl3-24gb";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 131072;
-            name = "Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 655360; # 640k shared paged Q4 KV pool (output cap 128k)
-            id = "cyber-frost-35b-exl3-16gb";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 131072;
-            name = "Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
@@ -2891,18 +2774,6 @@ let
                 low: low
                 high: high
                 xhigh: xhigh
-            - id: qwen4-35b-a3b
-              name: Qwen4 35B-A3B (UD-Q3_K_XL, 256k)
-              contextWindow: 245760
-              maxTokens: 131072
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: off
-                low: low
-                high: high
-                xhigh: xhigh
             - id: qwen4-35b-a3b-abliterated
               name: Qwen4 35B-A3B Abliterated (ROCmFP4-STRIX_LEAN, 128k)
               contextWindow: 114688
@@ -2930,61 +2801,6 @@ let
             - id: qwen4-35b-a3b-gsq-rco-iq2s
               name: Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)
               contextWindow: 262144
-              maxTokens: 131072
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: off
-                low: low
-                high: high
-                xhigh: xhigh
-        exl3:
-          displayName: ExLlamaV3 (ROCm)
-          api: openai-completions
-          baseURL: http://127.0.0.1:3953/v1
-          apiKeyEnv: LLAMA_API_KEY
-          reasoning: high
-          models:
-            - id: qwen4-35b-a3b-exl3-24gb
-              name: Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)
-              contextWindow: 196608
-              maxTokens: 131072
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: off
-                low: low
-                high: high
-                xhigh: xhigh
-            - id: qwen4-35b-a3b-exl3-16gb
-              name: Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)
-              contextWindow: 655360
-              maxTokens: 131072
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: off
-                low: low
-                high: high
-                xhigh: xhigh
-            - id: cyber-frost-35b-exl3-24gb
-              name: Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)
-              contextWindow: 196608
-              maxTokens: 131072
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: off
-                low: low
-                high: high
-                xhigh: xhigh
-            - id: cyber-frost-35b-exl3-16gb
-              name: Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)
-              contextWindow: 655360
               maxTokens: 131072
               input:
                 - text
@@ -3491,7 +3307,6 @@ let
     );
 
     llama-cpp = projectPiProviderModels piModels.providers.llama-cpp.models;
-    exl3 = projectPiProviderModels piModels.providers.exl3.models;
     ollama = projectPiProviderModels piModels.providers.ollama.models;
   };
 
@@ -3548,17 +3363,6 @@ let
     };
   }
   // lib.optionalAttrs isDesktop {
-    exl3 = {
-      name = "EXL3 (Local)";
-      api = piModels.providers.exl3.baseUrl;
-      key_env = "LLAMA_API_KEY";
-      transport = "chat_completions";
-      discover_models = false;
-      request_timeout_seconds = 900;
-      stale_timeout_seconds = 900;
-      models = hermesProviderModels.exl3;
-    };
-
     ollama = {
       name = "Ollama (Local)";
       api = piModels.providers.ollama.baseUrl;
@@ -4329,23 +4133,6 @@ in
                   output = [ "text" ];
                 };
               };
-              "qwen4-35b-a3b" = {
-                name = "Qwen4 35B-A3B (UD-Q3_K_XL, 256k)";
-                attachment = true;
-                reasoning = true;
-                tool_call = true;
-                limit = {
-                  context = 245760;
-                  output = 131072;
-                };
-                modalities = {
-                  input = [
-                    "text"
-                    "image"
-                  ];
-                  output = [ "text" ];
-                };
-              };
               "qwen4-35b-a3b-abliterated" = {
                 name = "Qwen4 35B-A3B Abliterated (ROCmFP4-STRIX_LEAN, 128k)";
                 attachment = true;
@@ -4387,84 +4174,6 @@ in
                 tool_call = true;
                 limit = {
                   context = 262144;
-                  output = 131072;
-                };
-                modalities = {
-                  input = [
-                    "text"
-                    "image"
-                  ];
-                  output = [ "text" ];
-                };
-              };
-            };
-          };
-          exl3 = {
-            npm = "@ai-sdk/openai-compatible";
-            name = "ExLlamaV3 (local ROCm)";
-            options = {
-              baseURL = "http://127.0.0.1:3953/v1";
-              apiKey = "{env:LLAMA_API_KEY}";
-            };
-            models = {
-              "qwen4-35b-a3b-exl3-24gb" = {
-                name = "Qwen4 35B-A3B EXL3-24GB (4.0bpw, 192k Q5)";
-                attachment = true;
-                reasoning = true;
-                tool_call = true;
-                limit = {
-                  context = 196608;
-                  output = 131072;
-                };
-                modalities = {
-                  input = [
-                    "text"
-                    "image"
-                  ];
-                  output = [ "text" ];
-                };
-              };
-              "qwen4-35b-a3b-exl3-16gb" = {
-                name = "Qwen4 35B-A3B EXL3-16GB (2.67bpw, 640k x4)";
-                attachment = true;
-                reasoning = true;
-                tool_call = true;
-                limit = {
-                  context = 655360;
-                  output = 131072;
-                };
-                modalities = {
-                  input = [
-                    "text"
-                    "image"
-                  ];
-                  output = [ "text" ];
-                };
-              };
-              "cyber-frost-35b-exl3-24gb" = {
-                name = "Cyber-Frost 35B EXL3-24GB (4.0bpw, 192k Q5)";
-                attachment = true;
-                reasoning = true;
-                tool_call = true;
-                limit = {
-                  context = 196608;
-                  output = 131072;
-                };
-                modalities = {
-                  input = [
-                    "text"
-                    "image"
-                  ];
-                  output = [ "text" ];
-                };
-              };
-              "cyber-frost-35b-exl3-16gb" = {
-                name = "Cyber-Frost 35B EXL3-16GB (2.67bpw, 640k x4)";
-                attachment = true;
-                reasoning = true;
-                tool_call = true;
-                limit = {
-                  context = 655360;
                   output = 131072;
                 };
                 modalities = {

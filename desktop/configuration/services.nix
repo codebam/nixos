@@ -1184,10 +1184,6 @@ in
           ubatch-size = 512
           load-on-startup = false
 
-          [qwen4-35b-a3b]
-          hf-repo = unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL
-          load-on-startup = false
-
           [qwen4-35b-a3b-abliterated]
           model = /games/models/ROCmFPX/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
