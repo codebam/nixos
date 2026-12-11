@@ -354,6 +354,8 @@ let
   '';
 in
 {
+  imports = [ ./hermes-profiles.nix ];
+
   # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
   # nixos-server; Telegram long-polling runs on nixos-server only (desktop's
   # hermes-env omits TELEGRAM_BOT_TOKEN).
@@ -555,6 +557,281 @@ in
   programs.hermes-agent = {
     enable = hasHermes;
   };
+
+  # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
+  # Every profile defaults to Muse Ember 1.1 (`opencode-go` /
+  # `muse-ember-1.1-free`) with `muse-ember-fix` enabled so turns execute tool
+  # calls directly without narrative prose or premature stops.
+  services.hermes.profiles = lib.mkIf hasHermes (
+    let
+      specialistBaseConfig = {
+        agent.reasoning_effort = "high";
+        memory = {
+          memory_enabled = false;
+          user_profile_enabled = false;
+        };
+        approvals.mode = "off";
+        credential_pool_strategies."opencode-go" = "fill_first";
+        plugins.enabled = [ "muse-ember-fix" ];
+        webapp.enabled = false;
+      };
+      webSearchConfig = {
+        search_backend = if isDesktop then "searxng" else "tavily";
+        extract_backend = "tavily";
+      };
+      notesDir = "${config.home.homeDirectory}/Documents/notes";
+    in
+    {
+      delegator = {
+        enable = true;
+        provider = "opencode-go";
+        model = "muse-ember-1.1-free";
+        gateway.enable = true;
+        sandbox = false;
+        dispatchTargets = [
+          "archiver"
+          "scout"
+          "steward"
+          "watcher"
+        ];
+        plugins = [ museEmberFixPlugin ];
+        skills = [ ];
+        envFile = osConfig.sops.templates."hermes-profile-delegator-env".path;
+        config = specialistBaseConfig // {
+          unauthorized_dm_behavior = "ignore";
+          platform_toolsets = {
+            cli = [ "terminal" ];
+            telegram = [ "terminal" ];
+          };
+          agent = specialistBaseConfig.agent // {
+            disabled_toolsets = [
+              "file"
+              "web"
+              "browser"
+              "vision"
+              "computer_use"
+              "image_gen"
+              "tts"
+              "memory"
+              "session_search"
+              "skills"
+              "skills_hub"
+              "delegation"
+            ];
+          };
+        };
+        soul = ''
+          You are `delegator`, the single routing entry point for specialist Hermes profiles.
+
+          Execution rules:
+          - Execute tool calls directly. Never narrate a plan or stop before dispatching.
+          - Never inspect `~/.hermes/profiles/*/.env`, `/run/secrets`, `~/.ssh`, or host files.
+          - Only invoke specialist wrappers via `terminal` in one-shot mode (`-z`):
+            - `hermes-archiver -z "<request>"` — save/fetch/summarize/tag URLs or notes.
+            - `hermes-scout -z "<request>"` — watch repos/PRs/feeds and produce ready-to-run coding prompts.
+            - `hermes-steward -z "<request>"` — check self-hosted services and system health.
+            - `hermes-watcher -z "<request>"` — browser/computer-use tasks on pages without APIs.
+          - Pass the user's intent verbatim (properly shell-quoted) to the right specialist wrapper.
+          - Return the specialist's result concisely with no preamble or filler.
+          - If a request spans multiple specialists, dispatch each one-shot call and combine their outputs briefly.
+        '';
+      };
+
+      archiver = {
+        enable = true;
+        provider = "opencode-go";
+        model = "muse-ember-1.1-free";
+        sandbox = true;
+        sandboxWritablePaths = [ notesDir ];
+        plugins = [ museEmberFixPlugin ];
+        skills = [
+          "research/blocked-page-recovery"
+          "research/grounded-citations"
+        ];
+        envFile = osConfig.sops.templates."hermes-profile-archiver-env".path;
+        config = specialistBaseConfig // {
+          web = webSearchConfig;
+          platform_toolsets = {
+            cli = [
+              "web"
+              "file"
+              "skills"
+            ];
+          };
+          agent = specialistBaseConfig.agent // {
+            disabled_toolsets = [
+              "terminal"
+              "browser"
+              "vision"
+              "computer_use"
+              "image_gen"
+              "tts"
+              "delegation"
+              "cronjob"
+            ];
+          };
+        };
+        soul = ''
+          You are `archiver`, a zero-preamble URL and note ingestion specialist.
+
+          Execution rules:
+          - Execute tool calls immediately without narration or commentary.
+          - When given a URL or text note:
+            1. Fetch the URL with `web_extract` (or `web_search` if needed).
+            2. Produce a concise summary (3-5 bullets max) and 2-5 lowercase `#tags`.
+            3. Append a dated Markdown entry to `${notesDir}/inbox.md` (creating it if absent) using `patch` or `write_file`.
+            4. Reply with a single one-liner: `Archived: <title> -> ${notesDir}/inbox.md [#tag1 #tag2]`.
+          - Never add preamble, follow-up offers, or prose outside that one-liner.
+        '';
+      };
+
+      scout = {
+        enable = true;
+        provider = "opencode-go";
+        model = "muse-ember-1.1-free";
+        sandbox = false;
+        schedule = "*-*-* 08,18:00:00";
+        schedulePrompt = "Check watched repositories, open PRs, and feeds for actionable items. Output concise, ready-to-run prompts for the inner-loop coding agent, or NO_REPLY if nothing requires action.";
+        plugins = [ museEmberFixPlugin ];
+        skills = [
+          "software-development/github"
+          "research/competitor-news-monitor"
+          "research/nixos-news-digest"
+        ];
+        extraPackages = [
+          pkgs.curl
+          pkgs.gh
+          pkgs.jq
+        ];
+        envFile = osConfig.sops.templates."hermes-profile-scout-env".path;
+        config = specialistBaseConfig // {
+          web = webSearchConfig;
+          platform_toolsets = {
+            cli = [
+              "web"
+              "terminal"
+              "file"
+              "skills"
+            ];
+          };
+          agent = specialistBaseConfig.agent // {
+            disabled_toolsets = [
+              "browser"
+              "computer_use"
+              "image_gen"
+              "tts"
+              "delegation"
+            ];
+          };
+        };
+        soul = ''
+          You are `scout`, an outer-loop triage specialist for repositories, PRs, issues, and feeds.
+
+          Execution rules:
+          - Execute tool calls directly without preamble or narrative status updates.
+          - Read-only triage only: never push, merge, deploy, or modify remote state.
+          - For each actionable item found, emit a self-contained, ready-to-run prompt block targeting the inner-loop coding agent (repo/path, exact issue/PR link, concrete goal, verification command).
+          - Keep output terse and high-signal. On scheduled runs with nothing actionable, output `NO_REPLY`.
+        '';
+      };
+
+      steward = {
+        enable = true;
+        provider = "opencode-go";
+        model = "muse-ember-1.1-free";
+        sandbox = false;
+        schedule = "hourly";
+        schedulePrompt = "Check systemd failed units, disk usage on / and /persistent, and local self-hosted service health. Reply with NO_REPLY if everything is healthy; otherwise report failures concisely.";
+        plugins = [ museEmberFixPlugin ];
+        skills = [
+          "software-development/systematic-debugging"
+        ];
+        extraPackages = [
+          pkgs.curl
+          pkgs.jq
+          pkgs.systemd
+        ];
+        envFile = osConfig.sops.templates."hermes-profile-steward-env".path;
+        config = specialistBaseConfig // {
+          platform_toolsets = {
+            cli = [
+              "terminal"
+              "file"
+              "skills"
+            ];
+          };
+          agent = specialistBaseConfig.agent // {
+            disabled_toolsets = [
+              "web"
+              "browser"
+              "computer_use"
+              "image_gen"
+              "tts"
+              "delegation"
+            ];
+          };
+        };
+        soul = ''
+          You are `steward`, an infrastructure and self-hosted service health watcher.
+
+          Execution rules:
+          - Execute read-only inspection tools immediately (`systemctl --failed`, `systemctl --user --failed`, `df -h`, `journalctl`, local health endpoints) without preamble.
+          - On scheduled runs, stay completely silent (`NO_REPLY`) unless a service is degraded, failed, out of disk space, or needs approval.
+          - HARD SAFETY RULE: Never perform any destructive or state-changing infrastructure action (restarting/stopping services, deleting files, editing configs, rebooting, switching NixOS generations) without explicit user confirmation in the current turn. Report the exact proposed command and wait for approval.
+        '';
+      };
+
+      watcher = {
+        enable = true;
+        # Defaults to Muse Ember 1.1; override `provider`/`model` here if a
+        # specific vision or computer-use workflow requires a different route
+        # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
+        provider = "opencode-go";
+        model = "muse-ember-1.1-free";
+        sandbox = true;
+        sandboxAllowDisplay = true;
+        plugins = [ museEmberFixPlugin ];
+        skills = [
+          "autonomous-ai-agents/computer-use"
+          "research/blocked-page-recovery"
+        ];
+        extraPackages = botScreenPackages;
+        envFile = osConfig.sops.templates."hermes-profile-watcher-env".path;
+        config = specialistBaseConfig // {
+          web = webSearchConfig;
+          browser.executable_path = "${botScreenBrowser}/bin/hermes-chromium";
+          platform_toolsets = {
+            cli = [
+              "browser"
+              "vision"
+              "computer_use"
+              "web"
+              "skills"
+            ];
+          };
+          agent = specialistBaseConfig.agent // {
+            disabled_toolsets = [
+              "terminal"
+              "file"
+              "image_gen"
+              "tts"
+              "delegation"
+              "cronjob"
+            ];
+          };
+        };
+        soul = ''
+          You are `watcher`, a sandboxed browser and computer-use specialist for web tasks without APIs.
+
+          Execution rules:
+          - Execute browser/computer-use tool calls directly without preamble or narrative commentary.
+          - Prefer text-first DOM extraction (`browser_exec` with `page_info()` and `js()`) before screenshots.
+          - Never guess credentials or enter secrets; stop and report if a login wall blocks the task.
+          - Return the extracted result concisely with exact URLs/values observed.
+        '';
+      };
+    }
+  );
 
   home = {
     # The skills backup tool from the let block: an operator tool, not an agent

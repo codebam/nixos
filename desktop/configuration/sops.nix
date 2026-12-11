@@ -217,28 +217,94 @@
     # Only the first OpenCode Go subscription is exported: Hermes would seed
     # OPENCODE_GO_API_KEY_2 as a second pool credential, and that subscription
     # has ended. The secret stays mounted for dsh's explicit selection.
-    templates."hermes-env" = {
-      content = ''
-        OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
-        DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
-        QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
-        OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
-        NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
-        LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
-        GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
-        GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
-        TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
-        HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
-        HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
-        HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}
-      '';
-      owner = "codebam";
-      group = "users";
-      mode = "0400";
-      # Re-run Home Manager activation whenever hermes-env changes so
-      # hermesAgentSetup refreshes ~/.hermes/.env even when the HM
-      # generation store path itself did not change.
-      restartUnits = [ "home-manager-codebam.service" ];
+    templates = {
+      "hermes-env" = {
+        content = ''
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
+          QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
+          GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
+          GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
+          TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+          HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
+          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
+          HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+        # Re-run Home Manager activation whenever hermes-env changes so
+        # hermesAgentSetup refreshes ~/.hermes/.env even when the HM
+        # generation store path itself did not change.
+        restartUnits = [ "home-manager-codebam.service" ];
+      };
+
+      # Scoped per-profile .env templates for the declarative specialist profiles
+      # in home/hermes.nix (`services.hermes.profiles.<name>`). Symlinked at
+      # ~/.hermes/profiles/<name>/.env and loaded via systemd EnvironmentFile so
+      # secrets never enter /nix/store. Optional profile-specific keys are
+      # documented as comments until added to secrets/secrets.yaml so activation
+      # succeeds immediately with the existing opencode-go / tavily keys.
+      "hermes-profile-delegator-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          # Optional dedicated Telegram bot token for delegator (add
+          # `hermes-delegator-telegram-token` to secrets/secrets.yaml and
+          # declare it in sops.secrets before uncommenting):
+          # TELEGRAM_BOT_TOKEN=<placeholder:hermes-delegator-telegram-token>
+          # TELEGRAM_ALLOWED_USERS=69148517
+          # TELEGRAM_HOME_CHANNEL=69148517
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
+      "hermes-profile-archiver-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
+      "hermes-profile-scout-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+          # Optional read-only GitHub PAT for private repo/PR triage (no write/deploy scopes):
+          # GH_TOKEN=<placeholder:hermes-scout-gh-token>
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
+      "hermes-profile-steward-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          # Optional scoped alerting / monitoring credentials:
+          # STEWARD_ALERT_WEBHOOK=<placeholder:hermes-steward-alert-webhook>
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
+      "hermes-profile-watcher-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
     };
   };
 }
