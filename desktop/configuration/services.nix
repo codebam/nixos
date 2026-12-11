@@ -297,6 +297,10 @@ in
   # returns status 4. types.lines appends this to the module's own include.
   security.apparmor.includes."local/bin.transmission-daemon" = ''
     owner ${config.services.transmission.home}/.config/transmission-daemon/** rwk,
+    # Allow seeding OpenFace canonical .torrent symlink trees backed by
+    # /var/cache/llama-server without duplicating multi-GB GGUF weights.
+    /var/cache/llama-server/** r,
+    /home/codebam/Downloads/OpenFace/** rw,
   '';
 
   services = {
@@ -1016,7 +1020,7 @@ in
           jinja = true
 
           [qwen4-35b-a3b-rocmfp3]
-          model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP3.gguf
+          model = /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP3.gguf
           ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
           # Official blk.40.nextn MTP head (~21.34 GiB VRAM at 192k ctx, 2.64 GiB free).
@@ -1026,7 +1030,7 @@ in
           load-on-startup = true
 
           [qwen4-35b-a3b-rocmfp4-fast]
-          model = /games/models/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
+          model = /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
           ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
           # Official blk.40.nextn MTP head (~22.42 GiB est. VRAM at 104k ctx, ~1.56 GiB free).
@@ -1036,7 +1040,7 @@ in
           load-on-startup = false
 
           [qwen4-35b-a3b-abliterated]
-          model = /games/models/ROCmFPX/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf
+          model = /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf
           mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
           ctx-size = 131072
           ubatch-size = 512
@@ -1061,8 +1065,8 @@ in
           # llama-server defaults to 3). Q8_0 KV cache on both target and draft
           # fits 128k ctx in ~20.7 GiB VRAM (~3.9 GiB headroom on the 7900 XTX).
           [nanbeige4.3-3b-dflash2]
-          model = /games/models/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf
-          model-draft = /games/models/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
+          model = /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf
+          model-draft = /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
           spec-type = draft-dflash2
           spec-draft-n-max = 7
           n-gpu-layers-draft = 999
