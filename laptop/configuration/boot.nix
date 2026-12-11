@@ -5,10 +5,9 @@
     enable = true;
     fsType = "btrfs";
     devices = [ "/dev/mapper/crypted" ];
-    mountOptions = "defaults,compress=zstd";
+    mountOptions = "defaults,noatime,compress=zstd:1";
     extraAfter = [
       "cryptsetup.target"
-      "systemd-udev-settle.service"
       "dev-mapper-crypted.device"
     ];
     extraWants = [ "dev-mapper-crypted.device" ];

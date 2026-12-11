@@ -3,6 +3,10 @@ _:
 {
   networking = {
     hostName = "nixos-laptop";
+    # Overrides hardware-configuration.nix mkDefault true: networkd and
+    # NetworkManager are both enabled (modules/system/networking.nix), so let
+    # NetworkManager alone own per-connection DHCP instead of racing networkd.
+    useDHCP = false;
     # Client-only host; Tailscale Grants restrict non-admin users from reaching
     # this node, so keeping tailscale0 trusted preserves admin SSH/tools.
     firewall.trustedInterfaces = [ "tailscale0" ];
