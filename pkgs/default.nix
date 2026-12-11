@@ -141,6 +141,10 @@ rec {
   # at runtime rather than baked into the store.
   usplit = pkgs.callPackage ./usplit.nix { };
 
+  # OpenFace CLI (github:openface-ai/openface): deterministic BitTorrent v2
+  # archival, zero-copy HF cache seeding, and drop-in HF_ENDPOINT proxy.
+  openface = pkgs.callPackage ./openface.nix { };
+
   # Polarium Code desktop app. The vendor ships only an AppImage and gates the
   # download behind an account, so there is no URL to pin a hash against:
   # pkgs/polariumcode wraps the AppImage kept at ~/Downloads and extracts it to

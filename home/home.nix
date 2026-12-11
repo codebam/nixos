@@ -242,6 +242,9 @@ in
       # secrets, and home/agents.nix carries the no-install tooling rules in
       # every harness's instruction surface.
       cf
+      # OpenFace CLI (pkgs/openface.nix): deterministic BitTorrent v2 archival
+      # and zero-copy Hugging Face cache seeding for openface.co.
+      openface
       python3
     ];
 
