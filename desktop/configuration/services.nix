@@ -1088,7 +1088,7 @@ in
           spec-type = draft-mtp
           ctx-size = 196608
           ubatch-size = 512
-          load-on-startup = true
+          load-on-startup = false
 
           [qwen4-35b-a3b-rocmfp4-fast]
           model = /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
