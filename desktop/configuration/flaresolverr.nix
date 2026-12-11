@@ -41,6 +41,8 @@
         # A page that spins up tabs should not take the desktop with it.
         "--memory=2g"
         "--cpus=2"
+        "--pids-limit=512"
+        "--memory-swap=2g"
       ];
     };
   };

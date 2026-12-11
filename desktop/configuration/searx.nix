@@ -4,6 +4,8 @@
   # Loopback-only SearXNG. JSON API is on so agents can search without a
   # browser; there is no public vhost and the port is not in allowedTCPPorts.
   sops.templates."searx.env" = {
+    owner = "root";
+    mode = "0400";
     content = ''
       SEARX_SECRET_KEY=${config.sops.placeholder.searx-secret}
     '';
@@ -43,5 +45,10 @@
         ];
       };
     };
+  };
+
+  systemd.services.searx.serviceConfig = {
+    MemoryMax = "512M";
+    TasksMax = 256;
   };
 }

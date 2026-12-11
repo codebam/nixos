@@ -215,6 +215,7 @@ let
       triton
       fastapi
       uvicorn
+      httpx
       sse-starlette
       transformers
       jinja2

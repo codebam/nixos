@@ -41,7 +41,12 @@ in
   # session by itself, and the VT stays at a text login until
   # `startplasma-tty` is run.
   services = {
-    desktopManager.plasma6.enable = true;
+    desktopManager.plasma6 = {
+      enable = true;
+      # No Qt5/KF5 apps are installed in this flake; skipping Qt5 integration
+      # drops breeze.qt5, plasma-integration.qt5, and the KF5 KIO tree.
+      enableQt5Integration = false;
+    };
 
     # plasma6.nix sets these with mkDefault. Both are deliberate here: the
     # screen reader is off fleet-wide for closure reasons

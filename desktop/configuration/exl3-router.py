@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import json
 import os
+import secrets
 import signal
 import sys
 import time
@@ -61,6 +62,7 @@ class ModelManager:
         self._no_inflight = asyncio.Event()
         self._no_inflight.set()
         self._idle_task: asyncio.Task | None = None
+        self._preload_task: asyncio.Task | None = None
 
         self.http = httpx.AsyncClient(
             base_url=self.backend_url,
@@ -75,11 +77,14 @@ class ModelManager:
 
     def check_auth(self, request: Request) -> None:
         if not self.api_key:
-            return
+            raise HTTPException(status_code=503, detail="API key not configured")
         auth = request.headers.get("authorization", "")
-        if auth.startswith("Bearer ") and auth[7:] == self.api_key:
+        bearer = auth[7:] if auth.startswith("Bearer ") else ""
+        provided = request.headers.get("x-api-key", "")
+        key = self.api_key.encode("utf-8")
+        if bearer and secrets.compare_digest(bearer.encode("utf-8"), key):
             return
-        if request.headers.get("x-api-key") == self.api_key:
+        if provided and secrets.compare_digest(provided.encode("utf-8"), key):
             return
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
@@ -97,7 +102,7 @@ class ModelManager:
         if self.default_model and self.default_model in self.models:
             model_path = self.models[self.default_model].get("path")
             if not model_path or Path(model_path).is_dir():
-                asyncio.create_task(self._preload_default())
+                self._preload_task = asyncio.create_task(self._preload_default())
 
     async def _preload_default(self) -> None:
         assert self.default_model is not None
@@ -154,19 +159,21 @@ class ModelManager:
             await self._stop_proc()
             return {"status": "unloaded", "previous_model": prev}
 
-    async def ensure_loaded(self, model_id: str) -> None:
+    async def ensure_loaded(self, model_id: str, *, pin: bool = False) -> None:
         if model_id not in self.models:
             raise HTTPException(
                 status_code=404,
                 detail=f"Unknown model '{model_id}'. Available: {sorted(self.models.keys())}",
             )
 
-        if self.active_model == model_id and self._is_alive():
+        if not pin and self.active_model == model_id and self._is_alive():
             self.last_used = time.monotonic()
             return
 
         async with self._switch_lock:
             if self.active_model == model_id and self._is_alive():
+                if pin:
+                    self.acquire_inflight()
                 self.last_used = time.monotonic()
                 return
 
@@ -211,6 +218,8 @@ class ModelManager:
                 await self._wait_ready(proc, model_id)
                 self.active_model = model_id
                 self.last_used = time.monotonic()
+                if pin:
+                    self.acquire_inflight()
                 print(f" -- [router] Ready: {model_id}", flush=True)
             except Exception:
                 await self._stop_proc()
@@ -257,6 +266,12 @@ class ModelManager:
             self._idle_task.cancel()
             try:
                 await self._idle_task
+            except asyncio.CancelledError:
+                pass
+        if self._preload_task is not None:
+            self._preload_task.cancel()
+            try:
+                await self._preload_task
             except asyncio.CancelledError:
                 pass
         async with self._switch_lock:
@@ -359,7 +374,7 @@ def build_app(mgr: ModelManager, ui_html: str | None = None) -> FastAPI:
         if model_id is None:
             model_id = mgr.active_model or mgr.default_model or next(iter(mgr.models))
 
-        await mgr.ensure_loaded(model_id)
+        await mgr.ensure_loaded(model_id, pin=True)
 
         fwd_headers = {
             k: v
@@ -373,7 +388,6 @@ def build_app(mgr: ModelManager, ui_html: str | None = None) -> FastAPI:
         if request.url.query:
             path = f"{path}?{request.url.query}"
 
-        mgr.acquire_inflight()
         try:
             req = mgr.http.build_request(
                 method=request.method,
@@ -409,7 +423,7 @@ def build_app(mgr: ModelManager, ui_html: str | None = None) -> FastAPI:
         )
 
     @app.api_route(
-        "/{full_path:path}",
+        "/v1/{full_path:path}",
         methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
     )
     async def catch_all(full_path: str, request: Request):
@@ -422,7 +436,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="ExLlamaV3 subprocess model router")
     parser.add_argument("--config", required=True, help="JSON model registry file")
     parser.add_argument("--exl3-bin", required=True, help="Path to exl3-server binary")
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=3953)
     parser.add_argument("--backend-host", default="127.0.0.1")
     parser.add_argument("--backend-port", type=int, default=3954)

@@ -7,14 +7,16 @@ let
   wanInterfaces = ''{ "wlan0", "enp6s0" }'';
 in
 {
-  # Paired with the NAT and forwarding setup below, so kept here rather than in
-  # modules/system/sysctl.nix. rp_filter is relaxed because inbound service
-  # traffic is marked and policy-routed back out the interface it arrived on
-  # (see the vpn-bypass table), which strict reverse-path filtering would drop.
+  # Paired with the forwarding setup below, so kept here rather than in
+  # modules/system/sysctl.nix. rp_filter = 2 (loose): marked/policy-routed
+  # traffic (vpn-bypass replies, tailscale fwmark via tailscale-ivpn.nix,
+  # exit-node forwarding when the default route is wgivpn) has a source
+  # reachable via *some* interface but not necessarily the ingress one, so
+  # strict (1) drops it; loose accepts it while still dropping routeless sources.
   boot.kernel.sysctl = {
     "net.ipv4.ip_forward" = 1;
-    "net.ipv4.conf.all.rp_filter" = 0;
-    "net.ipv4.conf.default.rp_filter" = 0;
+    "net.ipv4.conf.all.rp_filter" = 2;
+    "net.ipv4.conf.default.rp_filter" = 2;
     # No ip_unprivileged_port_start override: the nginx unit runs as
     # User=nginx with AmbientCapabilities=CAP_NET_BIND_SERVICE, so it can bind
     # 80/443 without lowering the kernel-wide floor for every local user.
@@ -40,7 +42,7 @@ in
   networking = {
     # NAT used to exist for a dns0 interface that is gone. Do not re-enable
     # until something actually needs to be forwarded off this host.
-    # NTP servers live in ./services.nix (services.timesyncd.servers); setting
+    # NTP servers live in modules/system/time.nix (services.timesyncd.servers); setting
     # networking.timeServers here too was two sources for one truth.
     hostName = "nixos-desktop";
 
@@ -105,12 +107,11 @@ in
       #
       # An unused open port is still a hole: re-add a line when the service
       # behind it comes back, not before.
-      allowedTCPPorts = [
-        80 # nginx (plain HTTP only; no TLS vhost/ACME anymore)
-      ];
-      allowedUDPPorts = [
-        1900 # UPnP
-      ];
+      # No global TCP/UDP ports: nginx binds 127.0.0.1:80 (tailscale-serve
+      # and cloudflared both front it over loopback), and no UPnP daemon
+      # listens on 1900 (the SSDP reply rule below serves outbound upnpc only).
+      # Tailscale UDP 41641, Transmission peer port, and shared mDNS 5353 are
+      # opened by their respective modules.
       # Explicit tailnet allowlist instead of trustedInterfaces = [ "tailscale0" ]
       # so adding non-admin users to the tailnet cannot reach arbitrary local
       # listeners even if a Tailscale Grant is misconfigured. Per-user access

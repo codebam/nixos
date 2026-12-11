@@ -21,6 +21,16 @@
   };
 
   services.nginx.virtualHosts."tg.codebam.ca" = {
+    listen = [
+      {
+        addr = "127.0.0.1";
+        port = 80;
+      }
+      {
+        addr = "[::1]";
+        port = 80;
+      }
+    ];
     extraConfig = ''
       allow 127.0.0.1;
       allow ::1;
@@ -31,5 +41,10 @@
       "= /healthz".proxyPass = "http://127.0.0.1:3081";
       "/".return = "404";
     };
+  };
+
+  systemd.services.cloudflared-tunnel-hermes-telegram.serviceConfig = {
+    MemoryMax = "512M";
+    TasksMax = 128;
   };
 }

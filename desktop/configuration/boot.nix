@@ -109,10 +109,9 @@ in
     enable = true;
     fsType = "btrfs";
     devices = [ "/dev/mapper/crypted" ];
-    mountOptions = "defaults,compress=zstd";
+    mountOptions = "defaults,noatime,compress=zstd:1";
     extraAfter = [
       "cryptsetup.target"
-      "systemd-udev-settle.service"
       "dev-mapper-crypted.device"
     ];
     extraWants = [ "dev-mapper-crypted.device" ];
@@ -120,6 +119,9 @@ in
 
   boot = {
     lanzaboote.package = lzbtWithCachyosEac;
+    # 500 MiB ESP holds Lanzaboote UKIs (main + noCleanup) plus the CachyOS
+    # EAC copy outside lzbt GC; cap at 3 generations so switches cannot ENOSPC.
+    loader.systemd-boot.configurationLimit = 3;
     supportedFilesystems = [ "btrfs" ];
     # CachyOS rc kernel from chaotic-nyx (its NixOS module, imported in
     # flake.nix, supplies the overlay): desktop/gaming tuning and sched_ext
@@ -129,7 +131,7 @@ in
       "usbcore.autosuspend=-1"
       "amd_pstate=active"
       "amd_prefcore=enable"
-      "transparent_hugepage=always"
+      "transparent_hugepage=madvise"
       "split_lock_detect=off"
       "preempt=full"
     ];

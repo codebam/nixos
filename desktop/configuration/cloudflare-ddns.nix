@@ -39,6 +39,7 @@ in
 
     serviceConfig = {
       Type = "oneshot";
+      TimeoutStartSec = "5min";
       ExecStart = "${pkgs.python3}/bin/python ${./scripts/cloudflare-ddns.py}";
 
       # systemd reads the credential as root and hands it to the DynamicUser,

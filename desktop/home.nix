@@ -252,7 +252,8 @@ in
       };
       Timer = {
         OnStartupSec = "30s";
-        OnUnitActiveSec = "1min";
+        OnUnitActiveSec = "10min";
+        AccuracySec = "1min";
       };
       Install = {
         WantedBy = [ "timers.target" ];

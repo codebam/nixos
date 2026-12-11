@@ -11,7 +11,6 @@
     ./networking.nix
     ./nix.nix
     ./nix-serve.nix
-    ./nixpkgs.nix
     ./preservation.nix
     ./searx.nix
     ./programs.nix

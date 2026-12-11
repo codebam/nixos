@@ -50,18 +50,6 @@ in
           user = "llama-cpp";
           group = "llama-cpp";
         }
-        # ExLlamaV3 (ROCm) safetensors cache for exl3-server.service, owned by
-        # the same pinned llama-cpp UID/GID (590:590).
-        {
-          directory = "/var/cache/exl3-server";
-          user = "llama-cpp";
-          group = "llama-cpp";
-        }
-        {
-          directory = "/var/lib/acme";
-          user = "acme";
-          group = "nginx";
-        }
         # Easy Anti-Cheat Linux v2 installer copies its updatable binary to
         # /usr/local/bin/easyanticheat_eos and checks its own unit files in
         # /usr/lib/systemd/system to decide whether the service is installed.
@@ -128,7 +116,14 @@ in
             # sessions, memories, and skills. None of it is reproducible from
             # the flake; preserved so the history survives even though the
             # harness is no longer installed.
-            ".hermes"
+            {
+              directory = ".hermes";
+              mode = "0700";
+            }
+            {
+              directory = ".local/share/matrix-bridge";
+              mode = "0700";
+            }
             # The Calendar MCP stores OAuth tokens here; without persistence,
             # the root wipe requires authenticating again after every boot.
             {
@@ -169,10 +164,16 @@ in
             # This user's own Hermes data (API login, sessions, memories,
             # and skills), none of which is reproducible from the flake.
             # Preserved with the harness removed.
-            ".hermes"
+            {
+              directory = ".hermes";
+              mode = "0700";
+            }
             # `wrangler login` writes its OAuth token here. Without this the
             # login is undone by the next boot.
-            ".config/.wrangler"
+            {
+              directory = ".config/.wrangler";
+              mode = "0700";
+            }
           ];
         };
       };
@@ -180,12 +181,11 @@ in
   };
 
   # Ensure preserved system-user dirs stay owned by their pinned UIDs/GIDs
-  # (llama-cpp 590:590, navidrome 591:591), self-healing any prior dynamic-UID
-  # ownership drift.
+  # (llama-cpp 590:590, navidrome 591:591). Non-recursive `z` avoids walking
+  # ~34 GiB of GGUF/safetensors weights on every boot.
   systemd.tmpfiles.rules = [
-    "Z /var/cache/llama-server - llama-cpp llama-cpp -"
-    "Z /var/cache/exl3-server - llama-cpp llama-cpp -"
-    "Z /var/lib/llama-server - llama-cpp llama-cpp -"
-    "Z /var/lib/navidrome - navidrome navidrome -"
+    "z /var/cache/llama-server - llama-cpp llama-cpp -"
+    "z /var/lib/llama-server - llama-cpp llama-cpp -"
+    "z /var/lib/navidrome - navidrome navidrome -"
   ];
 }

@@ -42,7 +42,8 @@
     device = "/dev/disk/by-uuid/7d57a643-ac36-4e54-b873-0e19bd8a8645";
     fsType = "btrfs";
     options = [
-      "compress=zstd"
+      "noatime"
+      "discard=async"
       # Without this a missing/failing games disk drops the boot into an
       # emergency shell instead of just leaving /games unmounted.
       "nofail"

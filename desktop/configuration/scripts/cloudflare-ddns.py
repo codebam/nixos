@@ -19,6 +19,7 @@ Idempotent and quiet: it compares before it writes, so an unchanged address
 costs one API read and no writes.
 """
 
+import http.client
 import ipaddress
 import json
 import logging
@@ -69,7 +70,7 @@ def api(method, path, tok, body=None):
         detail = e.read().decode(errors="replace")[:300]
         log.error("%s %s -> HTTP %s: %s", method, path, e.code, detail)
         return None
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, http.client.HTTPException) as e:
         log.error("%s %s -> %s", method, path, e)
         return None
     if not out.get("success"):
@@ -99,7 +100,7 @@ def wan_address():
     # A private, loopback or CGNAT answer means something is intercepting DNS
     # -- a captive portal, or the tailnet's own 100.64/10. Publishing it would
     # point the world at an address that cannot be reached from outside.
-    if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+    if not ip.is_global:
         log.error("%s resolved to non-public %s -- leaving records alone", SOURCE, addr)
         return None
     return addr
@@ -117,7 +118,7 @@ def zone_id(tok):
 
 
 def sync(tok, zid, name, addr):
-    out = api("GET", f"/zones/{zid}/dns_records?name={name}", tok)
+    out = api("GET", f"/zones/{zid}/dns_records?name={name}&type=A", tok)
     if out is None:
         return False
     records = out.get("result", [])
@@ -134,7 +135,7 @@ def sync(tok, zid, name, addr):
         return api("POST", f"/zones/{zid}/dns_records", tok, body) is not None
 
     rec = records[0]
-    if rec["type"] == "A" and rec["content"] == addr and not rec.get("proxied"):
+    if rec["type"] == "A" and rec["content"] == addr and rec.get("ttl") == TTL and not rec.get("proxied"):
         log.debug("%s: already %s", name, addr)
         return True
 

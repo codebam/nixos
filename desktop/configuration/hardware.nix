@@ -1,6 +1,9 @@
 _:
 
 {
+  # Early KMS for AMD RDNA3 so modeset/firmware loads in stage 1.
+  boot.initrd.kernelModules = [ "amdgpu" ];
+
   hardware = {
     amdgpu = {
       overdrive = {

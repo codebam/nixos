@@ -60,7 +60,7 @@ let
         .[] | select(.priority == $priority and .src == "all" and
           .fwmark == "0x80000" and .fwmask == "0xff0000" and .table != null) |
         select(if $priority == ${lanRulePriority} then
-          .table == "254" and .suppress_prefixlen == 0
+          (.table | tostring) == "254" and .suppress_prefixlen == 0
         else .suppress_prefixlen == null end) |
         select(del(.priority, .src, .fwmark, .fwmask, .table, .suppress_prefixlen) == {}) |
         .table') || return 1
@@ -117,17 +117,17 @@ let
     bindsTo = [ "sys-subsystem-net-devices-wgivpn.device" ];
     after = [ "sys-subsystem-net-devices-wgivpn.device" ];
     wantedBy = [ "sys-subsystem-net-devices-wgivpn.device" ];
-    # Stop retrying if a route is genuinely absent; a later device cycle or
-    # manual start can try again after the interval (or after reset-failed).
+    # The device appears before wg-quick installs its routes, and a family's
+    # route (IPv6 in particular) may stay absent for a while, so keep retrying
+    # while wgivpn exists instead of latching into failed after a burst.
     unitConfig = {
-      StartLimitIntervalSec = 120;
-      StartLimitBurst = 12;
+      StartLimitIntervalSec = 0;
     };
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
       Restart = "on-failure";
-      RestartSec = 5;
+      RestartSec = 30;
       ExecStart = "${script} up ${family}";
       ExecStop = "${script} down ${family}";
       # ExecStop is not run if ExecStart fails partway through.

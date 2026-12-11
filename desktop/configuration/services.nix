@@ -15,180 +15,6 @@ let
     buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.aws-lc ];
   });
 
-  exl3Server = pkgs.callPackage ./exl3-server.nix { };
-
-  # Multi-model registry for exl3-router: one exl3-server.service on :3953
-  # spawns/terminates the per-model exl3-server subprocess on demand so
-  # switching models reclaims 100% of VRAM cleanly without HIP leaks.
-  exl3ModelsConfig = pkgs.writeText "exl3-models.json" (
-    builtins.toJSON {
-      "qwen4-35b-a3b-exl3-24gb" = {
-        path = "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-24GB";
-        args = [
-          "-cs"
-          "196608"
-          "-cq"
-          "5"
-          "-ambs"
-          "1"
-          "-pcs"
-          "512"
-          "-ccs"
-          "2"
-          "-rcs"
-          "2"
-          "-vision"
-          "-rf"
-          "auto"
-          "-mtp"
-          "-ndt"
-          "2"
-          "-dds"
-          "-sdh"
-          "4096"
-          "-temp"
-          "1.0"
-          "-topp"
-          "0.95"
-          "-topk"
-          "20"
-          "-drym"
-          "0.8"
-          "-dryal"
-          "3"
-          "-dryln"
-          "4096"
-          "-lw"
-          "1"
-          "-no_webui"
-        ];
-      };
-      "qwen4-35b-a3b-exl3-16gb" = {
-        path = "/var/cache/exl3-server/Qwen4-35B-A3B-EXL3-16GB";
-        args = [
-          "-cs"
-          "655360"
-          "-cq"
-          "4"
-          "-ambs"
-          "4"
-          "-pcs"
-          "1024"
-          "-ccs"
-          "4"
-          "-rcs"
-          "8"
-          "-vision"
-          "-rf"
-          "auto"
-          "-mtp"
-          "-ndt"
-          "2"
-          "-dds"
-          "-sdh"
-          "4096"
-          "-temp"
-          "1.0"
-          "-topp"
-          "0.95"
-          "-topk"
-          "20"
-          "-drym"
-          "0.8"
-          "-dryal"
-          "3"
-          "-dryln"
-          "4096"
-          "-lw"
-          "1"
-          "-no_webui"
-        ];
-      };
-      "cyber-frost-35b-exl3-24gb" = {
-        path = "/var/cache/exl3-server/Cyber-Frost-35B-EXL3-24GB";
-        args = [
-          "-cs"
-          "196608"
-          "-cq"
-          "5"
-          "-ambs"
-          "1"
-          "-pcs"
-          "512"
-          "-ccs"
-          "2"
-          "-rcs"
-          "2"
-          "-vision"
-          "-rf"
-          "auto"
-          "-mtp"
-          "-ndt"
-          "2"
-          "-dds"
-          "-sdh"
-          "4096"
-          "-temp"
-          "1.0"
-          "-topp"
-          "0.95"
-          "-topk"
-          "20"
-          "-drym"
-          "0.8"
-          "-dryal"
-          "3"
-          "-dryln"
-          "4096"
-          "-lw"
-          "1"
-          "-no_webui"
-        ];
-      };
-      "cyber-frost-35b-exl3-16gb" = {
-        path = "/var/cache/exl3-server/Cyber-Frost-35B-EXL3-16GB";
-        args = [
-          "-cs"
-          "655360"
-          "-cq"
-          "4"
-          "-ambs"
-          "4"
-          "-pcs"
-          "1024"
-          "-ccs"
-          "4"
-          "-rcs"
-          "8"
-          "-vision"
-          "-rf"
-          "auto"
-          "-mtp"
-          "-ndt"
-          "2"
-          "-dds"
-          "-sdh"
-          "4096"
-          "-temp"
-          "1.0"
-          "-topp"
-          "0.95"
-          "-topk"
-          "20"
-          "-drym"
-          "0.8"
-          "-dryal"
-          "3"
-          "-dryln"
-          "4096"
-          "-lw"
-          "1"
-          "-no_webui"
-        ];
-      };
-    }
-  );
-
   # Stereo user-facing PipeWire bus. Keeping every visible Audio/Sink strictly
   # 2-channel prevents PulseAudio clients (Chrome, Electron, 5.1 games) from
   # negotiating 4 channels directly against a ducker and bleeding into its
@@ -452,6 +278,7 @@ in
       serviceConfig = {
         ExecStart = "${mprisence}/bin/mprisence";
         Restart = "always";
+        RestartSec = 5;
       };
       wantedBy = [ "default.target" ];
     };
@@ -473,11 +300,10 @@ in
   '';
 
   services = {
-    # The shared module leaves scx-loader off; this host opts in. mkForce is
-    # needed because that shared definition is plain false, not a default.
+    # The shared module leaves scx-loader off by default; this host opts in.
     # The scheduler itself comes from the master snapshot pinned in
     # modules/system/nixpkgs.nix.
-    scx-loader.enable = lib.mkForce true;
+    scx-loader.enable = true;
 
     # Every admin UI below binds loopback and is reached only through nginx.
     #
@@ -559,14 +385,33 @@ in
         # 443 with automatic Let's Encrypt certs.
         "_" = {
           default = true;
+          listen = [
+            {
+              addr = "127.0.0.1";
+              port = 80;
+            }
+            {
+              addr = "[::1]";
+              port = 80;
+            }
+          ];
           locations."/".return = "444";
         };
 
         # Tailnet only. The admin UIs live here on this host's MagicDNS name;
-        # tailscale-serve-nginx fronts it on https://...:443 via loopback while
-        # plain HTTP on :80 stays gated by the allow/deny below (nginx listens
-        # on 0.0.0.0:80).
+        # tailscale-serve-nginx fronts it on https://...:443 via loopback, so
+        # nginx binds loopback only and the allow/deny below is defense-in-depth.
         "nixos-desktop.tail7d7a2.ts.net" = {
+          listen = [
+            {
+              addr = "127.0.0.1";
+              port = 80;
+            }
+            {
+              addr = "[::1]";
+              port = 80;
+            }
+          ];
           extraConfig = ''
             absolute_redirect off;
             allow 100.64.0.0/10;
@@ -596,18 +441,6 @@ in
             "= /chat".return = "301 /chat/";
             "/chat/" = {
               proxyPass = "http://127.0.0.1:8080/";
-              proxyWebsockets = true;
-              extraConfig = ''
-                proxy_buffering off;
-                proxy_cache off;
-                proxy_read_timeout 600s;
-                client_max_body_size 100m;
-              '';
-            };
-            # Built-in exl3-router chat UI (relative ./v1/... API paths).
-            "= /exl3".return = "301 /exl3/";
-            "/exl3/" = {
-              proxyPass = "http://127.0.0.1:3953/";
               proxyWebsockets = true;
               extraConfig = ''
                 proxy_buffering off;
@@ -657,10 +490,6 @@ in
       };
     };
     timesyncd = {
-      servers = [
-        "time.cloudflare.com"
-        "time.google.com"
-      ];
       settings = {
         Time = {
           PollIntervalMaxSec = 64;
@@ -1265,13 +1094,13 @@ in
       in
       {
         enable = true;
+        openFirewall = false;
         package = llamaServerWithHfToken;
         settings = {
           # Bind 0.0.0.0 with openFirewall = false so loopback (agents +
-          # cloudflared) and tailscale0 (in firewall.trustedInterfaces, for
-          # phone access at nixos-desktop.tail7d7a2.ts.net:8080) can reach
-          # 8080 while LAN/WAN stay blocked. Requests still require the SOPS
-          # bearer token enforced by api-key-file.
+          # cloudflared) and tailscale0 (explicit allowlist in networking.nix)
+          # can reach 8080 while LAN/WAN stay blocked. Requests still require
+          # the SOPS bearer token enforced by api-key-file.
           host = "0.0.0.0";
           port = 8080;
           api-key-file = config.sops.secrets.llama-cpp-api-key.path;
@@ -1321,54 +1150,6 @@ in
         "GGML_VK_ROCMFP4_COOPMAT=1"
       ];
       MemoryDenyWriteExecute = lib.mkForce false;
-    };
-
-    # Single ExLlamaV3 ROCm (gfx1100) multi-model OpenAI-compatible router on
-    # :3953. Lists all configured models in /v1/models and transparently loads
-    # or unloads the active `exl3-server` child subprocess on :3954 when a
-    # request targets another model (or via POST /v1/models/{load,unload}).
-    # Conflicts with llama-cpp.service so only one engine holds the 24 GiB GPU.
-    exl3-server = {
-      description = "ExLlamaV3 ROCm multi-model router (:3953)";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
-      unitConfig.Conflicts = [ "llama-cpp.service" ];
-      serviceConfig = {
-        Type = "simple";
-        User = "llama-cpp";
-        Group = "llama-cpp";
-        SupplementaryGroups = [
-          "render"
-          "video"
-        ];
-        WorkingDirectory = "/var/lib/llama-server";
-        Environment = [
-          "HOME=/var/lib/llama-server"
-          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
-          "TRITON_CACHE_DIR=/var/lib/llama-server/.triton"
-          "TRITON_DEFAULT_FP_FUSION=1"
-        ];
-        ExecStart = lib.escapeShellArgs [
-          "${exl3Server}/bin/exl3-router"
-          "--config"
-          "${exl3ModelsConfig}"
-          "--host"
-          "0.0.0.0"
-          "--port"
-          "3953"
-          "--backend-host"
-          "127.0.0.1"
-          "--backend-port"
-          "3954"
-          "--keyf"
-          config.sops.secrets.llama-cpp-api-key.path
-          "--default-model"
-          "qwen4-35b-a3b-exl3-24gb"
-        ];
-        Restart = "on-failure";
-        RestartSec = "5s";
-        MemoryDenyWriteExecute = false;
-      };
     };
   };
 }
