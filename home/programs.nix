@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   osConfig,
@@ -714,7 +715,7 @@
         # swap is at least RAM-sized and resumeDevice points at it.
         {
           label = "logout";
-          action = "${pkgs.sway}/bin/swaymsg exit";
+          action = "${config.wayland.windowManager.sway.package}/bin/swaymsg exit";
           text = "Exit";
           keybind = "e";
         }

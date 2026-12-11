@@ -112,7 +112,6 @@ in
       NIXOS_OZONE_WL = "1";
       WLR_RENDERER = "vulkan";
       GTK_USE_PORTAL = "1";
-      SEARXNG_API_URL = "http://127.0.0.1:8081";
       SEARXNG_URL = "http://127.0.0.1:8081";
       _JAVA_AWT_WM_NONREPARENTING = "1";
     };

@@ -11,13 +11,7 @@ _:
     autoEnable = false;
 
     targets = {
-      librewolf = {
-        profileNames = [ "codebam" ];
-      };
-      foot.enable = true;
-      kitty.enable = true;
       ghostty.enable = true;
-      rio.enable = true;
       gtk.enable = false;
       swaync.enable = true;
       qt.enable = false;
@@ -28,7 +22,7 @@ _:
       mangohud.enable = false;
     };
 
-    # One value for every enabled terminal target (ghostty, foot, kitty, rio):
+    # One value for every enabled terminal target (currently ghostty):
     # stylix writes each one's own background-opacity from it. Viewport does
     # not blur behind client surfaces. 0.75 is a step below the old 0.85 now
     # that base00 is dragon's near-black: the extra wallpaper the transparency
