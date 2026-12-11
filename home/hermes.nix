@@ -450,7 +450,7 @@ in
       # parent session's model rather than pinning every subagent to one route.
       delegation = {
         backend = "model_map";
-        max_concurrent_children = 20;
+        max_concurrent_children = 100;
         backends.model_map.options = [
           {
             name = "muse-ember-1.1-free";
