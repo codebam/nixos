@@ -30,15 +30,26 @@
                 extraArgs = [ "-f" ];
                 subvolumes = {
                   "/@root" = {
-                    mountOptions = [ "compress=zstd" ];
+                    mountOptions = [
+                      "noatime"
+                      "compress=zstd:1"
+                      "discard=async"
+                    ];
                     mountpoint = "/";
                   };
                   "/@nix" = {
-                    mountOptions = [ "compress=zstd" ];
+                    mountOptions = [
+                      "noatime"
+                      "discard=async"
+                    ];
                     mountpoint = "/nix";
                   };
                   "/@persist" = {
-                    mountOptions = [ "compress=zstd" ];
+                    mountOptions = [
+                      "noatime"
+                      "compress=zstd:1"
+                      "discard=async"
+                    ];
                     mountpoint = "/persistent";
                   };
                   "/@swap" = {

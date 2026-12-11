@@ -31,22 +31,6 @@
     # kernel.sysrq now comes from modules/system/sysctl.nix.
   };
 
-  preservation = {
-    enable = true;
-    preserveAt."/persistent" = {
-      users = {
-        codebam = {
-          directories = [
-            ".config/heroic"
-            ".config/kdeconnect"
-            ".config/rpcs3"
-            ".config/Ryujinx"
-          ];
-        };
-      };
-    };
-  };
-
   # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
   # (the default) this is the recommended approach. When using systemd-networkd it's
   # still possible to use this option, but it's recommended to use it in conjunction

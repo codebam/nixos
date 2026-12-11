@@ -6,15 +6,21 @@
     # the module has to be on; viewport (viewport.nix) and sway remain
     # installed as alternative sessions. Boot default is unchanged: Jovian
     # still autostarts Gaming Mode.
-    desktopManager.plasma6.enable = true;
+    desktopManager.plasma6 = {
+      enable = true;
+      enableQt5Integration = false;
+    };
     # plasma6.nix sets this with mkDefault; same choice as the desktop
     # (desktop/configuration/plasma.nix), for the same closure reason.
     orca.enable = false;
-    # The shared module leaves scx-loader off with a plain false; opt the
+    # The shared module leaves scx-loader off by default; opt the
     # Deck in so it uses the game-tuned cake from the main snapshot pinned in
     # modules/system/nixpkgs.nix. Jovian's own scx unit is disabled below --
     # two schedulers cannot both own sched_ext's root/ops.
-    scx-loader.enable = lib.mkForce true;
+    scx-loader = {
+      enable = true;
+      config.default_sched = "scx_cake";
+    };
     lsfg-vk = {
       enable = true;
       ui.enable = true;
