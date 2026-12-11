@@ -19,7 +19,16 @@
       config = {
         # checkMeta = true;
         # showDerivationWarnings = [ "maintainerless" ];
-        allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) config.unfreePackages;
+        allowUnfreePredicate =
+          let
+            unfreeSet = builtins.listToAttrs (
+              map (name: {
+                inherit name;
+                value = true;
+              }) config.unfreePackages
+            );
+          in
+          pkg: builtins.hasAttr (lib.getName pkg) unfreeSet;
       };
       overlays = [
         # Local derivations are defined once in pkgs/default.nix, shared with
@@ -37,7 +46,7 @@
             # from b12177 to b12257. postPatch asserts that pin, so src,
             # vendorHash and both passthru llama.cpp attributes have to move
             # together. The desktop serves Ollama through the Vulkan/RADV
-            # backend rather than the ROCm one selected by config.rocmSupport.
+            # backend rather than the ROCm backend.
             ollama-vulkan = prev.ollama-vulkan.overrideAttrs (old: {
               version = "0.40.17";
               src = prev.fetchFromGitHub {
@@ -70,8 +79,8 @@
             # fusion, #30738 q4_0 KV FA transpose, plus RDNA3 Qwen4 kernels
             # (LIGHTNING_INDEXER decode + KHR_coopmat WMMA, vectorized TOP_K_MASK,
             # radix-select large-k TOP_K, and GQA sparse FA prefill). Override
-            # rocmSupport = false so the desktop's config.rocmSupport = true does
-            # not compile ROCm alongside Vulkan.
+            # rocmSupport = false so this Vulkan-only build does not also
+            # compile the ROCm backend.
             llama-cpp-vulkan =
               (prev.llama-cpp.override {
                 vulkanSupport = true;

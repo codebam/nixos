@@ -22,8 +22,8 @@
     # nixpkgs now ships scx v1.1.5 and scx-loader v1.2.0 directly (including
     # scx_cake and scx_eevdf), so no custom pins are needed.
     scx-loader = {
-      enable = false;
-      config.default_sched = "scx_eevdf"; # https://github.com/sched-ext/scx/blob/main/scheds/rust/scx_eevdf/README.md
+      enable = lib.mkDefault false;
+      config.default_sched = lib.mkDefault "scx_eevdf"; # https://github.com/sched-ext/scx/blob/main/scheds/rust/scx_eevdf/README.md
     };
     # Portals are already set up for sway in modules/system/xdg.nix, which is
     # what flatpak apps need to reach files, screenshare, and the theme.
@@ -150,7 +150,7 @@
     pipewire = {
       enable = true;
       alsa.enable = true;
-      alsa.support32Bit = true;
+      alsa.support32Bit = lib.mkDefault true;
       pulse.enable = true;
       extraConfig.pipewire-pulse = {
         "pulse.properties" = {

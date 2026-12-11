@@ -38,7 +38,10 @@
       enableSSHSupport = true;
       pinentryPackage = pkgs.pinentry-auto;
     };
-    sway.enable = true;
+    sway = {
+      enable = true;
+      package = pkgs.sway_git;
+    };
     dconf.enable = true;
     # OpenSSH 10 aborts when an included client config file is owned by someone
     # other than root or the caller, and dsh's bwrap sandbox maps the host's

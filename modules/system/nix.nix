@@ -73,6 +73,11 @@
       # mkDefault so a larger host can override.
       max-jobs = lib.mkDefault 8;
       cores = lib.mkDefault 2;
+      # Daemon auto-GC floor: delete unreachable paths when free space drops
+      # below min-free, up to max-free. Complements the daily nix.gc timer
+      # below; USB and server override for their smaller disks.
+      min-free = lib.mkDefault (10 * 1024 * 1024 * 1024);
+      max-free = lib.mkDefault (30 * 1024 * 1024 * 1024);
       builders-use-substitutes = true;
     };
     # nh clean (weekly, below) was not enough on its own: its Nov 2 run marked
@@ -84,15 +89,19 @@
     # upgrades. This owns GC: nh clean cannot also run (the nh module warns
     # when both are on), and nix-collect-garbage prunes every profile, user
     # ones included, so it covers the hygiene nh clean was kept for.
+    # Stagger GC (03:15 + 30m jitter) and store optimisation (Sun 04:30)
+    # away from auto-upgrade (00:00) so rebuild, GC, and dedup never contend
+    # on the Nix store lock or disk I/O at Sunday midnight.
     gc = {
       automatic = true;
-      dates = "daily";
+      dates = "03:15";
+      randomizedDelaySec = "30m";
       persistent = true;
       options = "--delete-older-than 14d";
     };
     optimise = {
       automatic = true;
-      dates = [ "weekly" ];
+      dates = [ "Sun 04:30" ];
     };
   };
 }

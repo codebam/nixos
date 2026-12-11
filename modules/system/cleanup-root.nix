@@ -40,7 +40,7 @@ let
     # Fail fast if the initrd stops carrying binaries this script assumes.
     # mount/umount come from nixpkgs' own initrd extraBin (see below);
     # everything else is shadowed by extraBin entries there.
-    for cmd in mount umount mkdir mv rm cat printf; do
+    for cmd in mount umount mkdir mv rm cat printf chattr ${cfg.fsType}; do
       command -v "$cmd" >/dev/null 2>&1 || fail "missing required binary: $cmd"
     done
 
@@ -293,6 +293,12 @@ in
         date = "${pkgs.coreutils}/bin/date";
         ls = "${pkgs.coreutils}/bin/ls";
         mv = "${pkgs.coreutils}/bin/mv";
+      }
+      // lib.optionalAttrs (cfg.fsType == "btrfs") {
+        btrfs = "${pkgs.btrfs-progs}/bin/btrfs";
+      }
+      // lib.optionalAttrs (cfg.fsType == "bcachefs") {
+        bcachefs = "${pkgs.bcachefs-tools}/bin/bcachefs";
       };
 
       services = {

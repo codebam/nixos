@@ -8,7 +8,7 @@
     user = {
       services = {
         pipewire-pulse.environment = {
-          LADSPA_PATH = "/tmp:/run/current-system/sw/lib/ladspa";
+          LADSPA_PATH = "/run/current-system/sw/lib/ladspa";
         };
         polkit-gnome-authentication-agent-1 = {
           description = "polkit-gnome-authentication-agent-1";

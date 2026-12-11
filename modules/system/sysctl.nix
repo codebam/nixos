@@ -12,6 +12,11 @@ _: {
     "net.core.default_qdisc" = "cake";
     "net.ipv4.tcp_congestion_control" = "bbr";
 
+    # zram is random-access in-RAM swap: favour compressing anonymous pages
+    # over evicting page cache, and disable disk-era swap readahead.
+    "vm.swappiness" = 100;
+    "vm.page-cluster" = 0;
+
     "fs.inotify.max_user_watches" = 524288;
     "fs.inotify.max_user_instances" = 512;
   };

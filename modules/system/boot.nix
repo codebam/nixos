@@ -15,14 +15,20 @@
   environment.systemPackages = [ pkgs.sbctl ];
 
   boot = {
-    initrd.systemd = {
-      # enable = true;
-      # Intentionally the same hash as root (owner request). No
-      # emergencyAccessFile option exists in NixOS, and the emergency
-      # shell must work before SOPS secrets are decrypted, so this
-      # verifier stays inline as the documented exception to the
-      # "no secrets in git" rule. It is a root-equivalent credential.
-      emergencyAccess = "$6$GKIRYDCTJO3SOTfb$nZuvpwjNYh./Sxc3WFB4.Y7rGx6XcmPYhYZ.bmDGExMkouIsKf.tYefX6LEhOGLMdlQ8.ipovClQ6U8ZtQNBm0";
+    initrd = {
+      compressor = "zstd";
+      compressorArgs = [
+        "-19"
+        "-T0"
+      ];
+      systemd = {
+        # Intentionally the same hash as root (owner request). No
+        # emergencyAccessFile option exists in NixOS, and the emergency
+        # shell must work before SOPS secrets are decrypted, so this
+        # verifier stays inline as the documented exception to the
+        # "no secrets in git" rule. It is a root-equivalent credential.
+        emergencyAccess = "$6$GKIRYDCTJO3SOTfb$nZuvpwjNYh./Sxc3WFB4.Y7rGx6XcmPYhYZ.bmDGExMkouIsKf.tYefX6LEhOGLMdlQ8.ipovClQ6U8ZtQNBm0";
+      };
     };
     loader = {
       systemd-boot = {
@@ -31,8 +37,10 @@
         enable = lib.mkForce false;
         # No memtest86 entry: lanzaboote's installer does not emit the extra
         # loader entries systemd-boot's does, so setting it here was a no-op.
-        # configurationLimit is read by lanzaboote and does apply.
-        configurationLimit = 10;
+        # configurationLimit is read by lanzaboote and does apply. 5 fits
+        # comfortably on a 1 GiB ESP with noCleanup; 500 MiB ESP hosts
+        # (desktop, steamdeck) override to 3.
+        configurationLimit = lib.mkDefault 5;
       };
       timeout = 0;
       efi.canTouchEfiVariables = true;

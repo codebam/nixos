@@ -104,6 +104,12 @@
       # would refuse to even evaluate. The predicate is eval-only, so the store
       # paths stay identical to the ones the hosts install.
       unfreePackages = import ./pkgs/unfree.nix;
+      unfreeSet = builtins.listToAttrs (
+        map (name: {
+          inherit name;
+          value = true;
+        }) unfreePackages
+      );
 
       # Like forAllSystems, but evaluating under that unfree predicate.
       forAllSystemsUnfree =
@@ -117,7 +123,7 @@
             functionProvidedToForAllSystems (
               import nixpkgs {
                 inherit system;
-                config.allowUnfreePredicate = pkg: builtins.elem (nixpkgs.lib.getName pkg) unfreePackages;
+                config.allowUnfreePredicate = pkg: builtins.hasAttr (nixpkgs.lib.getName pkg) unfreeSet;
               }
             )
           );
@@ -222,7 +228,7 @@
           # Keep a check's build to hosts on the same system, so adding an
           # aarch64 host later does not make the x86_64 pass try to build it.
           hostsFor = nixpkgs.lib.filterAttrs (
-            _: cfg: cfg.pkgs.stdenv.hostPlatform.system == system
+            _: cfg: cfg.config.nixpkgs.hostPlatform.system == system
           ) inputs.self.nixosConfigurations;
         in
         nixpkgs.lib.mapAttrs (_: cfg: cfg.config.system.build.toplevel) hostsFor

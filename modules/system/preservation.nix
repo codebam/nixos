@@ -17,6 +17,12 @@ _: {
           file = "/etc/machine-id";
           inInitrd = true;
         }
+        {
+          file = "/var/lib/systemd/random-seed";
+          how = "symlink";
+          inInitrd = true;
+          configureParent = true;
+        }
       ];
       directories = [
         {
@@ -35,6 +41,7 @@ _: {
         # last-trigger stamp here; the root wipe would otherwise make a boot
         # after the scheduled time forget the missed run until the next day.
         "/var/lib/systemd/timers"
+        "/var/lib/systemd/timesync"
         # Root is wiped at boot, so without this every `flatpak install` --
         # runtimes, apps, and the flathub remote itself -- is undone by the
         # next reboot. The per-user half is under codebam below.
@@ -162,13 +169,19 @@ _: {
             # bridge (home/email-mcp.nix, registered in home/agents.nix)
             # reads it on every MCP start; without this a root wipe silently
             # logs the bridge out.
-            ".config/.wrangler"
+            {
+              directory = ".config/.wrangler";
+              mode = "0700";
+            }
             # `cf auth login` OAuth token, refresh token, and any named auth
             # profile (config/default.json). Same hazard as the wrangler
             # session above: a root wipe drops the login and every managed
             # command answers unauthenticated until the next interactive
             # `cf auth login`.
-            ".config/cloudflare"
+            {
+              directory = ".config/cloudflare";
+              mode = "0700";
+            }
             # Retired agent-memory knowledge graph JSONL: kept preserved so
             # `xerj-migrate-memory.service` can migrate each host's existing
             # memories into XERJ on first boot/switch after the cutover.
@@ -195,7 +208,10 @@ _: {
               directory = ".local/share/Steam";
               mode = "0700";
             }
-            ".claude"
+            {
+              directory = ".claude";
+              mode = "0700";
+            }
             ".config/claude"
             ".config/claude-code"
             ".gemini"
@@ -238,7 +254,10 @@ _: {
             ".config/nushell"
             ".config/qmk"
             ".cache/nix-index"
-            ".config/github-copilot"
+            {
+              directory = ".config/github-copilot";
+              mode = "0700";
+            }
             # hermes-desktop CEF user-data (window-state, theme, preferences,
             # desktop-installation.json) from the retired Hermes install.
             # The rest of HERMES_HOME is preserved as .hermes in
@@ -248,7 +267,10 @@ _: {
               directory = ".config/gh";
               mode = "0700";
             }
-            ".config/gcloud"
+            {
+              directory = ".config/gcloud";
+              mode = "0700";
+            }
             ".local/share/steel"
             ".config/retroarch"
             {
@@ -265,7 +287,10 @@ _: {
               mode = "0700";
             }
             ".local/share/vkBasalt/shaders"
-            ".local/share/kwalletd"
+            {
+              directory = ".local/share/kwalletd";
+              mode = "0700";
+            }
             ".local/share/uv"
             ".local/bin"
             # SigmaShake Desktop: license, prefs, daemon state. Not generated
@@ -292,13 +317,9 @@ _: {
     };
   };
 
-  systemd.services.systemd-machine-id-commit = {
-    unitConfig.ConditionPathIsMountPoint = [
-      "/persistent/etc/machine-id"
-    ];
-    serviceConfig.ExecStart = [
-      ""
-      "systemd-machine-id-setup --commit --root /persistent"
-    ];
-  };
+  # /etc/machine-id is a bind mount from /persistent (above), so there is no
+  # transient ID to commit; suppress the unit per Preservation's bind-mount
+  # guidance (the former ConditionPathIsMountPoint on the bind source could
+  # never fire).
+  systemd.suppressedSystemUnits = [ "systemd-machine-id-commit.service" ];
 }

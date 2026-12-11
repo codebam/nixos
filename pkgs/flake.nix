@@ -17,9 +17,15 @@
         "aarch64-linux"
       ];
 
-      # Same unfree predicate the hosts use (./unfree.nix), because three of
-      # the derivations below (ssg, sigmashake-desktop, polariumcode) are
-      # unfree and `nix flake check` forces every package.
+      unfreeSet = builtins.listToAttrs (
+        map (name: {
+          inherit name;
+          value = true;
+        }) (import ./unfree.nix)
+      );
+
+      # Same unfree predicate the hosts use (./unfree.nix), because the unfree
+      # derivations below are forced by `nix flake check`.
       forAllSystems =
         f:
         nixpkgs.lib.genAttrs systems (
@@ -27,7 +33,7 @@
           f (
             import nixpkgs {
               inherit system;
-              config.allowUnfreePredicate = pkg: builtins.elem (nixpkgs.lib.getName pkg) (import ./unfree.nix);
+              config.allowUnfreePredicate = pkg: builtins.hasAttr (nixpkgs.lib.getName pkg) unfreeSet;
             }
           )
         );
