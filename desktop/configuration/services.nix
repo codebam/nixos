@@ -259,28 +259,99 @@ let
 in
 {
 
-  systemd.user.services = {
-    pipewire.environment = {
-      SPA_PLUGIN_DIR = lib.mkForce "${pkgs.pipewire}/lib/spa-0.2";
-      LADSPA_PATH = lib.mkForce "${pkgs.lsp-plugins}/lib/ladspa:${pkgs.ladspaPlugins}/lib/ladspa:${pkgs.deepfilternet}/lib/ladspa";
-      LV2_PATH = lib.mkForce "/run/current-system/sw/lib/lv2";
+  systemd = {
+    user.services = {
+      pipewire.environment = {
+        SPA_PLUGIN_DIR = lib.mkForce "${pkgs.pipewire}/lib/spa-0.2";
+        LADSPA_PATH = lib.mkForce "${pkgs.lsp-plugins}/lib/ladspa:${pkgs.ladspaPlugins}/lib/ladspa:${pkgs.deepfilternet}/lib/ladspa";
+        LV2_PATH = lib.mkForce "/run/current-system/sw/lib/lv2";
+      };
+
+      mprisence = {
+        description = "Discord Rich Presence for MPRIS";
+        unitConfig = {
+          Requires = [ "dbus.socket" ];
+          After = [
+            "dbus.socket"
+            "graphical-session.target"
+          ];
+        };
+        serviceConfig = {
+          ExecStart = "${mprisence}/bin/mprisence";
+          Restart = "always";
+          RestartSec = 5;
+        };
+        wantedBy = [ "default.target" ];
+      };
     };
 
-    mprisence = {
-      description = "Discord Rich Presence for MPRIS";
-      unitConfig = {
-        Requires = [ "dbus.socket" ];
-        After = [
-          "dbus.socket"
-          "graphical-session.target"
+    tmpfiles.rules = [
+      "d /var/cache/llama-server/hf-hub 0755 llama-cpp llama-cpp -"
+      "d /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed 0755 llama-cpp llama-cpp -"
+      "d /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram 0755 llama-cpp llama-cpp -"
+      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf"
+      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
+      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/mmproj-Qwen4-35B-A3B-BF16.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf"
+      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-BF16.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
+      "d /var/cache/llama-server/hf-hub/models--aj9o9--Nanbeige4.3-3B-Dflash2-GGUF/snapshots/909c7d3e732447c0a3778921f06c2c4e38438283 0755 llama-cpp llama-cpp -"
+      "L+ /var/cache/llama-server/hf-hub/models--aj9o9--Nanbeige4.3-3B-Dflash2-GGUF/snapshots/909c7d3e732447c0a3778921f06c2c4e38438283/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf - - - - /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf"
+      "d /var/cache/llama-server/hf-hub/models--Nanbeige--Nanbeige4.3-3B-GGUF/snapshots/fe50591c889c2beeb957f0bc39a9bec23783846f 0755 llama-cpp llama-cpp -"
+      "L+ /var/cache/llama-server/hf-hub/models--Nanbeige--Nanbeige4.3-3B-GGUF/snapshots/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q8_0.gguf - - - - /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf"
+      "d /var/cache/llama-server/hf-hub/models--dymoo--Qwen4-35B-A3B-ROCmFPx/snapshots/cbf837a166043163f96a33fe5d29492eda10581f 0755 llama-cpp llama-cpp -"
+      "L+ /var/cache/llama-server/hf-hub/models--dymoo--Qwen4-35B-A3B-ROCmFPx/snapshots/cbf837a166043163f96a33fe5d29492eda10581f/Qwen4-35B-A3B-SG-ROCmFP3.gguf - - - - /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP3.gguf"
+      "L+ /var/cache/llama-server/hf-hub/models--dymoo--Qwen4-35B-A3B-ROCmFPx/snapshots/cbf837a166043163f96a33fe5d29492eda10581f/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf - - - - /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf"
+      "d /var/cache/llama-server/hf-hub/models--kingjones777--Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF/snapshots/70fef971aea999da51eb7e8e2d11043f09115740 0755 llama-cpp llama-cpp -"
+      "L+ /var/cache/llama-server/hf-hub/models--kingjones777--Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF/snapshots/70fef971aea999da51eb7e8e2d11043f09115740/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf - - - - /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf"
+    ];
+
+    services = {
+      llama-cpp.serviceConfig = {
+        DynamicUser = lib.mkForce false;
+        PrivateUsers = lib.mkForce false;
+        User = "llama-cpp";
+        Group = "llama-cpp";
+        CacheDirectory = lib.mkForce "llama-server";
+        StateDirectory = lib.mkForce "llama-server";
+        WorkingDirectory = lib.mkForce "/var/lib/llama-server";
+        Environment = lib.mkForce [
+          "LLAMA_CACHE=/var/cache/llama-server"
+          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
+          "GGML_VK_ROCMFP4_COOPMAT=1"
         ];
+        MemoryDenyWriteExecute = lib.mkForce false;
       };
-      serviceConfig = {
-        ExecStart = "${mprisence}/bin/mprisence";
-        Restart = "always";
-        RestartSec = 5;
+
+      # NixOS's transmission module sets ProtectSystem=strict + ProtectHome=read-only
+      # and only BindPaths download-dir/incomplete-dir; bind-mount ~/Downloads/OpenFace
+      # read-write so Transmission can verify and seed OpenFace symlink trees there.
+      transmission.serviceConfig.BindPaths = [
+        "/home/codebam/Downloads/OpenFace"
+      ];
+      # OpenFace's own zero-copy HF-cache seeder. Unlike Transmission's static
+      # .torrent files, this re-checks openface.co every sync-interval and
+      # promotes newly indexed repos (e.g. kingjones777) automatically. Runs as
+      # llama-cpp so it can read the preserved GGUF cache; state/symlinks live
+      # under /var/cache/llama-server/openface-seed.
+      openface-seed = {
+        description = "OpenFace zero-copy Hugging Face cache seeder";
+        after = [ "network-online.target" ];
+        wants = [ "network-online.target" ];
+        wantedBy = [ "multi-user.target" ];
+        conflicts = [ "transmission.service" ];
+        environment = {
+          OPENFACE_NO_UPDATE_CHECK = "1";
+        };
+        serviceConfig = {
+          User = "llama-cpp";
+          Group = "llama-cpp";
+          WorkingDirectory = "/var/cache/llama-server";
+          ExecStart = "${lib.getExe pkgs.openface} seed-hf-cache --api https://openface.co --cache-dir /var/cache/llama-server/hf-hub --out /var/cache/llama-server/openface-seed --listen-port 6881 --sync-interval 90s --seed";
+          Restart = "on-failure";
+          RestartSec = "10s";
+          StateDirectory = "openface-seed";
+          CacheDirectory = "openface-seed";
+        };
       };
-      wantedBy = [ "default.target" ];
     };
   };
 
@@ -1139,28 +1210,4 @@ in
     navidrome.gid = 591;
   };
 
-  systemd.services = {
-    llama-cpp.serviceConfig = {
-      DynamicUser = lib.mkForce false;
-      PrivateUsers = lib.mkForce false;
-      User = "llama-cpp";
-      Group = "llama-cpp";
-      CacheDirectory = lib.mkForce "llama-server";
-      StateDirectory = lib.mkForce "llama-server";
-      WorkingDirectory = lib.mkForce "/var/lib/llama-server";
-      Environment = lib.mkForce [
-        "LLAMA_CACHE=/var/cache/llama-server"
-        "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
-        "GGML_VK_ROCMFP4_COOPMAT=1"
-      ];
-      MemoryDenyWriteExecute = lib.mkForce false;
-    };
-
-    # NixOS's transmission module sets ProtectSystem=strict + ProtectHome=read-only
-    # and only BindPaths download-dir/incomplete-dir; bind-mount ~/Downloads/OpenFace
-    # read-write so Transmission can verify and seed OpenFace symlink trees there.
-    transmission.serviceConfig.BindPaths = [
-      "/home/codebam/Downloads/OpenFace"
-    ];
-  };
 }
