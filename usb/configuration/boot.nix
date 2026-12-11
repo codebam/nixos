@@ -28,22 +28,26 @@
         "sr_mod"
         "ahci"
         "nvme"
+        "vmd"
         "sdhci_pci"
+        "sdhci_acpi"
         "rtsx_pci_sdmmc"
         "mmc_block"
+        "thunderbolt"
         "virtio_pci"
         "virtio_blk"
         "virtio_scsi"
         "dm_mod"
         "dm_crypt"
         "aesni_intel"
+        "ccp"
         "cryptd"
         "btrfs"
       ];
+      # Omit allowDiscards and bypassWorkqueues: cheap USB/UAS bridges handle
+      # TRIM poorly and do not benefit from NVMe queue-depth workqueue bypass.
       luks.devices."nixos-usb" = {
         device = "/dev/disk/by-partlabel/NIXOS_USB";
-        allowDiscards = true;
-        bypassWorkqueues = true;
       };
     };
 
@@ -62,7 +66,7 @@
       efi.canTouchEfiVariables = false;
       systemd-boot = {
         enable = true;
-        configurationLimit = 5;
+        configurationLimit = 3;
         consoleMode = "auto";
         editor = false;
         # Keep the multiboot stick's 100% FOSS EFI menu entries declarative so
@@ -96,15 +100,22 @@
 
   # Flash-friendly btrfs subvolumes inside LUKS2: zstd cuts the Nix store
   # footprint roughly in half inside the 32 GiB budget and halves flash writes;
-  # commit=120 batches metadata flushes without losing clean-unmount safety.
+  # commit=60 batches metadata flushes while bounding data loss on unclean
+  # unplug. @log uses nodatacow + commit=30 so append-heavy logs do not
+  # fragment under CoW or lose two minutes of crash diagnostics.
   fileSystems =
     let
       btrfsOpts = [
-        "compress=zstd"
+        "compress=zstd:3"
         "noatime"
-        "ssd"
         "space_cache=v2"
-        "commit=120"
+        "commit=60"
+      ];
+      btrfsLogOpts = [
+        "nodatacow"
+        "noatime"
+        "space_cache=v2"
+        "commit=30"
       ];
     in
     {
@@ -126,7 +137,7 @@
       "/var/log" = {
         device = "/dev/disk/by-label/NIXOS_USB";
         fsType = "btrfs";
-        options = [ "subvol=@log" ] ++ btrfsOpts;
+        options = [ "subvol=@log" ] ++ btrfsLogOpts;
       };
       "/boot" = {
         device = "/dev/disk/by-partlabel/MULTIBOOT_ESP";
