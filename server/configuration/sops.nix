@@ -84,21 +84,6 @@ in
       # in home/hermes.nix (`services.hermes.profiles.<name>`). Symlinked at
       # ~/.hermes/profiles/<name>/.env and loaded via systemd EnvironmentFile so
       # secrets never enter /nix/store.
-      "hermes-profile-delegator-env" = {
-        content = ''
-          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
-          # Optional dedicated Telegram bot token for delegator (add
-          # `hermes-delegator-telegram-token` to secrets/secrets.yaml and
-          # declare it in sops.secrets before uncommenting):
-          # TELEGRAM_BOT_TOKEN=<placeholder:hermes-delegator-telegram-token>
-          # TELEGRAM_ALLOWED_USERS=69148517
-          # TELEGRAM_HOME_CHANNEL=69148517
-        '';
-        owner = "codebam";
-        group = "users";
-        mode = "0400";
-      };
-
       "hermes-profile-archiver-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}

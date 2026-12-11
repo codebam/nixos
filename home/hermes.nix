@@ -352,13 +352,25 @@ let
     chmod +x $out/bin/hermes-chromium
     ln -s ${pkgs.ungoogled-chromium}/share/icons/hicolor/48x48/apps/chromium.png $out/bin/product_logo_48.png
   '';
+  # Convenience CLI wrapper for the default ("Hermes") delegator profile so
+  # `hermes-delegator -z "..."` explicitly pins HERMES_HOME to ~/.hermes
+  # regardless of any sticky `hermes profile use` state.
+  delegatorWrapper = pkgs.writeShellApplication {
+    name = "hermes-delegator";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      export HERMES_HOME=${lib.escapeShellArg hermesHome}
+      unset HERMES_PROFILE
+      exec ${config.programs.hermes-agent.package}/bin/hermes "$@"
+    '';
+  };
 in
 {
   imports = [ ./hermes-profiles.nix ];
 
-  # Interactive Hermes CLI and Webapp gateway run on both nixos-desktop and
-  # nixos-server; Telegram long-polling runs on nixos-server only (desktop's
-  # hermes-env omits TELEGRAM_BOT_TOKEN).
+  # Interactive Hermes CLI, Webapp gateway, and delegator entry point run on
+  # both nixos-desktop and nixos-server; Telegram long-polling runs on
+  # nixos-server only (desktop's hermes-env omits TELEGRAM_BOT_TOKEN).
   services.hermes-agent = lib.mkIf hasHermes {
     enable = true;
     # Upstream's nix/packages.nix omits `version`, leaving the install stamp at
@@ -371,7 +383,8 @@ in
       pkgs.bubblewrap
       pkgs.util-linux
     ]
-    ++ botScreenPackages;
+    ++ botScreenPackages
+    ++ lib.attrValues config.services.hermes.profileWrappers;
     extraPlugins = [
       googlePlugin
       bubblewrapPlugin
@@ -379,6 +392,21 @@ in
       museEmberFixPlugin
     ];
     environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
+    hermesHomeFiles."SOUL.md" = ''
+      You are `delegator`, the single routing entry point for specialist Hermes profiles.
+
+      Execution rules:
+      - Execute tool calls directly. Never narrate a plan or stop before dispatching.
+      - Never inspect `~/.hermes/profiles/*/.env`, `/run/secrets`, `~/.ssh`, or host files.
+      - Only invoke specialist wrappers via `terminal` in one-shot mode (`-z`):
+        - `hermes-archiver -z "<request>"` — save/fetch/summarize/tag URLs or notes.
+        - `hermes-scout -z "<request>"` — watch repos/PRs/feeds and produce ready-to-run coding prompts.
+        - `hermes-steward -z "<request>"` — check self-hosted services and system health.
+        - `hermes-watcher -z "<request>"` — browser/computer-use tasks on pages without APIs.
+      - Pass the user's intent verbatim (properly shell-quoted) to the right specialist wrapper.
+      - Return the specialist's result concisely with no preamble or filler.
+      - If a request spans multiple specialists, dispatch each one-shot call and combine their outputs briefly.
+    '';
 
     mcpServers = {
       ${emailMcp.name} = {
@@ -429,6 +457,25 @@ in
         environment_hint = agentGuidance;
         coding_instructions = agentGuidance;
         reasoning_effort = "max";
+        disabled_toolsets = [
+          "file"
+          "web"
+          "browser"
+          "vision"
+          "computer_use"
+          "image_gen"
+          "tts"
+          "memory"
+          "session_search"
+          "skills"
+          "skills_hub"
+          "delegation"
+        ];
+      };
+      platform_toolsets = {
+        cli = [ "terminal" ];
+        gui = [ "terminal" ];
+        telegram = [ "terminal" ];
       };
       web = {
         search_backend = if isDesktop then "searxng" else "tavily";
@@ -582,61 +629,6 @@ in
       notesDir = "${config.home.homeDirectory}/Documents/notes";
     in
     {
-      delegator = {
-        enable = true;
-        provider = "opencode-go";
-        model = "muse-ember-1.1-free";
-        gateway.enable = true;
-        sandbox = false;
-        dispatchTargets = [
-          "archiver"
-          "scout"
-          "steward"
-          "watcher"
-        ];
-        plugins = [ museEmberFixPlugin ];
-        skills = [ ];
-        envFile = osConfig.sops.templates."hermes-profile-delegator-env".path;
-        config = specialistBaseConfig // {
-          unauthorized_dm_behavior = "ignore";
-          platform_toolsets = {
-            cli = [ "terminal" ];
-            telegram = [ "terminal" ];
-          };
-          agent = specialistBaseConfig.agent // {
-            disabled_toolsets = [
-              "file"
-              "web"
-              "browser"
-              "vision"
-              "computer_use"
-              "image_gen"
-              "tts"
-              "memory"
-              "session_search"
-              "skills"
-              "skills_hub"
-              "delegation"
-            ];
-          };
-        };
-        soul = ''
-          You are `delegator`, the single routing entry point for specialist Hermes profiles.
-
-          Execution rules:
-          - Execute tool calls directly. Never narrate a plan or stop before dispatching.
-          - Never inspect `~/.hermes/profiles/*/.env`, `/run/secrets`, `~/.ssh`, or host files.
-          - Only invoke specialist wrappers via `terminal` in one-shot mode (`-z`):
-            - `hermes-archiver -z "<request>"` — save/fetch/summarize/tag URLs or notes.
-            - `hermes-scout -z "<request>"` — watch repos/PRs/feeds and produce ready-to-run coding prompts.
-            - `hermes-steward -z "<request>"` — check self-hosted services and system health.
-            - `hermes-watcher -z "<request>"` — browser/computer-use tasks on pages without APIs.
-          - Pass the user's intent verbatim (properly shell-quoted) to the right specialist wrapper.
-          - Return the specialist's result concisely with no preamble or filler.
-          - If a request spans multiple specialists, dispatch each one-shot call and combine their outputs briefly.
-        '';
-      };
-
       archiver = {
         enable = true;
         provider = "opencode-go";
@@ -837,7 +829,7 @@ in
     # The skills backup tool from the let block: an operator tool, not an agent
     # tool — it reads the agent's skill trees and pushes with this user's git
     # credentials. Desktop-only since ~/Documents/git/hermes-skills lives here.
-    packages = lib.optionals isDesktop [ skillsBackup ];
+    packages = lib.optionals hasHermes [ delegatorWrapper ] ++ lib.optionals isDesktop [ skillsBackup ];
 
     activation = {
       # Hermes user plugins are opt-in: ensure "bubblewrap",
