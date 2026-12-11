@@ -1155,5 +1155,12 @@ in
       ];
       MemoryDenyWriteExecute = lib.mkForce false;
     };
+
+    # NixOS's transmission module sets ProtectSystem=strict + ProtectHome=read-only
+    # and only BindPaths download-dir/incomplete-dir; bind-mount ~/Downloads/OpenFace
+    # read-write so Transmission can verify and seed OpenFace symlink trees there.
+    transmission.serviceConfig.BindPaths = [
+      "/home/codebam/Downloads/OpenFace"
+    ];
   };
 }
