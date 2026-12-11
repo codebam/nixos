@@ -350,6 +350,40 @@
             }
           ];
         };
+
+        # Portable persistent UEFI NixOS installation sized for a 32 GiB LUKS2 +
+        # btrfs partition on the multiboot USB flash drive. Composed directly
+        # rather than via mkNixosSystem so lanzaboote, preservation, sops-nix,
+        # chaotic, and desktop/gaming/AI bloat stay out of the closure while
+        # Viewport, Sway, Stylix, and the multiboot systemd-boot entries stay
+        # declarative.
+        nixos-usb = nixpkgs.lib.nixosSystem {
+          specialArgs = { inherit inputs; };
+          modules = [
+            { nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux"; }
+            inputs.stylix.nixosModules.stylix
+            inputs.home-manager.nixosModules.home-manager
+            inputs.nix-index-database.nixosModules.nix-index
+            ./usb/configuration
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                backupFileExtension = "hm-backup";
+                overwriteBackup = true;
+                extraSpecialArgs = { inherit inputs; };
+                users.codebam.imports = [
+                  ./usb/home.nix
+                ];
+                sharedModules = [
+                  # Imported (default disabled) so home/viewport.nix can read
+                  # config.programs.voxtype.enable without pulling voxtype.
+                  inputs.voxtype.homeManagerModules.default
+                ];
+              };
+            }
+          ];
+        };
       };
 
       # The Android Linux Terminal VM on the phone (`droid@debian`): a Debian
