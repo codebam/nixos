@@ -35,6 +35,17 @@ let
   bubblewrapPlugin = pkgs.runCommand "bubblewrap" { } ''
     cp -r ${hermesOfficialPlugins}/bubblewrap $out
   '';
+  # Local `muse-ember-fix` plugin: appends a tool-continuation rule to the
+  # system prompt only for `muse-ember*` models (via `llm_request`
+  # middleware) so muse-ember stops ending turns with prose instead of tool
+  # calls. No-op for every other model; RULE is byte-identical and appended
+  # to the end of the system prompt on every muse-ember request so the
+  # prompt prefix stays cacheable. Source: home/hermes-plugins/muse-ember-fix/.
+  museEmberFixPlugin = pkgs.runCommand "muse-ember-fix" { } ''
+    mkdir -p $out
+    cp ${./hermes-plugins/muse-ember-fix/plugin.yaml} $out/plugin.yaml
+    cp ${./hermes-plugins/muse-ember-fix/__init__.py} $out/__init__.py
+  '';
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
   viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
@@ -255,6 +266,7 @@ let
       ln -sfn ${lib.escapeShellArg "${googlePlugin}"} "$pdir/plugins/nix-managed-google"
       ln -sfn ${lib.escapeShellArg "${bubblewrapPlugin}"} "$pdir/plugins/nix-managed-bubblewrap"
       ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
+      ln -sfn ${lib.escapeShellArg "${museEmberFixPlugin}"} "$pdir/plugins/nix-managed-muse-ember-fix"
 
       if [ -f "$base_env" ]; then
         tmp_env=$(mktemp "$pdir/.env.XXXXXX")
@@ -362,6 +374,7 @@ in
       googlePlugin
       bubblewrapPlugin
       advancedDelegationPlugin
+      museEmberFixPlugin
     ];
     environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
 
@@ -550,8 +563,9 @@ in
     packages = lib.optionals isDesktop [ skillsBackup ];
 
     activation = {
-      # Hermes user plugins are opt-in: ensure "bubblewrap" and
-      # "advanced-delegation" are listed in plugins.enabled (and drop the
+      # Hermes user plugins are opt-in: ensure "bubblewrap",
+      # "advanced-delegation", and "muse-ember-fix" are listed in
+      # plugins.enabled (and drop the
       # retired custom "bwrap" plugin) after hermesAgentSetup merges
       # config.yaml without clobbering other user-enabled plugins. Also prune
       # retired memory keys that survive the add/override-only config merge.
@@ -563,7 +577,8 @@ in
               .plugins.enabled = ((.plugins.enabled // [])
                 | map(select(. != "bwrap"))
                 | if any_c(. == "bubblewrap") then . else . + ["bubblewrap"] end
-                | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end)
+                | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end
+                | if any_c(. == "muse-ember-fix") then . else . + ["muse-ember-fix"] end)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
             ' "$cfg"

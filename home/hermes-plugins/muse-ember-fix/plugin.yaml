@@ -1,0 +1,4 @@
+name: muse-ember-fix
+version: 0.1.0
+description: Keep muse-ember from ending turns with prose instead of tool calls
+
