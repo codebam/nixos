@@ -18,7 +18,7 @@
     loader = {
       systemd-boot = {
         enable = true;
-        configurationLimit = 10;
+        configurationLimit = 3;
       };
       timeout = 2;
       efi.canTouchEfiVariables = false;

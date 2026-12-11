@@ -12,5 +12,7 @@ _:
     # twice as fast as the shared 8x2 default without OOMing parallel LLVM jobs.
     max-jobs = 2;
     cores = 4;
+    min-free = 5 * 1024 * 1024 * 1024;
+    max-free = 10 * 1024 * 1024 * 1024;
   };
 }

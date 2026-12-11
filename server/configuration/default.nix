@@ -11,6 +11,7 @@
     ../../modules/system/zram.nix
     ../../modules/programs/pass-sops.nix
     ../../modules/lix.nix
+    ../../modules/users/subids.nix
 
     ./boot.nix
     ./networking.nix

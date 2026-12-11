@@ -24,6 +24,14 @@
     secretKeyFile = config.sops.secrets.nix-serve-key.path;
   };
 
+  # 8 vCPU / 15 GiB builder host: cache must never starve builds.
+  systemd.services.nix-serve.serviceConfig = {
+    MemoryMax = "2G";
+    CPUQuota = "200%";
+    Nice = 10;
+    TasksMax = 256;
+  };
+
   # Root-owned, default mode, deliberately: the unit runs DynamicUser = true,
   # so there is no static `nix-serve` account for sops to chown to and naming
   # one fails activation. systemd reads it as root via LoadCredential.
