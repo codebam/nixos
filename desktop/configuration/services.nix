@@ -321,23 +321,17 @@ in
         MemoryDenyWriteExecute = lib.mkForce false;
       };
 
-      # NixOS's transmission module sets ProtectSystem=strict + ProtectHome=read-only
-      # and only BindPaths download-dir/incomplete-dir; bind-mount ~/Downloads/OpenFace
-      # read-write so Transmission can verify and seed OpenFace symlink trees there.
-      transmission.serviceConfig.BindPaths = [
-        "/home/codebam/Downloads/OpenFace"
-      ];
       # OpenFace's own zero-copy HF-cache seeder. Unlike Transmission's static
       # .torrent files, this re-checks openface.co every sync-interval and
       # promotes newly indexed repos (e.g. kingjones777) automatically. Runs as
       # llama-cpp so it can read the preserved GGUF cache; state/symlinks live
-      # under /var/cache/llama-server/openface-seed.
+      # under /var/cache/llama-server/openface-seed. Coexists with
+      # transmission.service, which is purely for music seeding.
       openface-seed = {
         description = "OpenFace zero-copy Hugging Face cache seeder";
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
         wantedBy = [ "multi-user.target" ];
-        conflicts = [ "transmission.service" ];
         environment = {
           OPENFACE_NO_UPDATE_CHECK = "1";
         };
@@ -368,10 +362,6 @@ in
   # returns status 4. types.lines appends this to the module's own include.
   security.apparmor.includes."local/bin.transmission-daemon" = ''
     owner ${config.services.transmission.home}/.config/transmission-daemon/** rwk,
-    # Allow seeding OpenFace canonical .torrent symlink trees backed by
-    # /var/cache/llama-server without duplicating multi-GB GGUF weights.
-    /var/cache/llama-server/** r,
-    /home/codebam/Downloads/OpenFace/** rw,
   '';
 
   services = {
