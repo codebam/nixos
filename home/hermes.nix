@@ -382,6 +382,12 @@ in
     extraPackages = [
       pkgs.bubblewrap
       pkgs.util-linux
+      # systemd-run/systemctl for restart-safe gateway child scopes (Kanban
+      # workers, cron): the gateway probes `systemd-run --user --scope` on
+      # PATH and fails closed without it ("no reachable user D-Bus session"
+      # even with linger on). Linger for codebam is declarative already
+      # (users.users.codebam.linger = true in server/modules users.nix).
+      pkgs.systemd
     ]
     ++ botScreenPackages
     ++ lib.attrValues config.services.hermes.profileWrappers;
