@@ -3226,6 +3226,31 @@ let
     mv "$settings.tmp" "$settings"
   '';
 
+  # Seed unit for `~/.config/systemd/user/antigravity-cli-daemon.service`:
+  # matches `agy remote-control start` (without `--session`), pointing at the
+  # self-updatable `~/.local/bin/agy` binary. Installed as a regular writable
+  # file when absent so `agy remote-control start/stop` and remote updates can
+  # modify or replace it without hitting EROFS on a Nix-store symlink; Nix
+  # overrides live in the `90-nix.conf` drop-in below.
+  agyDaemonUnitTemplate = pkgs.writeText "antigravity-cli-daemon.service" ''
+    [Unit]
+    Description=antigravity remote-control daemon
+    After=network.target
+
+    [Service]
+    Type=simple
+    ExecStart=${config.home.homeDirectory}/.local/bin/agy remote-control serve
+    Restart=on-failure
+    RestartSec=10s
+    RestartPreventExitStatus=3
+    TimeoutStopSec=30s
+    StandardOutput=journal
+    StandardError=journal
+
+    [Install]
+    WantedBy=default.target
+  '';
+
   # Antigravity CLI's MCP registry: ~/.gemini/config/mcp_config.json, the
   # Claude-style `mcpServers` map shared by the App, the IDE and the CLI
   # (antigravity.google/docs/mcp). Rendered from the same values the other
@@ -3405,13 +3430,10 @@ in
 {
   home = {
     packages = [
-      # Google's Antigravity CLI (`agy`, pkgs/antigravity-cli.nix). Left
-      # unwrapped, unlike opencode and dsh: agy signs in as the Antigravity
-      # account in the browser and keeps that credential under
-      # ~/.gemini/antigravity-cli, so exporting the agent keys into its
-      # environment would only offer a pay-per-token path off the subscription
-      # the CLI is installed for.
-      pkgs.antigravity-cli
+      # Google's Antigravity CLI (`agy`) is seeded into `~/.local/bin/agy` by
+      # `home.activation.agySeedBinary` below rather than linked into the
+      # read-only profile so `agy update` and Remote Control updates work in
+      # place via `programs.nix-ld.enable = true`.
       opencode
       pi
       dshInstalled
@@ -3434,6 +3456,39 @@ in
     # Nested rather than three top-level `activation.` keys: statix's
     # repeated-keys lint flags the flat form once the third entry lands.
     activation = {
+      # Seed `~/.local/bin/agy` on first activation if missing so fresh hosts
+      # work immediately (even offline), without ever overwriting or downgrading
+      # a binary updated via `agy update` or Remote Control.
+      agySeedBinary = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        agy_bin="$HOME/.local/bin/agy"
+        if [ ! -e "$agy_bin" ] && [ ! -L "$agy_bin" ]; then
+          run ${pkgs.coreutils}/bin/install -Dm755 ${lib.getExe pkgs.antigravity-cli} "$agy_bin"
+        fi
+      '';
+
+      # Ensure `~/.config/systemd/user/antigravity-cli-daemon.service` is a
+      # regular writable unit (not a read-only Nix-store symlink) pointing at
+      # `~/.local/bin/agy` so `agy remote-control start/stop` and remote updates
+      # work in place without EROFS. Declarative Nix overrides live in
+      # `antigravity-cli-daemon.service.d/90-nix.conf`.
+      agyDaemonUnit = lib.mkIf (isDesktop || isServer) (
+        lib.hm.dag.entryAfter [ "linkGeneration" "agySeedBinary" ] ''
+          unit="$HOME/.config/systemd/user/antigravity-cli-daemon.service"
+          wants="$HOME/.config/systemd/user/default.target.wants/antigravity-cli-daemon.service"
+          run ${pkgs.coreutils}/bin/mkdir -p "$(dirname "$unit")" "$(dirname "$wants")"
+          if [ -L "$unit" ]; then
+            run ${pkgs.coreutils}/bin/rm -f "$unit"
+          fi
+          if [ ! -e "$unit" ]; then
+            run ${pkgs.coreutils}/bin/install -m 0644 ${agyDaemonUnitTemplate} "$unit"
+          fi
+          if [ ! -e "$wants" ] && [ ! -L "$wants" ]; then
+            run ${pkgs.coreutils}/bin/ln -s ../antigravity-cli-daemon.service "$wants"
+          fi
+          ${pkgs.systemd}/bin/systemctl --user daemon-reload 2>/dev/null || true
+        ''
+      );
+
       # Pi's settings.json is mutable state — `/settings` and the model picker
       # write to it — so it cannot be a read-only store symlink like opencode's
       # config. Merge instead, nix keys winning.
@@ -3946,6 +4001,20 @@ in
   # three are agent config anyway.
   xdg = {
     configFile = {
+      # Declarative Nix overrides for the writable `antigravity-cli-daemon.service`
+      # unit: keeps unlimited restart tolerance and ensures `~/.local/bin` plus
+      # user/system Nix profiles are on PATH for MCP servers (`ripwire`, etc.)
+      # and child commands without locking the main unit file read-only.
+      "systemd/user/antigravity-cli-daemon.service.d/90-nix.conf" = lib.mkIf (isDesktop || isServer) {
+        text = ''
+          [Unit]
+          StartLimitIntervalSec=0
+
+          [Service]
+          Environment=PATH=${config.home.homeDirectory}/.local/bin:${config.home.profileDirectory}/bin:/etc/profiles/per-user/${config.home.username}/bin:/run/current-system/sw/bin
+        '';
+      };
+
       "opencode/opencode.json".text = builtins.toJSON {
         "$schema" = "https://opencode.ai/config.json";
 
@@ -4692,36 +4761,6 @@ in
         Restart = "always";
         RestartSec = 3;
         TimeoutStopSec = 15;
-        StandardOutput = "journal";
-        StandardError = "journal";
-      };
-      Install.WantedBy = [ "default.target" ];
-    };
-
-    # Persistent Antigravity Remote Control: the daemon registers this machine
-    # with Google's web/mobile Remote Control over an outbound connection --
-    # nothing listens inbound, so the desktop's tailnet port allowlist needs no
-    # entry for it (the server's firewall opens no ports either). Matches
-    # `agy remote-control start` without `--session`, pinned to the active
-    # store path so GC after upgrades never leaves a stale imperative unit
-    # behind. Autostarts at boot on the gated hosts via default.target + user
-    # linger; the sign-in credential under ~/.gemini/antigravity-cli survives
-    # the desktop's root wipe (modules/system/preservation.nix). Until the
-    # first interactive `agy` sign-in the daemon exits 3 ("not signed in"),
-    # which RestartPreventExitStatus keeps systemd from retry-looping.
-    antigravity-cli-daemon = lib.mkIf (isDesktop || isServer) {
-      Unit = {
-        Description = "antigravity remote-control daemon";
-        After = [ "network.target" ];
-        StartLimitIntervalSec = 0;
-      };
-      Service = {
-        Type = "simple";
-        ExecStart = "${lib.getExe pkgs.antigravity-cli} remote-control serve";
-        Restart = "on-failure";
-        RestartSec = "10s";
-        RestartPreventExitStatus = 3;
-        TimeoutStopSec = "30s";
         StandardOutput = "journal";
         StandardError = "journal";
       };
