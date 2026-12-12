@@ -692,10 +692,14 @@ in
   #   replacement that escapes the unit cgroup (the detached owner that
   #   fought this unit was a child of an SSH session scope, died with its
   #   launcher's worker cgroup, and left no supervisor).
-  # - ExecStartPre stops a leftover `--idle-exit` stray via the planned-stop
-  #   marker (before the supervisor-dependent guards run) and waits for it
-  #   to drain, so the unit never REFUSEs against its own predecessor and a
-  #   switch never leaves two owners. No-op when no stray exists.
+  # - ExecStartPre (failure-tolerant `-` prefix) attempts a plain planned
+  #   stop of a leftover `--idle-exit` stray: it succeeds only when no
+  #   sessions are live (plain stop refuses otherwise — by design, and we
+  #   never auto-interrupt live turns from a unit), clearing the common
+  #   no-work case so the unit starts clean. With live work the unit then
+  #   REFUSEs (exit 75) and the StartLimit backstop parks it instead of
+  #   storming; the one-time migration is then manual:
+  #   `hermes --profile default gateway stop --yes`, then start the unit.
   # - RestartForceExitStatus=75 is removed: upstream generates it so a
   #   transient REFUSE retries — desirable only while a detached owner may
   #   still hand over. With the unit as sole owner there is no hand-over; a
@@ -720,7 +724,7 @@ in
         "HERMES_INSTALL_ROOT=${config.services.hermes-agent.package}/share/hermes-agent"
       ];
       ExecStart = lib.mkForce "${config.services.hermes-agent.package}/bin/hermes --profile default gateway run --external-supervisor";
-      ExecStartPre = "${config.services.hermes-agent.package}/bin/hermes --profile default gateway stop";
+      ExecStartPre = "-${config.services.hermes-agent.package}/bin/hermes --profile default gateway stop";
       RestartForceExitStatus = lib.mkForce [ ];
       RestartSec = lib.mkForce 10;
       StartLimitIntervalSec = lib.mkForce "5min";
