@@ -716,7 +716,7 @@ in
     # 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load 16.99, global
     # OOM killing rustc) that took the gateway down with it. The
     # per-tick memory-pressure guard still throttles under pressure.
-    kanban.max_in_progress = if isServer then 12 else 10;
+    kanban.max_in_progress = if isServer then 8 else 10;
     # Client-auto-started gateways must not idle-exit and respawn detached:
     # the systemd unit is the sole owner (see the unit block below), and a
     # 600s idle-exit + ensure-respawn is what produced the detached owner
@@ -795,7 +795,7 @@ in
       Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=4096
       Environment=CARGO_BUILD_JOBS=2
       Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
-      MemoryMax=${if isServer then "10G" else "32G"}
+      MemoryMax=${if isServer then "12G" else "32G"}
       TasksMax=32768
       TimeoutStopSec=90s
       UMask=0077
