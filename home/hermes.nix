@@ -457,8 +457,8 @@ let
     # Standalone Python from Hermes PM compiles OpenSSL with a non-NixOS
     # OPENSSLDIR; point it at NixOS's system CA bundle so TLS works everywhere.
     SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
-    TERMINAL_LOCAL_MEMORY_MAX_MB = "4096";
-    CARGO_BUILD_JOBS = "2";
+    TERMINAL_LOCAL_MEMORY_MAX_MB = "2048";
+    CARGO_BUILD_JOBS = "1";
   }
   // lib.optionalAttrs isServer {
     # Webhook mode on nixos-server: Telegram pushes updates to
@@ -709,14 +709,14 @@ in
       cpu_seconds = 600;
       max_procs = 256;
     };
-    # Kanban dispatcher concurrency: host-wide cap on running workers (12 server / 10 desktop; scopes capped at 4096MiB via TERMINAL_LOCAL_MEMORY_MAX_MB above, CARGO_BUILD_JOBS=2 caps per-worker cargo)
+    # Kanban dispatcher concurrency: host-wide cap on running workers (6 server / 10 desktop; scopes capped at 2048MiB via TERMINAL_LOCAL_MEMORY_MAX_MB above, CARGO_BUILD_JOBS=1 caps per-worker cargo)
     # across all boards. Raised from 8 with explicit per-scope ceiling
     # 4096MiB (the resolver safe-bound maximum), so 64
     # concurrent workers could demand 256GiB on a 16GiB host — the
     # 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load 16.99, global
     # OOM killing rustc) that took the gateway down with it. The
     # per-tick memory-pressure guard still throttles under pressure.
-    kanban.max_in_progress = if isServer then 8 else 10;
+    kanban.max_in_progress = if isServer then 6 else 10;
     # Client-auto-started gateways must not idle-exit and respawn detached:
     # the systemd unit is the sole owner (see the unit block below), and a
     # 600s idle-exit + ensure-respawn is what produced the detached owner
@@ -792,8 +792,8 @@ in
       [Service]
       WorkingDirectory=${config.home.homeDirectory}
       Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
-      Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=4096
-      Environment=CARGO_BUILD_JOBS=2
+      Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=2048
+      Environment=CARGO_BUILD_JOBS=1
       Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
       MemoryMax=${if isServer then "12G" else "32G"}
       TasksMax=32768
