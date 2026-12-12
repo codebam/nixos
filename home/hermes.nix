@@ -593,6 +593,26 @@ in
       default = "deepseek-v4.1-flash";
       provider = "opencode-go";
     };
+    # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
+    # venv on both hosts and the model is pre-fetched into the HuggingFace Hub
+    # cache (~/.cache/huggingface/hub), so first dictation never blocks on a
+    # download. ctranslate2 ships no ROCm backend, so pin cpu/int8 rather than
+    # device="auto" (which probes CUDA, fails to load the CUDA runtime here,
+    # then falls back). `small` on the desktop for accuracy; `base` on the
+    # server, whose root filesystem is tight on space.
+    stt = {
+      enabled = true;
+      provider = "local";
+      language = "en";
+      local = {
+        model = if isDesktop then "small" else "base";
+        device = "cpu";
+        compute_type = "int8";
+        vad = true;
+        # Free the model after 15 idle minutes instead of pinning ~0.5-1 GB.
+        unload_after_idle_seconds = 900;
+      };
+    };
     agent = {
       environment_hint = agentGuidance;
       coding_instructions = agentGuidance;
