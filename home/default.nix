@@ -15,6 +15,7 @@ _:
     ./services.nix
     # periodic stale-worktree target/ sweep (disk hygiene)
     ./sweep-targets.nix
+    ./merge-train.nix
     # apps / data
     ./home.nix
     ./programs.nix

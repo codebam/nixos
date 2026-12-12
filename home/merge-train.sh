@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# Merge finished Kanban task branches into main, unattended.
+#
+# Every run: pull main, then for each branch `wt/<task-id>` that is ahead of
+# main and whose task is not currently running, merge it with --no-ff, run the
+# narrowest test gate for what it touched, and keep the merge only if that
+# gate passes. Pushes in small batches so CI bisects cheaply. Branches that
+# conflict or fail their gate are left alone and escalated as Kanban tasks for
+# an agent to resolve; the next run simply skips them.
+#
+# Design notes:
+#  * merge --no-ff, never rebase: the branch is usually checked out in its own
+#    worktree, and rewriting it would either fail or disturb that worktree.
+#  * tests run on main AFTER the merge; a failure resets main back to the
+#    pre-merge commit, so a bad branch can never poison a push.
+#  * flock: the 10-minute timer must never overlap itself.
+#  * No runtime cap: this is a short-lived script, not a worker.
+set -uo pipefail
+
+REPO="${MERGE_TRAIN_REPO:-$HOME/git/viewport}"
+LOG_DIR="${HOME}/.hermes/logs"
+LOG="${LOG_DIR}/merge-train.log"
+LOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/merge-train.lock"
+BOARD="${MERGE_TRAIN_BOARD:-viewport}"
+MAX_PER_RUN="${MERGE_TRAIN_MAX:-4}"
+PUSH_EVERY="${MERGE_TRAIN_PUSH_EVERY:-4}"
+TEST_TIMEOUT="${MERGE_TRAIN_TEST_TIMEOUT:-1200}"
+
+mkdir -p "$LOG_DIR"
+
+log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" | tee -a "$LOG"; }
+
+exec 9>"$LOCK" || exit 0
+flock -n 9 || { log "SKIP another merge-train run holds the lock"; exit 0; }
+
+cd "$REPO" || { log "FATAL repo missing: $REPO"; exit 1; }
+
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  log "FATAL main checkout has uncommitted changes; refusing to merge"
+  exit 1
+fi
+
+git fetch --quiet origin || log "WARN fetch failed; continuing with local refs"
+git checkout --quiet main || { log "FATAL cannot check out main"; exit 1; }
+if ! git pull --ff-only --quiet origin main; then
+  log "WARN could not fast-forward main from origin; continuing on local main"
+fi
+
+# Only branches whose task is finished may be merged. A branch behind a
+# ready/scheduled/blocked/running task can still change, and deleting its
+# worktree or branch would pull the ground out from under that run.
+status_map=""
+if command -v hermes >/dev/null 2>&1; then
+  status_map=$(hermes kanban --board "$BOARD" list --json 2>/dev/null \
+    | python3 -c 'import sys,json
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    raise SystemExit
+ts=d if isinstance(d,list) else d.get("tasks",[])
+for t in ts:
+    print(t.get("id",""), t.get("status",""))' 2>/dev/null)
+fi
+
+task_status() { printf '%s\n' "$status_map" | awk -v id="$1" '$1==id {print $2; found=1} END{if(!found) print "missing"}'; }
+
+is_mergeable() {
+  case "$(task_status "$1")" in
+    done|archived|missing) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+mapfile -t branches < <(
+  for b in $(git for-each-ref --format='%(refname:short)' refs/heads/wt/); do
+    n=$(git rev-list --count "main..$b" 2>/dev/null || echo 0)
+    [ "${n:-0}" -gt 0 ] && printf '%s\n' "$b"
+  done | sort
+)
+
+if [ "${#branches[@]}" -eq 0 ]; then
+  log "DONE nothing ahead of main"
+  exit 0
+fi
+log "START ${#branches[@]} branch(es) ahead of main; merging up to $MAX_PER_RUN"
+
+merged=0
+pushed_since=0
+
+push_batch() {
+  [ "$pushed_since" -eq 0 ] && return 0
+  if git push --quiet origin main; then
+    log "PUSH ok ($pushed_since merge(s)) -> $(git rev-parse --short main)"
+    pushed_since=0
+  else
+    log "PUSH FAILED; leaving commits local"
+  fi
+}
+
+escalate() {  # $1=branch $2=reason
+  local branch="$1" reason="$2" tid="${1#wt/}"
+  log "ESCALATE $branch: $reason"
+  command -v hermes >/dev/null 2>&1 || return 0
+  hermes kanban --board "$BOARD" create \
+    "Resolve merge conflict/failure: ${tid} (${branch})" \
+    --assignee steward --priority 60 \
+    --idempotency-key "merge-train-${tid}" \
+    --body "Automated merge-train could not land \`${branch}\` on \`main\`.
+
+Reason: ${reason}
+
+Repo: ${REPO} (work directly in this checkout, do not create a new worktree).
+
+Do this:
+1. \`git checkout main && git pull --ff-only origin main\`
+2. \`git merge --no-ff ${branch}\` and resolve the conflicts by combining both
+   sides' intent — never drop a side wholesale.
+3. Run the gate for what the branch touches: \`nix develop .#rust --command
+   cargo test -p viewport <module>\` for \`crates/viewport/src/<module>*\`, or
+   \`node tests/shell.test.js data/shell <module>\` for \`data/shell\` changes.
+4. Commit the merge (use --no-verify; CI runs the full gauntlet), then
+   \`git push origin main\`.
+5. Remove the worktree and branch: \`git worktree remove .worktrees/${tid}\`
+   then \`git branch -d ${branch}\`." >/dev/null 2>&1 \
+    && log "ESCALATE created Kanban task for ${tid}" \
+    || log "ESCALATE could not create task for ${tid}"
+}
+
+run_gate() {  # $1=branch ; returns 0 pass, 1 fail, 2 no gate defined
+  local branch="$1" files module rc
+  files=$(git diff --name-only "main~1..main" 2>/dev/null)
+
+  # Shell suites: any data/shell or tests/ change runs the whole JS suite —
+  # the suite names (tiling|scrolling|solar|matrix|canvas) are not derivable
+  # from the touched file, and each module takes ~2s.
+  if printf '%s\n' "$files" | grep -qE '^(data/shell/|tests/)'; then
+    log "  gate: shell suite (all modules)"
+    for module in tiling scrolling solar matrix canvas; do
+      timeout "$TEST_TIMEOUT" node tests/shell.test.js data/shell "$module" >>"$LOG" 2>&1
+      rc=$?
+      if [ "$rc" -ne 0 ]; then
+        log "  gate: module $module failed (rc=$rc)"
+        return 1
+      fi
+    done
+    return 0
+  fi
+
+  # Rust: crates/viewport/src/<path>.rs -> cargo test -p viewport <first
+  # path segment>, which is the module name for top-level files and the
+  # module root for nested ones (state/capture.rs -> state).
+  module=$(printf '%s\n' "$files" | sed -n 's#^crates/viewport/src/\([A-Za-z0-9_-]*\)\(/\|\.\)*.*#\1#p' | head -n1)
+  if [ -n "$module" ]; then
+    log "  gate: cargo test -p viewport $module"
+    timeout "$TEST_TIMEOUT" nix develop ".#rust" --command cargo test -p viewport "$module" >>"$LOG" 2>&1
+    return $?
+  fi
+
+  log "  gate: none (non-code change)"
+  return 2
+}
+
+for branch in "${branches[@]}"; do
+  tid="${branch#wt/}"
+  if ! is_mergeable "$tid"; then
+    log "SKIP $branch (task $(task_status "$tid"))"
+    continue
+  fi
+  [ "$merged" -ge "$MAX_PER_RUN" ] && { log "STOP run budget reached ($MAX_PER_RUN)"; break; }
+
+  base=$(git rev-parse main)
+  log "MERGE $branch"
+  if ! git merge --no-ff --no-edit -m "merge ${branch} into main" "$branch" >>"$LOG" 2>&1; then
+    git merge --abort 2>/dev/null
+    git reset --hard --quiet "$base"
+    escalate "$branch" "conflict merging into main"
+    continue
+  fi
+
+  run_gate "$branch"
+  gate_rc=$?
+  if [ "$gate_rc" -eq 1 ]; then
+    log "GATE FAILED $branch; reverting merge"
+    git reset --hard --quiet "$base"
+    escalate "$branch" "test gate failed after merge (see ${LOG})"
+    continue
+  fi
+
+  # Land it: clean up the worktree and branch.
+  if [ -d ".worktrees/${tid}" ]; then
+    git worktree remove --force ".worktrees/${tid}" >>"$LOG" 2>&1 \
+      || log "WARN could not remove worktree ${tid}"
+  fi
+  git branch -d "$branch" >>"$LOG" 2>&1 || log "WARN could not delete branch ${branch}"
+  merged=$((merged + 1))
+  pushed_since=$((pushed_since + 1))
+  log "MERGED $branch ($merged this run)"
+  [ "$pushed_since" -ge "$PUSH_EVERY" ] && push_batch
+done
+
+push_batch
+log "END merged=$merged remaining=$(git for-each-ref --format='%(refname:short)' refs/heads/wt/ | while read -r b; do n=$(git rev-list --count "main..$b" 2>/dev/null || echo 0); [ "${n:-0}" -gt 0 ] && echo x; done | wc -l)"

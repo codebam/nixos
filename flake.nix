@@ -337,6 +337,7 @@
                   ./home/hermes.nix
                   ./home/rewrite.nix
                   ./home/sweep-targets.nix
+                  ./home/merge-train.nix
                 ];
                 sharedModules = [
                   inputs.sops-nix.homeManagerModules.sops
