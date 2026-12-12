@@ -799,7 +799,11 @@ in
       TasksMax=32768
       TimeoutStopSec=90s
       UMask=0077
-      NoNewPrivileges=true
+      # NoNewPrivileges intentionally unset: with it set, the kernel
+      # strips file-capability elevation for setuid helpers such as
+      # newuidmap, which breaks rootless podman/bubblewrap inside
+      # Kanban workers (viewport pre-commit WPE check, t_f136aa9d).
+      # Workers already execute arbitrary task code by design.
       PrivateTmp=true
     '';
   };
