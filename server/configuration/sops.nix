@@ -46,6 +46,10 @@ in
       tavily-api-key = agentSecret;
       hermes-webapp-password = agentSecret;
       hermes-webapp-secret = agentSecret;
+      telegram-webhook-secret = agentSecret;
+      # Server cloudflared tunnel credentials (server/configuration/cloudflared.nix),
+      # a separate locally-managed tunnel from the desktop hermes-telegram tunnel.
+      cloudflared-tunnel-credentials-server = { };
     };
 
     # Assembled .env for Hermes (home/hermes.nix's environmentFiles): pulls
@@ -67,6 +71,7 @@ in
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
           TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}
+          TELEGRAM_WEBHOOK_SECRET=${config.sops.placeholder.telegram-webhook-secret}
           HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
           HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}

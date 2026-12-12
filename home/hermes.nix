@@ -369,8 +369,8 @@ in
   imports = [ ./hermes-profiles.nix ];
 
   # Interactive Hermes CLI, Webapp gateway, and delegator entry point run on
-  # both nixos-desktop and nixos-server; Telegram long-polling runs on
-  # nixos-server only (desktop's hermes-env omits TELEGRAM_BOT_TOKEN).
+  # both nixos-desktop and nixos-server; the Telegram webhook gateway runs
+  # on nixos-server only (desktop's hermes-env omits TELEGRAM_BOT_TOKEN).
   services.hermes-agent = lib.mkIf hasHermes {
     enable = true;
     # Upstream's nix/packages.nix omits `version`, leaving the install stamp at
@@ -445,12 +445,18 @@ in
       };
     };
 
-    # Long-polling mode (outbound-only) on nixos-server: no inbound webhook
-    # port or tunnel needed. TELEGRAM_BOT_TOKEN rides server's hermes-env.
+    # Webhook mode on nixos-server: Telegram pushes updates to
+    # https://hermes.codebam.ca/telegram, which the server cloudflared tunnel
+    # (server/configuration/cloudflared.nix) forwards to the gateway's
+    # loopback listener 127.0.0.1:8443. Nothing listens on the WAN.
+    # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET ride the sops hermes-env.
     environment = lib.mkIf isServer {
       TELEGRAM_ALLOWED_USERS = "69148517";
       TELEGRAM_HOME_CHANNEL = "69148517";
       TELEGRAM_HOME_CHANNEL_NAME = "Sean";
+      TELEGRAM_WEBHOOK_URL = "https://hermes.codebam.ca/telegram";
+      TELEGRAM_WEBHOOK_PORT = "8443";
+      TELEGRAM_WEBHOOK_HOST = "127.0.0.1";
     };
     gateway.enable = true;
     backend.mode = "none";
@@ -487,9 +493,18 @@ in
         ];
       };
       platform_toolsets = {
-        cli = [ "terminal" "kanban" ];
-        gui = [ "terminal" "kanban" ];
-        telegram = [ "terminal" "kanban" ];
+        cli = [
+          "terminal"
+          "kanban"
+        ];
+        gui = [
+          "terminal"
+          "kanban"
+        ];
+        telegram = [
+          "terminal"
+          "kanban"
+        ];
       };
       web = {
         search_backend = if isDesktop then "searxng" else "tavily";

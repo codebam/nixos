@@ -22,6 +22,7 @@
     ./environment.nix
     ./virtualisation.nix
     ./users.nix
+    ./cloudflared.nix
     ./sops.nix
     ./system.nix
   ];
