@@ -590,7 +590,7 @@ in
     };
     model = {
       base_url = "";
-      default = "muse-ember-1.1-free";
+      default = "deepseek-v4.1-flash";
       provider = "opencode-go";
     };
     agent = {
@@ -854,7 +854,7 @@ in
       archiver = {
         enable = true;
         provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        model = "deepseek-v4.1-flash";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [ museEmberFixPlugin ];
@@ -902,7 +902,7 @@ in
       scout = {
         enable = true;
         provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        model = "deepseek-v4.1-flash";
         sandbox = false;
         schedule = "*-*-* 08,18:00:00";
         schedulePrompt = "Check watched repositories, open PRs, and feeds for actionable items. Output concise, ready-to-run prompts for the inner-loop coding agent, or NO_REPLY if nothing requires action.";
@@ -952,7 +952,7 @@ in
       steward = {
         enable = true;
         provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        model = "deepseek-v4.1-flash";
         sandbox = false;
         schedule = "hourly";
         schedulePrompt = "Check systemd failed units, disk usage on / and /persistent, and local self-hosted service health. Reply with NO_REPLY if everything is healthy; otherwise report failures concisely.";
@@ -1001,7 +1001,7 @@ in
         # specific vision or computer-use workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
         provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        model = "deepseek-v4.1-flash";
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [ museEmberFixPlugin ];

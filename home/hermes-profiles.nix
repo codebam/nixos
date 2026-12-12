@@ -45,7 +45,7 @@ let
 
         model = mkOption {
           type = types.str;
-          default = "muse-ember-1.1-free";
+          default = "deepseek-v4.1-flash";
           description = "Default model identifier written to model.default in config.yaml.";
         };
 
