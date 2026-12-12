@@ -694,14 +694,19 @@ in
   #   replacement that escapes the unit cgroup (the detached owner that
   #   fought this unit was a child of an SSH session scope, died with its
   #   launcher's worker cgroup, and left no supervisor).
-  # - ExecStartPre (failure-tolerant `-` prefix) attempts a plain planned
-  #   stop of a leftover `--idle-exit` stray: it succeeds only when no
-  #   sessions are live (plain stop refuses otherwise — by design, and we
-  #   never auto-interrupt live turns from a unit), clearing the common
-  #   no-work case so the unit starts clean. With live work the unit then
-  #   REFUSEs (exit 75) and the StartLimit backstop parks it instead of
-  #   storming; the one-time migration is then manual:
-  #   `hermes --profile default gateway stop --yes`, then start the unit.
+  # - Install.Alias=hermes-gateway.service: client auto-start discovery
+  #   (`ensure_gateway_runtime`) looks for upstream's unit name
+  #   `hermes-gateway.service`, but the Home Manager module names this unit
+  #   `hermes-agent.service` — discovery found nothing and clients spawned a
+  #   detached `--idle-exit` owner whenever no gateway was ready. That
+  #   detached owner is what fought this unit on 2026-12-11 (unit parked
+  #   failed/start-limit-hit while a stray held 9119/8443). The alias makes
+  #   discovery find this unit, so clients start it via systemd instead.
+  # - No ExecStartPre stray-stop: Hermes's service-identity verification
+  #   (`verify_systemd`) rejects any unit with ExecStartPre as unverifiable,
+  #   which would defeat the alias above. A leftover stray instead makes
+  #   ExecStart REFUSE (75) into the StartLimit backstop; migrate manually
+  #   with `hermes --profile default gateway stop --yes`, then start the unit.
   # - RestartForceExitStatus=75 is removed: upstream generates it so a
   #   transient REFUSE retries — desirable only while a detached owner may
   #   still hand over. With the unit as sole owner there is no hand-over; a
@@ -720,6 +725,7 @@ in
       StartLimitIntervalSec = lib.mkForce "5min";
       StartLimitBurst = lib.mkForce 5;
     };
+    Install.Alias = [ "hermes-gateway.service" ];
     Service = {
       Environment = [
         "HERMES_BUNDLED_LOCALES=${config.services.hermes-agent.package}/share/hermes-agent/locales"
@@ -732,7 +738,6 @@ in
         "CARGO_BUILD_JOBS=2"
       ];
       ExecStart = lib.mkForce "${config.services.hermes-agent.package}/bin/hermes --profile default gateway run --external-supervisor";
-      ExecStartPre = "-${config.services.hermes-agent.package}/bin/hermes --profile default gateway stop";
       RestartForceExitStatus = lib.mkForce [ ];
       RestartSec = lib.mkForce 10;
       MemoryMax = lib.mkForce (if isServer then "10G" else "32G");
