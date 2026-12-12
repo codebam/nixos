@@ -13,6 +13,8 @@ _:
     ./xdg.nix
     # user services (swayidle, gpg-agent, tmux)
     ./services.nix
+    # periodic stale-worktree target/ sweep (disk hygiene)
+    ./sweep-targets.nix
     # apps / data
     ./home.nix
     ./programs.nix

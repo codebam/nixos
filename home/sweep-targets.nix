@@ -1,0 +1,37 @@
+{ pkgs, config, lib, ... }:
+
+let
+  sweepScript = pkgs.writeShellScriptBin "hermes-sweep-targets" ''
+    exec ${pkgs.python3}/bin/python3 ${./sweep-targets.py} "$@"
+  '';
+in
+{
+  # Periodic sweep of stale cargo target/ dirs under
+  # ~/git/viewport/.worktrees/t_*/ (2026-12-12: 101 worktrees held 55G
+  # of target/ from dead Kanban tasks and filled the disk to 99%).
+  # Only running tasks and live builds are protected; ready tasks keep
+  # their checkout but lose the rebuildable target/ cache (workers
+  # rebuild into a fresh dir). Daily at 05:17 (staggered off the 03:15
+  # GC / 04:30 optimise window), Persistent so a missed day still runs.
+  systemd.user.services.hermes-sweep-targets = {
+    Unit.Description = "Sweep stale viewport worktree cargo targets";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${lib.getExe sweepScript} --apply";
+      Nice = 10;
+      IOSchedulingClass = "idle";
+    };
+  };
+
+  systemd.user.timers.hermes-sweep-targets = {
+    Unit.Description = "Daily sweep of stale viewport worktree cargo targets";
+    Timer = {
+      OnCalendar = "daily 05:17";
+      Persistent = true;
+      RandomizedDelaySec = "30m";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
+  home.packages = [ sweepScript ];
+}
