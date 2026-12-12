@@ -10,14 +10,22 @@ broader file is dropped before a more specific one when the budget is hit.
 
 ## Hard rules
 
-- **Never switch, boot, or test the system.** Do not run `nixos-rebuild switch`,
-  `nixos-rebuild boot`, or `nixos-rebuild test`, directly or through any
-  wrapper. Build and report; activation is the human's call.
+- **Rebuild switch is allowed on the current host — verify first, then
+  activate.** After the build and lint checks pass, finish a verified change
+  by running `nixos-rebuild switch --flake .#<host> --elevate=run0` for the
+  host this session is running on (check `hostname`; there is no `sudo`
+  here, and `run0`/polkit is how a non-root agent elevates — wheel needs no
+  prompt). Switch only that host's configuration, never another host's. If
+  the build or lint fails, do not switch: fix it or report it. `boot` and
+  `test` are not part of finishing a change; run them only when the user
+  explicitly names them. Sandboxed dsh sessions are excepted (no Nix daemon
+  socket — see below); they stay build-and-report.
 - **Verify with a build before claiming success.** Evaluate and build a host
-  without activating it:
+  before switching it:
   `nixos-rebuild build --flake .#nixos-desktop` (also `.#nixos-laptop`,
-  `.#nixos-steamdeck`). `nix flake check` is the full gate — it builds `lint`
-  and every host — but it is slow; use it when the change is broad.
+  `.#nixos-steamdeck`, `.#nixos-server` on the server). `nix flake check` is
+  the full gate — it builds `lint` and every host — but it is slow; use it
+  when the change is broad.
 - **Format and lint what you touch.** `nix fmt` runs nixfmt-tree. The `lint`
   check runs `deadnix --fail .` and `statix check .`; leave both clean.
 - **Secrets never go into the store or into git.** Values live in the

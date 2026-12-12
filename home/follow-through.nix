@@ -6,9 +6,10 @@
 # ~/.gemini/config/plugins/nixos-rules/rules/AGENTS.md), Claude Code (via
 # ~/.claude/rules/follow-through.md), and Hermes (agentGuidance).
 #
-# The workspace keeps the final say: where an instruction file reserves a step
-# for the human (this flake reserves NixOS activation), the agent stops before
-# it and hands over the command.
+# A workspace instruction file keeps the final say on a step it reserves for
+# the human — with one exception owned here: deploying a verified change in
+# this NixOS flake includes `nixos-rebuild switch` on the current host, not
+# handing the command back. The repo AGENTS.md carries the flake-side detail.
 {
   guidance = ''
     ## Follow through on tasks
@@ -35,14 +36,20 @@
     - Push after the work is committed and verified. If the project reviews via
       pull requests, open one rather than pushing to a protected branch. Report
       the ref or PR that landed.
-    - Deploy only after CI passes: push first, wait for the pipeline, then run
-      the project's documented deploy step. A red or missing pipeline means
-      stop and report, never deploy anyway.
+    - Deploy only after verification passes: push first, wait for any
+      pipeline, then run the project's documented deploy step. A red
+      pipeline means stop and report, never deploy anyway. This NixOS flake
+      has no CI pipeline: its gate is the host build plus lint, and its
+      deploy step is `nixos-rebuild switch --flake .#<current-host>
+      --elevate=run0` from a host session that can reach the Nix daemon —
+      switch only the host you are on, never another host's configuration,
+      and never switch a change whose build or lint failed.
     - Stop early only for a real blocker: the user says stop, the next step is
       destructive or irreversible, credentials or permissions are missing,
       verification fails, or the workspace reserves that step for the human.
-      Where a step is reserved (this NixOS flake: activation/switch), build and
-      push, then hand over the exact command instead of running it.
+      Where a step is reserved, build and push, then hand over the exact
+      command instead of running it (NixOS `switch` is not reserved; see the
+      deploy bullet above).
     - Do not ask "should I commit/push/deploy?" when the task already implies
       shipping; do it and report. Ask only when the scope is genuinely
       ambiguous.

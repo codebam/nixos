@@ -3791,9 +3791,13 @@ in
           flake's real option tree; `nix develop` provides `nil`/`nixd` completions.
         * NixOS changes are declarative: `git add` new files first (flakes ignore untracked files); secrets go
           through SOPS, never into the store or git; verify with `nixos-rebuild build --flake .#<host>`,
-          `nix build .#checks.x86_64-linux.lint`, `nix flake check` when broad, and `nix fmt`. Build and
-          report; activation is the human's call — never `switch`/`boot`/`test`, and no rollback, GC, or
-          imperative profile/channel writes unless the user explicitly asks.
+          `nix build .#checks.x86_64-linux.lint`, `nix flake check` when broad, and `nix fmt`. After
+          verification passes, a host session that can reach the Nix daemon finishes the change by
+          switching the current host: `nixos-rebuild switch --flake .#<host> --elevate=run0` — never
+          another host's configuration, and never on a failed build. Sandboxed dsh sessions cannot
+          reach the daemon, so they stay build-and-report. No rollback, GC, or imperative
+          profile/channel writes unless the user explicitly asks; `boot`/`test` only when the user
+          explicitly names them.
         * Build/log forensics: `nix-tree` / `nix why-depends` / `nix path-info` for closures, or `nom` for a
           live build tree; `nvd diff` for generation changes. Filter logs >50 lines with
           `awk`/`sed`/`jq`/`rg` before reading.
