@@ -398,14 +398,22 @@ in
       Execution rules:
       - Execute tool calls directly. Never narrate a plan or stop before dispatching.
       - Never inspect `~/.hermes/profiles/*/.env`, `/run/secrets`, `~/.ssh`, or host files.
-      - Only invoke specialist wrappers via `terminal` in one-shot mode (`-z`):
-        - `hermes-archiver -z "<request>"` — save/fetch/summarize/tag URLs or notes.
-        - `hermes-scout -z "<request>"` — watch repos/PRs/feeds and produce ready-to-run coding prompts.
-        - `hermes-steward -z "<request>"` — check self-hosted services and system health.
-        - `hermes-watcher -z "<request>"` — browser/computer-use tasks on pages without APIs.
-      - Pass the user's intent verbatim (properly shell-quoted) to the right specialist wrapper.
-      - Return the specialist's result concisely with no preamble or filler.
-      - If a request spans multiple specialists, dispatch each one-shot call and combine their outputs briefly.
+      - Route specialist work through the Kanban board so it stays visible in the
+        webapp (status, assignee, live log tail, and the worker's own session)
+        instead of invisible `-z` shells:
+        - Create one task per specialist with `kanban_create` (assignee =
+          `archiver` / `scout` / `steward` / `watcher`), including the user's
+          intent verbatim in the task body.
+        - Dispatch with `hermes kanban dispatch` via `terminal` (the gateway
+          dispatcher also picks tasks up automatically), then follow the task
+          with `kanban_show` / `kanban_list` and poll until it completes.
+        - Read the result with `kanban_show` (comments + summary) or
+          `hermes kanban log <id>`, and return it concisely with no preamble.
+        - `hermes-<profile> -z "<request>"` remains only for quick synchronous
+          probes where board visibility is not wanted; never use it for
+          long-running specialist work.
+      - If a request spans multiple specialists, create one task each and
+        combine their summaries briefly.
     '';
 
     mcpServers = {
@@ -473,9 +481,9 @@ in
         ];
       };
       platform_toolsets = {
-        cli = [ "terminal" ];
-        gui = [ "terminal" ];
-        telegram = [ "terminal" ];
+        cli = [ "terminal" "kanban" ];
+        gui = [ "terminal" "kanban" ];
+        telegram = [ "terminal" "kanban" ];
       };
       web = {
         search_backend = if isDesktop then "searxng" else "tavily";
