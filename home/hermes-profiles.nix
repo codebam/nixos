@@ -390,6 +390,9 @@ let
 
         # Pruned skills: replace managed skill symlinks so each profile sees
         # only its declared skills while keeping shared skills single-sourced.
+        # Restore u+w first in case an upstream skill sync copied read-only
+        # trees into `$pdir/skills`.
+        chmod -R u+w "$pdir/skills" 2>/dev/null || true
         rm -rf "$pdir/skills"
         mkdir -p "$pdir/skills"
         ${lib.concatMapStringsSep "\n" (skill: ''
