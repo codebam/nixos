@@ -574,6 +574,15 @@ in
         cpu_seconds = 600;
         max_procs = 256;
       };
+      # Kanban dispatcher concurrency: host-wide cap on running workers
+      # across all boards. Unset = memory-derived default (~MemTotal/512MiB
+      # clamped to [2, 8] = 8 on the 16 GiB server), which throttles the
+      # viewport swarm. Per-host override (server 64 / desktop 32) replaces
+      # the derived ceiling; the per-tick memory-pressure guard
+      # (elevated=1, critical=0 new spawns) still applies. Other caps stay
+      # unset: kanban.max_spawn (per-board) and
+      # kanban.max_in_progress_per_profile.
+      kanban.max_in_progress = if isServer then 64 else 32;
       # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
       # tab /kanban): the gateway webapp only surfaces enabled dashboard
       # plugins. Enabled additively by the hermesPluginsEnable activation
