@@ -25,6 +25,12 @@
     };
   };
 
+  # Netcup KVM exposes only a stub /dev/ttyS0 (not a real tty): agetty
+  # exits 1 (not a tty) and restart-loops, and its failure makes
+  # nixos-rebuild switch report status 4 even after successful activation.
+  # Keep console=ttyS0 for kernel logs; mask only the login getty.
+  systemd.services."serial-getty@ttyS0".enable = false;
+
   # Match the GPT labels created by nixpkgs' disk-image builder so both the
   # uploaded image and subsequent `nixos-rebuild switch` runs mount the same
   # partitions, and grow `/` to the full Netcup disk on first boot.
