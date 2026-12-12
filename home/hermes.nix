@@ -543,7 +543,7 @@ in
       # parent session's model rather than pinning every subagent to one route.
       delegation = {
         backend = "model_map";
-        max_concurrent_children = 100;
+        max_concurrent_children = 8;
         backends.model_map.options = [
           {
             name = "muse-ember-1.1-free";
@@ -605,14 +605,18 @@ in
         max_procs = 256;
       };
       # Kanban dispatcher concurrency: host-wide cap on running workers
-      # across all boards. Unset = memory-derived default (~MemTotal/512MiB
-      # clamped to [2, 8] = 8 on the 16 GiB server), which throttles the
-      # viewport swarm. Per-host override (server 64 / desktop 32) replaces
-      # the derived ceiling; the per-tick memory-pressure guard
-      # (elevated=1, critical=0 new spawns) still applies. Other caps stay
-      # unset: kanban.max_spawn (per-board) and
-      # kanban.max_in_progress_per_profile.
-      kanban.max_in_progress = if isServer then 64 else 32;
+      # across all boards. Kept at the memory-derived ceiling (8): each
+      # worker scope is capped at 4GiB (min(cgroup, RAM/2, 4GiB)), so 64
+      # concurrent workers could demand 256GiB on a 16GiB host — the
+      # 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load 16.99, global
+      # OOM killing rustc) that took the gateway down with it. The
+      # per-tick memory-pressure guard still throttles under pressure.
+      kanban.max_in_progress = 8;
+      # Client-auto-started gateways must not idle-exit and respawn detached:
+      # the systemd unit is the sole owner (see the unit block below), and a
+      # 600s idle-exit + ensure-respawn is what produced the detached owner
+      # that fought the unit and died inside worker cgroups.
+      gateway.unmanaged_idle_exit_seconds = 0;
       # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
       # tab /kanban): the gateway webapp only surfaces enabled dashboard
       # plugins. Enabled additively by the hermesPluginsEnable activation
@@ -675,15 +679,56 @@ in
   # scrub process env still need the pointers in /proc/<pid>/environ.
   # Top-level (not nested under services.hermes-agent) so it merges with
   # the upstream module's unit instead of creating a bogus sub-option.
+  # Single-owner rule: this unit is the ONLY supervised gateway owner.
+  # Upstream's unit runs bare `hermes gateway` with Restart=always; when a
+  # client-auto-started `--idle-exit` detached gateway owns the multiplexer,
+  # the unit's run exits 75 (host-attach REFUSE) and systemd retries it
+  # forever — the 2026-12-11 loop (restart counter 154+, each exit "already
+  # serves profile 'default'"). Fixed declaratively here:
+  # - ExecStart is the worker-cgroup identity: `--profile default gateway
+  #   run --external-supervisor` under INVOCATION_ID, so
+  #   _running_under_gateway_supervisor is true, idle-exit never arms, and
+  #   in-chat restarts exit back to systemd instead of spawning a detached
+  #   replacement that escapes the unit cgroup (the detached owner that
+  #   fought this unit was a child of an SSH session scope, died with its
+  #   launcher's worker cgroup, and left no supervisor).
+  # - ExecStartPre stops a leftover `--idle-exit` stray via the planned-stop
+  #   marker (before the supervisor-dependent guards run) and waits for it
+  #   to drain, so the unit never REFUSEs against its own predecessor and a
+  #   switch never leaves two owners. No-op when no stray exists.
+  # - RestartForceExitStatus=75 is removed: upstream generates it so a
+  #   transient REFUSE retries — desirable only while a detached owner may
+  #   still hand over. With the unit as sole owner there is no hand-over; a
+  #   refuse means a real stray conflict, and the StartLimit* backstop
+  #   below parks the unit for diagnosis instead of storming.
+  # - MemoryMax/TasksMax bound the gateway cgroup: workers run in their own
+  #   scopes capped at min(cgroup, RAM/2, 4GiB), so the gateway itself needs
+  #   headroom for the multiplexer + MCP children but must not OOM the host.
+  #   6GiB/32k tasks on the 16GiB server (gateway RSS ~0.6GiB + MCP ~0.6GiB).
+  # - TimeoutStopSec=90 gives the SIGTERM drain room: the gateway caps its
+  #   drain to the live budget, but its default 5s unwind window interrupted
+  #   agents mid-turn (disconnects without retry); 90s lets in-flight turns
+  #   finish or unwind cleanly instead of SIGKILL mid-write.
   systemd.user.services.hermes-agent = lib.mkIf hasHermes {
-    Service.Environment = [
-      "HERMES_BUNDLED_LOCALES=${config.services.hermes-agent.package}/share/hermes-agent/locales"
-      "HERMES_BUNDLED_PLUGINS=${config.services.hermes-agent.package}/share/hermes-agent/plugins"
-      "HERMES_BUNDLED_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/skills"
-      "HERMES_OPTIONAL_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/optional-skills"
-      "HERMES_TUI_DIR=${config.services.hermes-agent.package}/ui-tui"
-      "HERMES_INSTALL_ROOT=${config.services.hermes-agent.package}/share/hermes-agent"
-    ];
+    Service = {
+      Environment = [
+        "HERMES_BUNDLED_LOCALES=${config.services.hermes-agent.package}/share/hermes-agent/locales"
+        "HERMES_BUNDLED_PLUGINS=${config.services.hermes-agent.package}/share/hermes-agent/plugins"
+        "HERMES_BUNDLED_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/skills"
+        "HERMES_OPTIONAL_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/optional-skills"
+        "HERMES_TUI_DIR=${config.services.hermes-agent.package}/ui-tui"
+        "HERMES_INSTALL_ROOT=${config.services.hermes-agent.package}/share/hermes-agent"
+      ];
+      ExecStart = lib.mkForce "${config.services.hermes-agent.package}/bin/hermes --profile default gateway run --external-supervisor";
+      ExecStartPre = "${config.services.hermes-agent.package}/bin/hermes --profile default gateway stop";
+      RestartForceExitStatus = lib.mkForce [ ];
+      RestartSec = lib.mkForce 10;
+      StartLimitIntervalSec = lib.mkForce "5min";
+      StartLimitBurst = lib.mkForce 5;
+      MemoryMax = lib.mkForce "6G";
+      TasksMax = lib.mkForce 32768;
+      TimeoutStopSec = lib.mkForce "90s";
+    };
   };
 
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
