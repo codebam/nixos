@@ -284,6 +284,15 @@ let
           --unsetenv TAVILY_API_KEY
         )
 
+        # PM takes flock locks and writes process-lifetime lease files under
+        # `$HERMES_HOME/installs/<id>/{locks,leases}` on startup; overlay
+        # ephemeral tmpfs mounts there so the install tree stays read-only.
+        for inst_dir in ${lib.escapeShellArg "${hermesRoot}/installs"}/*; do
+          [ -d "$inst_dir" ] || continue
+          [ -d "$inst_dir/locks" ] && bwrap_args+=(--tmpfs "$inst_dir/locks")
+          [ -d "$inst_dir/leases" ] && bwrap_args+=(--tmpfs "$inst_dir/leases")
+        done
+
         if [ -d "$shared_skills" ]; then
           bwrap_args+=(--ro-bind "$shared_skills" "$shared_skills")
         fi
