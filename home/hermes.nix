@@ -463,6 +463,8 @@ in
       HERMES_OPTIONAL_SKILLS = "${config.services.hermes-agent.package}/share/hermes-agent/optional-skills";
       HERMES_TUI_DIR = "${config.services.hermes-agent.package}/ui-tui";
       HERMES_INSTALL_ROOT = "${config.services.hermes-agent.package}/share/hermes-agent";
+      TERMINAL_LOCAL_MEMORY_MAX_MB = "4096";
+      CARGO_BUILD_JOBS = "2";
     }
     // lib.optionalAttrs isServer {
       TELEGRAM_ALLOWED_USERS = "69148517";
@@ -604,14 +606,14 @@ in
         cpu_seconds = 600;
         max_procs = 256;
       };
-      # Kanban dispatcher concurrency: host-wide cap on running workers
-      # across all boards. Kept at the memory-derived ceiling (8): each
-      # worker scope is capped at 4GiB (min(cgroup, RAM/2, 4GiB)), so 64
+      # Kanban dispatcher concurrency: host-wide cap on running workers (12 server / 10 desktop; scopes capped at 4096MiB via TERMINAL_LOCAL_MEMORY_MAX_MB above, CARGO_BUILD_JOBS=2 caps per-worker cargo)
+      # across all boards. Raised from 8 with explicit per-scope ceiling
+      # 4096MiB (the resolver safe-bound maximum), so 64
       # concurrent workers could demand 256GiB on a 16GiB host — the
       # 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load 16.99, global
       # OOM killing rustc) that took the gateway down with it. The
       # per-tick memory-pressure guard still throttles under pressure.
-      kanban.max_in_progress = 8;
+      kanban.max_in_progress = if isServer then 12 else 10;
       # Client-auto-started gateways must not idle-exit and respawn detached:
       # the systemd unit is the sole owner (see the unit block below), and a
       # 600s idle-exit + ensure-respawn is what produced the detached owner
@@ -726,12 +728,14 @@ in
         "HERMES_OPTIONAL_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/optional-skills"
         "HERMES_TUI_DIR=${config.services.hermes-agent.package}/ui-tui"
         "HERMES_INSTALL_ROOT=${config.services.hermes-agent.package}/share/hermes-agent"
+        "TERMINAL_LOCAL_MEMORY_MAX_MB=4096"
+        "CARGO_BUILD_JOBS=2"
       ];
       ExecStart = lib.mkForce "${config.services.hermes-agent.package}/bin/hermes --profile default gateway run --external-supervisor";
       ExecStartPre = "-${config.services.hermes-agent.package}/bin/hermes --profile default gateway stop";
       RestartForceExitStatus = lib.mkForce [ ];
       RestartSec = lib.mkForce 10;
-      MemoryMax = lib.mkForce "6G";
+      MemoryMax = lib.mkForce (if isServer then "10G" else "32G");
       TasksMax = lib.mkForce 32768;
       TimeoutStopSec = lib.mkForce "90s";
     };
