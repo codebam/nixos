@@ -746,6 +746,27 @@ in
     };
   };
 
+  # HM/sd-switch links the unit file but never runs `systemctl enable`, so
+  # the gateway unit's [Install] Alias=hermes-gateway.service stays inert
+  # until systemd materializes the symlink. Recreate it on every
+  # activation: without it, Hermes client discovery finds no unit and
+  # spawns a detached --idle-exit gateway that fights hermes-agent.service.
+  home.activation.hermesGatewayAlias = lib.mkIf hasHermes (
+    lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      aliasLink="$HOME/.config/systemd/user/hermes-gateway.service"
+      aliasTarget="hermes-agent.service"
+      if [ -L "$aliasLink" ] && [ "$(readlink "$aliasLink")" = "$aliasTarget" ]; then
+        :
+      elif [ -e "$aliasLink" ] && [ ! -L "$aliasLink" ]; then
+        echo "hermes-gateway alias: $aliasLink exists and is not a symlink; leaving it" >&2
+      else
+        mkdir -p "$(dirname "$aliasLink")"
+        ln -sfn "$aliasTarget" "$aliasLink"
+        systemctl --user daemon-reload 2>/dev/null || true
+      fi
+    ''
+  );
+
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
   # Every profile defaults to Muse Ember 1.1 (`opencode-go` /
   # `muse-ember-1.1-free`) with `muse-ember-fix` enabled so turns execute tool
