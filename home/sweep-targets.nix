@@ -11,7 +11,7 @@ in
   # of target/ from dead Kanban tasks and filled the disk to 99%).
   # Only running tasks and live builds are protected; ready tasks keep
   # their checkout but lose the rebuildable target/ cache (workers
-  # rebuild into a fresh dir). Daily at 05:17 (staggered off the 03:15
+  # rebuild into a fresh dir). Daily at 05:17 (*-*-* 05:17:00; systemd calendar syntax) (staggered off the 03:15
   # GC / 04:30 optimise window), Persistent so a missed day still runs.
   systemd.user.services.hermes-sweep-targets = {
     Unit.Description = "Sweep stale viewport worktree cargo targets";
@@ -26,7 +26,7 @@ in
   systemd.user.timers.hermes-sweep-targets = {
     Unit.Description = "Daily sweep of stale viewport worktree cargo targets";
     Timer = {
-      OnCalendar = "daily 05:17";
+      OnCalendar = "*-*-* 05:17:00";
       Persistent = true;
       RandomizedDelaySec = "30m";
     };
