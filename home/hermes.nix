@@ -717,6 +717,10 @@ in
     # OOM killing rustc) that took the gateway down with it. The
     # per-tick memory-pressure guard still throttles under pressure.
     kanban.max_in_progress = if isServer then 6 else 12;
+    # Pinned true: the dispatcher gate is read once at boot, so a transient
+    # false would leave the embedded dispatcher dormant for the whole
+    # process lifetime. Pause work by scheduling ready tasks instead.
+    kanban.dispatch_in_gateway = true;
     # Client-auto-started gateways must not idle-exit and respawn detached:
     # the systemd unit is the sole owner (see the unit block below), and a
     # 600s idle-exit + ensure-respawn is what produced the detached owner
