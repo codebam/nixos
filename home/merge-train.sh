@@ -146,13 +146,22 @@ run_gate() {  # $1=branch ; returns 0 pass, 1 fail, 2 no gate defined
     return 0
   fi
 
-  # Rust: crates/viewport/src/<path>.rs -> cargo test -p viewport <first
-  # path segment>, which is the module name for top-level files and the
-  # module root for nested ones (state/capture.rs -> state).
+  # Rust in the main crate: crates/viewport/src/<path>.rs -> cargo test -p
+  # viewport <first path segment>, which is the module name for top-level
+  # files and the module root for nested ones (state/capture.rs -> state).
   module=$(printf '%s\n' "$files" | sed -n 's#^crates/viewport/src/\([A-Za-z0-9_-]*\)\(/\|\.\)*.*#\1#p' | head -n1)
   if [ -n "$module" ]; then
     log "  gate: cargo test -p viewport $module"
     timeout "$TEST_TIMEOUT" nix develop ".#rust" --command cargo test -p viewport "$module" >>"$LOG" 2>&1
+    return $?
+  fi
+
+  # Any other crate: compile-check it (cargo test where a test target may not
+  # exist would fail the gate on unrelated reasons).
+  crate=$(printf '%s\n' "$files" | sed -n 's#^crates/\([A-Za-z0-9_-]*\)/.*#\1#p' | head -n1)
+  if [ -n "$crate" ] && [ "$crate" != "viewport" ]; then
+    log "  gate: cargo check -p $crate"
+    timeout "$TEST_TIMEOUT" nix develop ".#rust" --command cargo check -p "$crate" >>"$LOG" 2>&1
     return $?
   fi
 
