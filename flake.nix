@@ -336,6 +336,7 @@
                   ./home/agents.nix
                   ./home/hermes.nix
                   ./home/rewrite.nix
+                  ./home/sweep-targets.nix
                 ];
                 sharedModules = [
                   inputs.sops-nix.homeManagerModules.sops
