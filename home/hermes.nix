@@ -714,6 +714,10 @@ in
   #   agents mid-turn (disconnects without retry); 90s lets in-flight turns
   #   finish or unwind cleanly instead of SIGKILL mid-write.
   systemd.user.services.hermes-agent = lib.mkIf hasHermes {
+    Unit = {
+      StartLimitIntervalSec = lib.mkForce "5min";
+      StartLimitBurst = lib.mkForce 5;
+    };
     Service = {
       Environment = [
         "HERMES_BUNDLED_LOCALES=${config.services.hermes-agent.package}/share/hermes-agent/locales"
@@ -727,8 +731,6 @@ in
       ExecStartPre = "-${config.services.hermes-agent.package}/bin/hermes --profile default gateway stop";
       RestartForceExitStatus = lib.mkForce [ ];
       RestartSec = lib.mkForce 10;
-      StartLimitIntervalSec = lib.mkForce "5min";
-      StartLimitBurst = lib.mkForce 5;
       MemoryMax = lib.mkForce "6G";
       TasksMax = lib.mkForce 32768;
       TimeoutStopSec = lib.mkForce "90s";
