@@ -4731,5 +4731,5 @@ in
   };
 }
 // lib.optionalAttrs (isDesktop || isServer) {
-  services.hermes-agent.settings.providers = hermesProviders;
+  services.hermes.settings.providers = hermesProviders;
 }

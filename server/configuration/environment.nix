@@ -5,7 +5,17 @@
     nix-index-database.comma.enable = true;
     fish.enable = true;
     nushell.enable = true;
-    nix-ld.enable = true;
+    nix-ld = {
+      enable = true;
+      # Runtime libraries for Hermes PM's prebuilt binaries (cua-driver links
+      # X11/xkb; standalone Python wheels link libstdc++).
+      libraries = with pkgs; [
+        libx11
+        libxi
+        libxkbcommon
+        stdenv.cc.cc.lib
+      ];
+    };
     # Hermes Bot Desktop (home/hermes.nix) runs a headless Xfce screen under
     # Xvnc + dbus-run-session; register xfconf's D-Bus service and SVG icon
     # loader so GTK3/Xfce components activate and render icons cleanly.

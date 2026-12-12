@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   osConfig,
   pkgs,
   lib,
@@ -11,17 +10,17 @@ let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = osConfig.networking.hostName == "nixos-server";
   hasHermes = isDesktop || isServer;
-  # Official Google model-provider plugin (Google AI Ultra plan + Gemini API key).
-  # Pinned to the catalog rev Hermes expects for 8c402791.
+  # Official Hermes plugins pinned declaratively for features not bundled in
+  # core. The `google` provider plugin is intentionally NOT symlinked here:
+  # Hermes manages/updates its own writable copy under `~/.hermes/plugins/google`
+  # and stages provider plugins via copytree, which fails with EACCES on
+  # read-only (0555) Nix store symlinks.
   hermesOfficialPlugins = pkgs.fetchFromGitHub {
     owner = "NousResearch";
     repo = "hermes-official-plugins";
     rev = "006253fa6fd766b05461b44b28aa613111be701b";
     hash = "sha256-8jSGkItTePx4bQVsElOBHKvS6xr0tNe9JXsW+lp/pJI=";
   };
-  googlePlugin = pkgs.runCommand "google" { } ''
-    cp -r ${hermesOfficialPlugins}/google $out
-  '';
   # Official Advanced Delegation plugin (model_map + profile_routes backends
   # and /delegation command): adds an optional per-task `option` parameter to
   # delegate_task so individual subagents can target a named model route
@@ -46,6 +45,11 @@ let
     cp ${./hermes-plugins/muse-ember-fix/plugin.yaml} $out/plugin.yaml
     cp ${./hermes-plugins/muse-ember-fix/__init__.py} $out/__init__.py
   '';
+  declarativePlugins = [
+    bubblewrapPlugin
+    advancedDelegationPlugin
+    museEmberFixPlugin
+  ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
   viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
@@ -123,7 +127,8 @@ let
   #
   # Manual on purpose: it runs as the operator, so it uses the operator's git
   # credentials and no deploy key has to exist on this host.
-  hermesHome = config.services.hermes-agent.hermesHome;
+  inherit (config.services.hermes) hermesHome hermesBin;
+  hermesCheckout = config.services.hermes.checkoutDir;
   skillsWorkTree = "/home/codebam/Documents/git/hermes-skills";
 
   skillsBackup = pkgs.writeShellApplication {
@@ -134,7 +139,7 @@ let
       git
     ];
     text = ''
-      upstream=${inputs.hermes-agent}
+      upstream=${lib.escapeShellArg hermesCheckout}
       repo=''${HERMES_SKILLS_REPO:-${skillsWorkTree}}
       push=1
       if [ "''${1:-}" = "--no-push" ]; then
@@ -263,7 +268,6 @@ let
       chmod 700 "$pdir"
 
       rm -f "$pdir"/plugins/nix-managed-*
-      ln -sfn ${lib.escapeShellArg "${googlePlugin}"} "$pdir/plugins/nix-managed-google"
       ln -sfn ${lib.escapeShellArg "${bubblewrapPlugin}"} "$pdir/plugins/nix-managed-bubblewrap"
       ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
       ln -sfn ${lib.escapeShellArg "${museEmberFixPlugin}"} "$pdir/plugins/nix-managed-muse-ember-fix"
@@ -295,24 +299,12 @@ let
     '';
   };
 
-  # Prebuilt cua-driver from hermes-agent's pm lockfile; upstream's pm-packages
-  # derivation only passes stdenv.cc.cc.lib to autoPatchelfHook, so add the
-  # X11/xkb runtime libraries cua-driver and libcua_driver_sdk.so link.
-  cuaDriver =
-    inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.pm-cua-driver.overrideAttrs
-      (old: {
-        buildInputs = (old.buildInputs or [ ]) ++ [
-          pkgs.libx11
-          pkgs.libxi
-          pkgs.libxkbcommon
-        ];
-      });
-
   # Bot Desktop (`hermes computer-use screen`): TigerVNC Xvnc + Xfce core
   # (deliberately not xfce4-session/screensaver/power-manager, which lock or
   # prompt a headless screen), the X11/D-Bus/shell utilities launcher.sh execs
   # under the gateway unit's minimal PATH, xfconf for D-Bus settings activation,
-  # basic dark theme/icon assets, and cua-driver for `computer_use`.
+  # basic dark theme/icon assets, and native Chromium. `cua-driver` is installed
+  # and updated by Hermes PM (`~/.hermes/tools`) using `programs.nix-ld.libraries`.
   botScreenPackages = with pkgs; [
     tigervnc
     xfwm4
@@ -333,7 +325,6 @@ let
     adwaita-icon-theme
     hicolor-icon-theme
     gnome-themes-extra
-    cuaDriver
     botScreenBrowser
   ];
 
@@ -352,6 +343,7 @@ let
     chmod +x $out/bin/hermes-chromium
     ln -s ${pkgs.ungoogled-chromium}/share/icons/hicolor/48x48/apps/chromium.png $out/bin/product_logo_48.png
   '';
+
   # Convenience CLI wrapper for the default ("Hermes") delegator profile so
   # `hermes-delegator -z "..."` explicitly pins HERMES_HOME to ~/.hermes
   # regardless of any sticky `hermes profile use` state.
@@ -360,69 +352,212 @@ let
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       export HERMES_HOME=${lib.escapeShellArg hermesHome}
+      export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
       unset HERMES_PROFILE
-      exec ${config.programs.hermes-agent.package}/bin/hermes "$@"
+      exec ${lib.escapeShellArg hermesBin} "$@"
     '';
   };
+
+  # Idempotent bootstrap for the writable git checkout (`~/.hermes/hermes-agent`)
+  # used by the hybrid setup: clones upstream if absent, installs PM runtime
+  # tools (skipping Chrome-for-Testing since `botScreenBrowser` supplies
+  # ungoogled-chromium), builds TUI/webapp products and publishes `~/.local/bin/hermes`
+  # without touching Home Manager's read-only shell rc symlinks.
+  hermesBootstrap = pkgs.writeShellApplication {
+    name = "hermes-bootstrap";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      gawk
+      git
+      python3
+      systemd
+      uv
+    ];
+    text = ''
+      export HERMES_HOME=${lib.escapeShellArg hermesHome}
+      export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
+      checkout=${lib.escapeShellArg hermesCheckout}
+      channel="''${1:-main}"
+
+      mkdir -p "$HERMES_HOME"
+      if [ ! -d "$checkout/.git" ]; then
+        git clone --branch main https://github.com/NousResearch/hermes-agent.git "$checkout"
+      fi
+
+      cd "$checkout"
+      py_ver=$(awk -F '"' '
+        /^[[:space:]]*("[^"]+"[[:space:]]*:[[:space:]]*)?\{/ { path[++depth] = $2; next }
+        /^[[:space:]]*\}[[:space:]]*,?[[:space:]]*$/ { delete path[depth--]; next }
+        path[2] == "packages" && path[3] == "python" && $2 == "version" && depth == 3 { print $4; exit }
+      ' pm/lock.json | cut -d+ -f1 | cut -d. -f1,2)
+      [ -n "$py_ver" ] || py_ver="3.14"
+
+      boot_py="$(UV_SYSTEM_PYTHON=1 UV_NO_PROJECT=1 uv python find --managed-python "$py_ver" 2>/dev/null \
+        || uv python find --system --no-project "$py_ver" 2>/dev/null || true)"
+      if [ -z "$boot_py" ]; then
+        uv python install --no-bin --no-registry "$py_ver"
+        boot_py="$(UV_SYSTEM_PYTHON=1 UV_NO_PROJECT=1 uv python find --managed-python "$py_ver")"
+      fi
+
+      "$boot_py" -m pm.cli install --without agent-browser
+      "$boot_py" -I -B -X utf8 hermes_cli/source_completion.py --source "$checkout"
+      ${lib.escapeShellArg hermesBin} update --set-channel "$channel" || true
+      systemctl --user daemon-reload || true
+      systemctl --user restart hermes-agent.service || true
+    '';
+  };
+
+  # Deep-merge declarative Nix settings into `~/.hermes/config.yaml`: Nix keys
+  # win while runtime GUI edits (update channel, UI preferences, `_config_version`)
+  # are preserved across rebuilds.
+  configMergeScript = pkgs.writeScript "hermes-config-merge" ''
+    #!${pkgs.python3.withPackages (ps: [ ps.ruamel-yaml ])}/bin/python3
+    import json, sys
+    from pathlib import Path
+    from ruamel.yaml import YAML
+
+    yaml = YAML(typ="safe", pure=True)
+    yaml.version = (1, 1)
+    yaml.default_flow_style = False
+    yaml.sort_base_mapping_type_on_output = False
+
+    nix_json, config_path = sys.argv[1], Path(sys.argv[2])
+
+    with open(nix_json) as f:
+        nix = json.load(f)
+
+    existing = {}
+    if config_path.exists():
+        with open(config_path) as f:
+            existing = yaml.load(f) or {}
+
+    def deep_merge(base, override):
+        result = dict(base)
+        for k, v in override.items():
+            if k in result and isinstance(result[k], dict) and isinstance(v, dict):
+                result[k] = deep_merge(result[k], v)
+            else:
+                result[k] = v
+        return result
+
+    merged = deep_merge(existing, nix)
+    with open(config_path, "w") as f:
+        yaml.dump(merged, f)
+  '';
+
+  generatedConfig = pkgs.writeText "hermes-config.json" (
+    builtins.toJSON config.services.hermes.settings
+  );
+
+  hermesEnv = {
+    # Standalone Python from Hermes PM compiles OpenSSL with a non-NixOS
+    # OPENSSLDIR; point it at NixOS's system CA bundle so TLS works everywhere.
+    SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
+    TERMINAL_LOCAL_MEMORY_MAX_MB = "4096";
+    CARGO_BUILD_JOBS = "2";
+  }
+  // lib.optionalAttrs isServer {
+    # Webhook mode on nixos-server: Telegram pushes updates to
+    # https://hermes.codebam.ca/telegram, which the server cloudflared tunnel
+    # (server/configuration/cloudflared.nix) forwards to the gateway's
+    # loopback listener 127.0.0.1:8443. Nothing listens on the WAN.
+    # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET ride the sops hermes-env.
+    TELEGRAM_ALLOWED_USERS = "69148517";
+    TELEGRAM_HOME_CHANNEL = "69148517";
+    TELEGRAM_HOME_CHANNEL_NAME = "Sean";
+    TELEGRAM_WEBHOOK_URL = "https://hermes.codebam.ca/telegram";
+    TELEGRAM_WEBHOOK_PORT = "8443";
+    TELEGRAM_WEBHOOK_HOST = "127.0.0.1";
+  };
+
+  hermesEnvBase = pkgs.writeText "hermes-env-base" (
+    lib.concatStringsSep "\n" (lib.mapAttrsToList (k: v: "${k}=${v}") hermesEnv) + "\n"
+  );
+
+  envMergeScript = pkgs.writeShellScript "hermes-env-merge" ''
+    set -eu
+    dest="$1"
+    mode="$2"
+    shift 2
+    install -m "$mode" ${hermesEnvBase} "$dest"
+    for file in "$@"; do
+      if [ -r "$file" ]; then
+        printf '\n' >> "$dest"
+        cat "$file" >> "$dest"
+      else
+        echo "hermes-agent: WARNING cannot read environmentFile $file" >&2
+      fi
+    done
+  '';
+
+  delegatorSoul = pkgs.writeText "hermes-SOUL.md" ''
+    You are `delegator`, the single routing entry point for specialist Hermes profiles.
+
+    Execution rules:
+    - Execute tool calls directly. Never narrate a plan or stop before dispatching.
+    - Never inspect `~/.hermes/profiles/*/.env`, `/run/secrets`, `~/.ssh`, or host files.
+    - Route specialist work through the Kanban board so it stays visible in the
+      webapp (status, assignee, live log tail, and the worker's own session)
+      instead of invisible `-z` shells:
+      - Create one task per specialist with `kanban_create` (assignee =
+        `archiver` / `scout` / `steward` / `watcher`), including the user's
+        intent verbatim in the task body.
+      - Dispatch with `hermes kanban dispatch` via `terminal` (the gateway
+        dispatcher also picks tasks up automatically), then follow the task
+        with `kanban_show` / `kanban_list` and poll until it completes.
+      - Read the result with `kanban_show` (comments + summary) or
+        `hermes kanban log <id>`, and return it concisely with no preamble.
+      - `hermes-<profile> -z "<request>"` remains only for quick synchronous
+        probes where board visibility is not wanted; never use it for
+        long-running specialist work.
+    - If a request spans multiple specialists, create one task each and
+      combine their summaries briefly.
+  '';
+
+  gatewayPath =
+    "${hermesCheckout}/.hermes/bin:${config.home.homeDirectory}/.local/bin:"
+    + lib.makeBinPath (
+      [
+        pkgs.bash
+        pkgs.coreutils
+        pkgs.curl
+        pkgs.findutils
+        pkgs.git
+        pkgs.gnutar
+        pkgs.gzip
+        pkgs.xz
+        pkgs.which
+        pkgs.uv
+        pkgs.nodejs_latest
+        pkgs.pnpm
+        pkgs.ripgrep
+        pkgs.ffmpeg
+        pkgs.openssh
+        pkgs.bubblewrap
+        pkgs.util-linux
+        # systemd-run/systemctl for restart-safe gateway child scopes (Kanban
+        # workers, cron): the gateway probes `systemd-run --user --scope` on
+        # PATH and fails closed without it ("no reachable user D-Bus session"
+        # even with linger on). Linger for codebam is declarative already
+        # (users.users.codebam.linger = true in server/modules users.nix).
+        pkgs.systemd
+      ]
+      ++ botScreenPackages
+      ++ lib.attrValues config.services.hermes.profileWrappers
+    );
 in
 {
   imports = [ ./hermes-profiles.nix ];
 
-  # Interactive Hermes CLI, Webapp gateway, and delegator entry point run on
-  # both nixos-desktop and nixos-server; the Telegram webhook gateway runs
-  # on nixos-server only (desktop's hermes-env omits TELEGRAM_BOT_TOKEN).
-  services.hermes-agent = lib.mkIf hasHermes {
-    enable = true;
-    # Upstream's nix/packages.nix omits `version`, leaving the install stamp at
-    # 0.0.0 so plugins declaring `requires_hermes: ">=0.23.6"` (like `google`)
-    # fail version gates. 8c402791 sits right after v1.0.0.
-    package = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-      version = "1.0.0";
-    };
-    extraPackages = [
-      pkgs.bubblewrap
-      pkgs.util-linux
-      # systemd-run/systemctl for restart-safe gateway child scopes (Kanban
-      # workers, cron): the gateway probes `systemd-run --user --scope` on
-      # PATH and fails closed without it ("no reachable user D-Bus session"
-      # even with linger on). Linger for codebam is declarative already
-      # (users.users.codebam.linger = true in server/modules users.nix).
-      pkgs.systemd
-    ]
-    ++ botScreenPackages
-    ++ lib.attrValues config.services.hermes.profileWrappers;
-    extraPlugins = [
-      googlePlugin
-      bubblewrapPlugin
-      advancedDelegationPlugin
-      museEmberFixPlugin
-    ];
-    environmentFiles = [ osConfig.sops.templates."hermes-env".path ];
-    hermesHomeFiles."SOUL.md" = ''
-      You are `delegator`, the single routing entry point for specialist Hermes profiles.
-
-      Execution rules:
-      - Execute tool calls directly. Never narrate a plan or stop before dispatching.
-      - Never inspect `~/.hermes/profiles/*/.env`, `/run/secrets`, `~/.ssh`, or host files.
-      - Route specialist work through the Kanban board so it stays visible in the
-        webapp (status, assignee, live log tail, and the worker's own session)
-        instead of invisible `-z` shells:
-        - Create one task per specialist with `kanban_create` (assignee =
-          `archiver` / `scout` / `steward` / `watcher`), including the user's
-          intent verbatim in the task body.
-        - Dispatch with `hermes kanban dispatch` via `terminal` (the gateway
-          dispatcher also picks tasks up automatically), then follow the task
-          with `kanban_show` / `kanban_list` and poll until it completes.
-        - Read the result with `kanban_show` (comments + summary) or
-          `hermes kanban log <id>`, and return it concisely with no preamble.
-        - `hermes-<profile> -z "<request>"` remains only for quick synchronous
-          probes where board visibility is not wanted; never use it for
-          long-running specialist work.
-      - If a request spans multiple specialists, create one task each and
-        combine their summaries briefly.
-    '';
-
-    mcpServers = {
+  # Hybrid setup: Hermes code/runtime lives in a writable git checkout
+  # (`~/.hermes/hermes-agent`) so `hermes update` and the GUI Update button
+  # work natively, while all settings, MCP servers, SOUL.md, sops secrets,
+  # specialist profiles, plugins, and the gateway systemd unit stay declarative
+  # here. Interactive CLI, Webapp gateway, and delegator run on both
+  # nixos-desktop and nixos-server; Telegram webhooks run on nixos-server only.
+  services.hermes.settings = lib.mkIf hasHermes {
+    mcp_servers = {
       ${emailMcp.name} = {
         command = emailMcp.runner;
         args = [
@@ -444,305 +579,241 @@ in
         args = builtins.tail viewportMcp.argv;
       };
     };
-
-    # Bundled-resource pointers (upstream BUNDLED_RESOURCE_ENV_VARS): the
-    # Nix wrapper exports these, but systemd/detached launches bypass the
-    # wrapper and `agent/i18n.py` then falls back to a nonexistent
-    # site-packages/locales dir, leaking raw i18n keys. Bake them into
-    # ~/.hermes/.env (via `environment`) and the gateway unit so every
-    # launch path resolves the store share tree.
-    # Webhook mode on nixos-server: Telegram pushes updates to
-    # https://hermes.codebam.ca/telegram, which the server cloudflared tunnel
-    # (server/configuration/cloudflared.nix) forwards to the gateway's
-    # loopback listener 127.0.0.1:8443. Nothing listens on the WAN.
-    # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET ride the sops hermes-env.
-    environment = {
-      HERMES_BUNDLED_LOCALES = "${config.services.hermes-agent.package}/share/hermes-agent/locales";
-      HERMES_BUNDLED_PLUGINS = "${config.services.hermes-agent.package}/share/hermes-agent/plugins";
-      HERMES_BUNDLED_SKILLS = "${config.services.hermes-agent.package}/share/hermes-agent/skills";
-      HERMES_OPTIONAL_SKILLS = "${config.services.hermes-agent.package}/share/hermes-agent/optional-skills";
-      HERMES_TUI_DIR = "${config.services.hermes-agent.package}/ui-tui";
-      HERMES_INSTALL_ROOT = "${config.services.hermes-agent.package}/share/hermes-agent";
-      TERMINAL_LOCAL_MEMORY_MAX_MB = "4096";
-      CARGO_BUILD_JOBS = "2";
-    }
-    // lib.optionalAttrs isServer {
-      TELEGRAM_ALLOWED_USERS = "69148517";
-      TELEGRAM_HOME_CHANNEL = "69148517";
-      TELEGRAM_HOME_CHANNEL_NAME = "Sean";
-      TELEGRAM_WEBHOOK_URL = "https://hermes.codebam.ca/telegram";
-      TELEGRAM_WEBHOOK_PORT = "8443";
-      TELEGRAM_WEBHOOK_HOST = "127.0.0.1";
+    webapp = {
+      enabled = true;
+      host = "127.0.0.1";
+      port = 9119;
+      public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
     };
-
-    gateway.enable = true;
-    backend.mode = "none";
-
-    settings = {
-      webapp = {
-        enabled = true;
-        host = "127.0.0.1";
-        port = 9119;
-        public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
-      };
-      model = {
-        base_url = "";
-        default = "muse-ember-1.1-free";
-        provider = "opencode-go";
-      };
-      agent = {
-        environment_hint = agentGuidance;
-        coding_instructions = agentGuidance;
-        reasoning_effort = "max";
-        disabled_toolsets = [
-          "file"
-          "web"
-          "browser"
-          "vision"
-          "computer_use"
-          "image_gen"
-          "tts"
-          "memory"
-          "session_search"
-          "skills"
-          "skills_hub"
-          "delegation"
-        ];
-      };
-      platform_toolsets = {
-        cli = [
-          "terminal"
-          "kanban"
-        ];
-        gui = [
-          "terminal"
-          "kanban"
-        ];
-        telegram = [
-          "terminal"
-          "kanban"
-        ];
-      };
-      web = {
-        search_backend = if isDesktop then "searxng" else "tavily";
-        extract_backend = "tavily";
-      };
-      browser = {
-        executable_path = "${botScreenBrowser}/bin/hermes-chromium";
-      };
-      # Shared durable memory lives in the XERJ MCP server (`xerj_memory_*`),
-      # so disable Hermes's built-in MEMORY.md / USER.md stores.
-      memory = {
-        memory_enabled = false;
-        user_profile_enabled = false;
-      };
-      openrouter.min_coding_score = 0.65;
-      # Account 1 first: fill_first keeps the primary OpenCode Go subscription
-      # in front if a second key is ever re-added to hermes-env.
-      credential_pool_strategies."opencode-go" = "fill_first";
-      # Named per-task model routes via the advanced-delegation plugin.
-      # `default` is intentionally omitted so unrouted tasks inherit the
-      # parent session's model rather than pinning every subagent to one route.
-      delegation = {
-        backend = "model_map";
-        max_concurrent_children = 8;
-        backends.model_map.options = [
-          {
-            name = "muse-ember-1.1-free";
-            description = "OpenCode Go Muse Ember 1.1 Free — high-throughput free coding and audit swarm worker.";
-            provider = "opencode-go";
-            model = "muse-ember-1.1-free";
-          }
-          {
-            name = "deepseek-v4.1-flash";
-            description = "OpenCode Go DeepSeek V4.1 Flash — fast coding and analysis worker.";
-            provider = "opencode-go";
-            model = "deepseek-v4.1-flash";
-          }
-          {
-            name = "glm-5.3";
-            description = "OpenCode Go GLM-5.3 — general-purpose coding worker.";
-            provider = "opencode-go";
-            model = "glm-5.3";
-          }
-          {
-            name = "qwen3.8-max";
-            description = "OpenCode Go Qwen 3.8 Max — deep reasoning coding worker.";
-            provider = "opencode-go";
-            model = "qwen3.8-max";
-          }
-          {
-            name = "gemini-4-neon";
-            description = "Google AI Ultra Gemini 4 Neon — strong reasoning and architecture worker.";
-            provider = "google-ai-ultra";
-            model = "gemini-4-neon";
-          }
-          {
-            name = "qwen4-local";
-            description = "Local llama.cpp Qwen4 35B-A3B on nixos-desktop — private, zero cloud cost.";
-            provider = "llama-cpp";
-            model = "qwen4-35b-a3b-rocmfp3";
-          }
-        ];
-      };
-      # Skip interactive command-approval prompts on both hosts (matches
-      # desktop's live setting instead of Hermes's default "smart" guardian).
-      approvals.mode = "off";
-      # Allowlist above is the whole access policy: drop unknown DMs silently.
-      unauthorized_dm_behavior = "ignore";
-      # Primary profile stays unconfined (`local`); sandboxed work uses the
-      # declarative `sandbox` profile (`hermes -p sandbox`) backed by the
-      # official `bubblewrap` plugin.
-      terminal = {
-        backend = "local";
-        cwd = ".";
-      };
-      # Sensible NixOS defaults for the official `bubblewrap` plugin (raised
-      # above the upstream 256 MB / 30 s defaults that kill nix/node/cargo).
-      # Inactive while `terminal.backend = "local"`; inherited by `sandbox`.
-      plugins.entries.bubblewrap.settings = {
-        profile = "workspace";
-        memory_mb = 4096;
-        cpu_seconds = 600;
-        max_procs = 256;
-      };
-      # Kanban dispatcher concurrency: host-wide cap on running workers (12 server / 10 desktop; scopes capped at 4096MiB via TERMINAL_LOCAL_MEMORY_MAX_MB above, CARGO_BUILD_JOBS=2 caps per-worker cargo)
-      # across all boards. Raised from 8 with explicit per-scope ceiling
-      # 4096MiB (the resolver safe-bound maximum), so 64
-      # concurrent workers could demand 256GiB on a 16GiB host — the
-      # 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load 16.99, global
-      # OOM killing rustc) that took the gateway down with it. The
-      # per-tick memory-pressure guard still throttles under pressure.
-      kanban.max_in_progress = if isServer then 12 else 10;
-      # Client-auto-started gateways must not idle-exit and respawn detached:
-      # the systemd unit is the sole owner (see the unit block below), and a
-      # 600s idle-exit + ensure-respawn is what produced the detached owner
-      # that fought the unit and died inside worker cgroups.
-      gateway.unmanaged_idle_exit_seconds = 0;
-      # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
-      # tab /kanban): the gateway webapp only surfaces enabled dashboard
-      # plugins. Enabled additively by the hermesPluginsEnable activation
-      # below (settings.plugins.enabled would replace the whole list);
-      # preferences declared here.
-      dashboard.kanban = {
-        # Defaults mirror upstream plugin defaults; declared here so the
-        # board stays visible/tuned across rebuilds.
-        default_tenant = "";
-        lane_by_profile = true;
-        include_archived_by_default = false;
-        render_markdown = true;
-      };
-      # Hide unwanted bundled skills from the system prompt and skill tools
-      # so upstream skill syncs do not re-expose them.
-      skills.disabled = [
-        # autonomous-ai-agents
-        "claude-code"
-        "codex"
-        # creative
-        "architecture-diagram"
-        "ascii-video"
-        "baoyu-infographic"
-        "claude-design"
-        "humanizer"
-        "manim-video"
-        "p5js"
-        "popular-web-designs"
-        "songwriting-and-ai-music"
-        # email
-        "email-inbox-triage"
-        "himalaya"
-        # media
-        "youtube-content"
-        # note-taking
-        "obsidian"
-        # productivity
-        "document-to-action-items"
-        "google-workspace"
-        "maps"
-        "meeting-action-items"
-        "microsoft-office"
-        "pdf"
-        "product-price-monitor"
-        "teams-meeting-pipeline"
-        "weekly-review-planning"
-        # social-media
-        "xurl"
-        # web (keeps research/blocked-page-recovery active)
-        "web/blocked-page-recovery"
+    model = {
+      base_url = "";
+      default = "muse-ember-1.1-free";
+      provider = "opencode-go";
+    };
+    agent = {
+      environment_hint = agentGuidance;
+      coding_instructions = agentGuidance;
+      reasoning_effort = "max";
+      disabled_toolsets = [
+        "file"
+        "web"
+        "browser"
+        "vision"
+        "computer_use"
+        "image_gen"
+        "tts"
+        "memory"
+        "session_search"
+        "skills"
+        "skills_hub"
+        "delegation"
       ];
     };
+    platform_toolsets = {
+      cli = [
+        "terminal"
+        "kanban"
+      ];
+      gui = [
+        "terminal"
+        "kanban"
+      ];
+      telegram = [
+        "terminal"
+        "kanban"
+      ];
+    };
+    web = {
+      search_backend = if isDesktop then "searxng" else "tavily";
+      extract_backend = "tavily";
+    };
+    browser = {
+      executable_path = "${botScreenBrowser}/bin/hermes-chromium";
+    };
+    # Shared durable memory lives in the XERJ MCP server (`xerj_memory_*`),
+    # so disable Hermes's built-in MEMORY.md / USER.md stores.
+    memory = {
+      memory_enabled = false;
+      user_profile_enabled = false;
+    };
+    openrouter.min_coding_score = 0.65;
+    # Account 1 first: fill_first keeps the primary OpenCode Go subscription
+    # in front if a second key is ever re-added to hermes-env.
+    credential_pool_strategies."opencode-go" = "fill_first";
+    # Named per-task model routes via the advanced-delegation plugin.
+    # `default` is intentionally omitted so unrouted tasks inherit the
+    # parent session's model rather than pinning every subagent to one route.
+    delegation = {
+      backend = "model_map";
+      max_concurrent_children = 8;
+      backends.model_map.options = [
+        {
+          name = "muse-ember-1.1-free";
+          description = "OpenCode Go Muse Ember 1.1 Free — high-throughput free coding and audit swarm worker.";
+          provider = "opencode-go";
+          model = "muse-ember-1.1-free";
+        }
+        {
+          name = "deepseek-v4.1-flash";
+          description = "OpenCode Go DeepSeek V4.1 Flash — fast coding and analysis worker.";
+          provider = "opencode-go";
+          model = "deepseek-v4.1-flash";
+        }
+        {
+          name = "glm-5.3";
+          description = "OpenCode Go GLM-5.3 — general-purpose coding worker.";
+          provider = "opencode-go";
+          model = "glm-5.3";
+        }
+        {
+          name = "qwen3.8-max";
+          description = "OpenCode Go Qwen 3.8 Max — deep reasoning coding worker.";
+          provider = "opencode-go";
+          model = "qwen3.8-max";
+        }
+        {
+          name = "gemini-4-neon";
+          description = "Google AI Ultra Gemini 4 Neon — strong reasoning and architecture worker.";
+          provider = "google-ai-ultra";
+          model = "gemini-4-neon";
+        }
+        {
+          name = "qwen4-local";
+          description = "Local llama.cpp Qwen4 35B-A3B on nixos-desktop — private, zero cloud cost.";
+          provider = "llama-cpp";
+          model = "qwen4-35b-a3b-rocmfp3";
+        }
+      ];
+    };
+    # Skip interactive command-approval prompts on both hosts (matches
+    # desktop's live setting instead of Hermes's default "smart" guardian).
+    approvals.mode = "off";
+    # Allowlist above is the whole access policy: drop unknown DMs silently.
+    unauthorized_dm_behavior = "ignore";
+    # Primary profile stays unconfined (`local`); sandboxed work uses the
+    # declarative `sandbox` profile (`hermes -p sandbox`) backed by the
+    # official `bubblewrap` plugin.
+    terminal = {
+      backend = "local";
+      cwd = ".";
+    };
+    # Sensible NixOS defaults for the official `bubblewrap` plugin (raised
+    # above the upstream 256 MB / 30 s defaults that kill nix/node/cargo).
+    # Inactive while `terminal.backend = "local"`; inherited by `sandbox`.
+    plugins.entries.bubblewrap.settings = {
+      profile = "workspace";
+      memory_mb = 4096;
+      cpu_seconds = 600;
+      max_procs = 256;
+    };
+    # Kanban dispatcher concurrency: host-wide cap on running workers (12 server / 10 desktop; scopes capped at 4096MiB via TERMINAL_LOCAL_MEMORY_MAX_MB above, CARGO_BUILD_JOBS=2 caps per-worker cargo)
+    # across all boards. Raised from 8 with explicit per-scope ceiling
+    # 4096MiB (the resolver safe-bound maximum), so 64
+    # concurrent workers could demand 256GiB on a 16GiB host — the
+    # 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load 16.99, global
+    # OOM killing rustc) that took the gateway down with it. The
+    # per-tick memory-pressure guard still throttles under pressure.
+    kanban.max_in_progress = if isServer then 12 else 10;
+    # Client-auto-started gateways must not idle-exit and respawn detached:
+    # the systemd unit is the sole owner (see the unit block below), and a
+    # 600s idle-exit + ensure-respawn is what produced the detached owner
+    # that fought the unit and died inside worker cgroups.
+    gateway.unmanaged_idle_exit_seconds = 0;
+    # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
+    # tab /kanban): the gateway webapp only surfaces enabled dashboard
+    # plugins. Enabled additively by the hermesPluginsEnable activation
+    # below (settings.plugins.enabled would replace the whole list);
+    # preferences declared here.
+    dashboard.kanban = {
+      # Defaults mirror upstream plugin defaults; declared here so the
+      # board stays visible/tuned across rebuilds.
+      default_tenant = "";
+      lane_by_profile = true;
+      include_archived_by_default = false;
+      render_markdown = true;
+    };
+    # Hide unwanted bundled skills from the system prompt and skill tools
+    # so upstream skill syncs do not re-expose them.
+    skills.disabled = [
+      # autonomous-ai-agents
+      "claude-code"
+      "codex"
+      # creative
+      "architecture-diagram"
+      "ascii-video"
+      "baoyu-infographic"
+      "claude-design"
+      "humanizer"
+      "manim-video"
+      "p5js"
+      "popular-web-designs"
+      "songwriting-and-ai-music"
+      # email
+      "email-inbox-triage"
+      "himalaya"
+      # media
+      "youtube-content"
+      # note-taking
+      "obsidian"
+      # productivity
+      "document-to-action-items"
+      "google-workspace"
+      "maps"
+      "meeting-action-items"
+      "microsoft-office"
+      "pdf"
+      "product-price-monitor"
+      "teams-meeting-pipeline"
+      "weekly-review-planning"
+      # social-media
+      "xurl"
+      # web (keeps research/blocked-page-recovery active)
+      "web/blocked-page-recovery"
+    ];
   };
 
-  programs.hermes-agent = {
-    enable = hasHermes;
-  };
-
-  # The gateway unit itself (not just .env): detached/systemd spawns that
-  # scrub process env still need the pointers in /proc/<pid>/environ.
-  # Top-level (not nested under services.hermes-agent) so it merges with
-  # the upstream module's unit instead of creating a bogus sub-option.
-  # Single-owner rule: this unit is the ONLY supervised gateway owner.
-  # Upstream's unit runs bare `hermes gateway` with Restart=always; when a
-  # client-auto-started `--idle-exit` detached gateway owns the multiplexer,
-  # the unit's run exits 75 (host-attach REFUSE) and systemd retries it
-  # forever — the 2026-12-11 loop (restart counter 154+, each exit "already
-  # serves profile 'default'"). Fixed declaratively here:
-  # - ExecStart is the worker-cgroup identity: `--profile default gateway
-  #   run --external-supervisor` under INVOCATION_ID, so
-  #   _running_under_gateway_supervisor is true, idle-exit never arms, and
-  #   in-chat restarts exit back to systemd instead of spawning a detached
-  #   replacement that escapes the unit cgroup (the detached owner that
-  #   fought this unit was a child of an SSH session scope, died with its
-  #   launcher's worker cgroup, and left no supervisor).
-  # - Install.Alias=hermes-gateway.service: client auto-start discovery
-  #   (`ensure_gateway_runtime`) looks for upstream's unit name
-  #   `hermes-gateway.service`, but the Home Manager module names this unit
-  #   `hermes-agent.service` — discovery found nothing and clients spawned a
-  #   detached `--idle-exit` owner whenever no gateway was ready. That
-  #   detached owner is what fought this unit on 2026-12-11 (unit parked
-  #   failed/start-limit-hit while a stray held 9119/8443). The alias makes
-  #   discovery find this unit, so clients start it via systemd instead.
-  # - No ExecStartPre stray-stop: Hermes's service-identity verification
-  #   (`verify_systemd`) rejects any unit with ExecStartPre as unverifiable,
-  #   which would defeat the alias above. A leftover stray instead makes
-  #   ExecStart REFUSE (75) into the StartLimit backstop; migrate manually
-  #   with `hermes --profile default gateway stop --yes`, then start the unit.
-  # - RestartForceExitStatus=75 is removed: upstream generates it so a
-  #   transient REFUSE retries — desirable only while a detached owner may
-  #   still hand over. With the unit as sole owner there is no hand-over; a
-  #   refuse means a real stray conflict, and the StartLimit* backstop
-  #   below parks the unit for diagnosis instead of storming.
-  # - MemoryMax/TasksMax bound the gateway cgroup: workers run in their own
-  #   scopes capped at min(cgroup, RAM/2, 4GiB), so the gateway itself needs
-  #   headroom for the multiplexer + MCP children but must not OOM the host.
-  #   6GiB/32k tasks on the 16GiB server (gateway RSS ~0.6GiB + MCP ~0.6GiB).
-  # - TimeoutStopSec=90 gives the SIGTERM drain room: the gateway caps its
-  #   drain to the live budget, but its default 5s unwind window interrupted
-  #   agents mid-turn (disconnects without retry); 90s lets in-flight turns
-  #   finish or unwind cleanly instead of SIGKILL mid-write.
+  # Single-owner supervised gateway unit running from the writable checkout
+  # (`~/.hermes/hermes-agent/.hermes/bin/hermes`) without HERMES_MANAGED or
+  # pinned Nix-store asset env vars so GUI/CLI `hermes update` works in place
+  # and restarts this unit cleanly.
+  # - ExecStart runs `--profile default gateway run --external-supervisor`
+  #   under INVOCATION_ID so idle-exit never arms and restarts hand back to
+  #   systemd.
+  # - Install.Alias=hermes-gateway.service lets Hermes client/updater discovery
+  #   find this unit by its upstream name.
+  # - No ExecStartPre: `verify_systemd` rejects units with ExecStartPre.
+  # - MemoryMax/TasksMax bound the gateway cgroup; TimeoutStopSec=90s gives
+  #   in-flight turns room to drain cleanly.
   systemd.user.services.hermes-agent = lib.mkIf hasHermes {
     Unit = {
-      StartLimitIntervalSec = lib.mkForce "5min";
-      StartLimitBurst = lib.mkForce 5;
+      Description = "Hermes Agent Gateway";
+      After = [ "default.target" ];
+      StartLimitIntervalSec = "5min";
+      StartLimitBurst = 5;
     };
-    Install.Alias = [ "hermes-gateway.service" ];
+    Install = {
+      WantedBy = [ "default.target" ];
+      Alias = [ "hermes-gateway.service" ];
+    };
     Service = {
+      Type = "simple";
       Environment = [
-        "HERMES_BUNDLED_LOCALES=${config.services.hermes-agent.package}/share/hermes-agent/locales"
-        "HERMES_BUNDLED_PLUGINS=${config.services.hermes-agent.package}/share/hermes-agent/plugins"
-        "HERMES_BUNDLED_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/skills"
-        "HERMES_OPTIONAL_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/optional-skills"
-        "HERMES_TUI_DIR=${config.services.hermes-agent.package}/ui-tui"
-        "HERMES_INSTALL_ROOT=${config.services.hermes-agent.package}/share/hermes-agent"
+        "HERMES_HOME=${hermesHome}"
+        "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
         "TERMINAL_LOCAL_MEMORY_MAX_MB=4096"
         "CARGO_BUILD_JOBS=2"
+        "PATH=${gatewayPath}"
       ];
-      ExecStart = lib.mkForce "${config.services.hermes-agent.package}/bin/hermes --profile default gateway run --external-supervisor";
-      RestartForceExitStatus = lib.mkForce [ ];
-      RestartSec = lib.mkForce 10;
-      MemoryMax = lib.mkForce (if isServer then "10G" else "32G");
-      TasksMax = lib.mkForce 32768;
-      TimeoutStopSec = lib.mkForce "90s";
+      ExecStart = "${hermesBin} --profile default gateway run --external-supervisor";
+      WorkingDirectory = config.home.homeDirectory;
+      Restart = "always";
+      RestartSec = 10;
+      MemoryMax = if isServer then "10G" else "32G";
+      TasksMax = 32768;
+      TimeoutStopSec = "90s";
+      UMask = "0077";
+      NoNewPrivileges = true;
+      PrivateTmp = true;
     };
   };
 
@@ -988,12 +1059,65 @@ in
   );
 
   home = {
+    sessionVariables = lib.mkIf hasHermes {
+      HERMES_HOME = hermesHome;
+      SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
+    };
+
     # The skills backup tool from the let block: an operator tool, not an agent
     # tool — it reads the agent's skill trees and pushes with this user's git
     # credentials. Desktop-only since ~/Documents/git/hermes-skills lives here.
-    packages = lib.optionals hasHermes [ delegatorWrapper ] ++ lib.optionals isDesktop [ skillsBackup ];
+    packages =
+      lib.optionals hasHermes (
+        [
+          hermesBootstrap
+          delegatorWrapper
+          pkgs.uv
+          pkgs.bubblewrap
+          pkgs.util-linux
+        ]
+        ++ botScreenPackages
+      )
+      ++ lib.optionals isDesktop [ skillsBackup ];
 
     activation = {
+      # Declarative state setup (replaces upstream's homeManagerModule without
+      # writing ~/.hermes/.managed or exporting HERMES_MANAGED): keeps config.yaml,
+      # .env, SOUL.md, and declarative plugins managed by Nix while leaving the
+      # git checkout free to self-update from the GUI or `hermes update`.
+      hermesAgentSetup = lib.mkIf hasHermes (
+        lib.hm.dag.entryAfter [ "writeBoundary" "linkGeneration" ] ''
+          run ${pkgs.coreutils}/bin/mkdir -p ${
+            lib.escapeShellArgs [
+              hermesHome
+              "${hermesHome}/cron"
+              "${hermesHome}/sessions"
+              "${hermesHome}/logs"
+              "${hermesHome}/memories"
+              "${hermesHome}/plugins"
+            ]
+          }
+          run ${pkgs.coreutils}/bin/chmod 0700 ${lib.escapeShellArg hermesHome}
+
+          # Remove any leftover package-manager lock marker so `hermes update`
+          # and the GUI Update button operate on the git checkout.
+          run ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${hermesHome}/.managed"}
+
+          run ${configMergeScript} ${generatedConfig} ${lib.escapeShellArg "${hermesHome}/config.yaml"}
+          run ${pkgs.coreutils}/bin/chmod 0600 ${lib.escapeShellArg "${hermesHome}/config.yaml"}
+
+          run ${envMergeScript} ${lib.escapeShellArg "${hermesHome}/.env"} 0600 ${
+            lib.escapeShellArg osConfig.sops.templates."hermes-env".path
+          }
+          run ${pkgs.coreutils}/bin/install -m 0600 ${delegatorSoul} ${lib.escapeShellArg "${hermesHome}/SOUL.md"}
+
+          run ${pkgs.findutils}/bin/find ${lib.escapeShellArg "${hermesHome}/plugins"} -maxdepth 1 -type l -name 'nix-managed-*' -delete 2>/dev/null || true
+          ${lib.concatMapStringsSep "\n" (plugin: ''
+            run ${pkgs.coreutils}/bin/ln -sfn ${lib.escapeShellArg "${plugin}"} ${lib.escapeShellArg "${hermesHome}/plugins/nix-managed-${lib.getName plugin}"}
+          '') declarativePlugins}
+        ''
+      );
+
       # Hermes user plugins are opt-in: ensure "bubblewrap",
       # "advanced-delegation", "muse-ember-fix", and the bundled "kanban"
       # dashboard plugin are listed in plugins.enabled (and drop the

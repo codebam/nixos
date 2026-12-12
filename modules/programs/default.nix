@@ -22,7 +22,17 @@
       enable = true;
     };
     nix-index-database.comma.enable = true;
-    nix-ld.enable = true;
+    nix-ld = {
+      enable = true;
+      # Runtime libraries for Hermes PM's prebuilt binaries (cua-driver links
+      # X11/xkb; standalone Python wheels link libstdc++).
+      libraries = with pkgs; [
+        libx11
+        libxi
+        libxkbcommon
+        stdenv.cc.cc.lib
+      ];
+    };
     wireshark = {
       enable = true;
       usbmon.enable = true;

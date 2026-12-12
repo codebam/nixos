@@ -15,9 +15,9 @@ let
     ;
 
   cfg = config.services.hermes;
-  hermesCfg = config.services.hermes-agent;
-  hermesPkg = config.programs.hermes-agent.package;
-  hermesRoot = hermesCfg.hermesHome;
+  inherit (cfg) hermesBin;
+  hermesRoot = cfg.hermesHome;
+  hermesCheckout = cfg.checkoutDir;
 
   deepConfigType = types.mkOptionType {
     name = "hermes-profile-config-attrs";
@@ -83,7 +83,7 @@ let
         sharedSkillsDir = mkOption {
           type = types.str;
           default = "${hermesRoot}/skills";
-          defaultText = literalExpression ''"''${config.services.hermes-agent.hermesHome}/skills"'';
+          defaultText = literalExpression ''"''${config.services.hermes.hermesHome}/skills"'';
           description = "Base directory used to resolve relative entries in `skills`.";
         };
 
@@ -215,16 +215,17 @@ let
     name: p:
     let
       targetWrappers = map (target: profileWrappers.${target}) p.dispatchTargets;
-      wrapperPath = lib.makeBinPath (
-        [
-          hermesPkg
-          pkgs.bash
-          pkgs.coreutils
-          pkgs.git
-        ]
-        ++ targetWrappers
-        ++ p.extraPackages
-      );
+      wrapperPath =
+        "${hermesCheckout}/.hermes/bin:${config.home.homeDirectory}/.local/bin:"
+        + lib.makeBinPath (
+          [
+            pkgs.bash
+            pkgs.coreutils
+            pkgs.git
+          ]
+          ++ targetWrappers
+          ++ p.extraPackages
+        );
 
       sandboxScript = ''
         profile_dir=${lib.escapeShellArg p.profileDir}
@@ -250,10 +251,15 @@ let
           --tmpfs "$HOME"
           --dir "$HOME/.hermes"
           --dir "$HOME/.hermes/profiles"
+          --ro-bind-try ${lib.escapeShellArg hermesCheckout} ${lib.escapeShellArg hermesCheckout}
+          --ro-bind-try ${lib.escapeShellArg "${hermesRoot}/tools"} ${lib.escapeShellArg "${hermesRoot}/tools"}
+          --ro-bind-try ${lib.escapeShellArg "${hermesRoot}/environments"} ${lib.escapeShellArg "${hermesRoot}/environments"}
+          --ro-bind-try ${lib.escapeShellArg "${hermesRoot}/installs"} ${lib.escapeShellArg "${hermesRoot}/installs"}
           --bind "$profile_dir" "$profile_dir"
           --chdir "$profile_dir"
           --setenv HOME "$HOME"
           --setenv HERMES_HOME "$profile_dir"
+          --setenv SSL_CERT_FILE /etc/ssl/certs/ca-bundle.crt
           --setenv PATH ${lib.escapeShellArg wrapperPath}
           --unsetenv HERMES_PROFILE
           --unsetenv OPENCODE_API_KEY
@@ -303,14 +309,15 @@ let
         ''}
 
         exec ${lib.getExe pkgs.bubblewrap} "''${bwrap_args[@]}" \
-          ${hermesPkg}/bin/hermes "$@"
+          ${lib.escapeShellArg hermesBin} "$@"
       '';
 
       unsandboxedScript = ''
         export HERMES_HOME=${lib.escapeShellArg p.profileDir}
+        export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
         unset HERMES_PROFILE
         export PATH=${lib.escapeShellArg wrapperPath}:"$PATH"
-        exec ${hermesPkg}/bin/hermes "$@"
+        exec ${lib.escapeShellArg hermesBin} "$@"
       '';
     in
     pkgs.writeShellApplication {
@@ -408,16 +415,17 @@ let
     name: p:
     let
       targetWrappers = map (target: profileWrappers.${target}) p.dispatchTargets;
-      unitPath = lib.makeBinPath (
-        [
-          hermesPkg
-          pkgs.bash
-          pkgs.coreutils
-          pkgs.git
-        ]
-        ++ targetWrappers
-        ++ p.extraPackages
-      );
+      unitPath =
+        "${hermesCheckout}/.hermes/bin:${config.home.homeDirectory}/.local/bin:"
+        + lib.makeBinPath (
+          [
+            pkgs.bash
+            pkgs.coreutils
+            pkgs.git
+          ]
+          ++ targetWrappers
+          ++ p.extraPackages
+        );
     in
     {
       Unit = {
@@ -429,18 +437,12 @@ let
         Type = "simple";
         Environment = [
           "HERMES_HOME=${p.profileDir}"
-          "HERMES_MANAGED=home-manager"
-          "HERMES_BUNDLED_LOCALES=${hermesPkg}/share/hermes-agent/locales"
-          "HERMES_BUNDLED_PLUGINS=${hermesPkg}/share/hermes-agent/plugins"
-          "HERMES_BUNDLED_SKILLS=${hermesPkg}/share/hermes-agent/skills"
-          "HERMES_OPTIONAL_SKILLS=${hermesPkg}/share/hermes-agent/optional-skills"
-          "HERMES_TUI_DIR=${hermesPkg}/ui-tui"
-          "HERMES_INSTALL_ROOT=${hermesPkg}/share/hermes-agent"
+          "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
           "PATH=${unitPath}"
         ];
         ExecStart = lib.escapeShellArgs (
           [
-            "${hermesPkg}/bin/hermes"
+            hermesBin
             "-p"
             name
             "gateway"
@@ -501,6 +503,36 @@ let
 in
 {
   options.services.hermes = {
+    hermesHome = mkOption {
+      type = types.str;
+      default = "${config.home.homeDirectory}/.hermes";
+      defaultText = literalExpression ''"''${config.home.homeDirectory}/.hermes"'';
+      description = "Root HERMES_HOME directory.";
+    };
+
+    checkoutDir = mkOption {
+      type = types.str;
+      default = "${config.services.hermes.hermesHome}/hermes-agent";
+      defaultText = literalExpression ''"''${config.services.hermes.hermesHome}/hermes-agent"'';
+      description = "Writable git checkout directory for self-updating Hermes Agent.";
+    };
+
+    hermesBin = mkOption {
+      type = types.str;
+      default = "${config.services.hermes.checkoutDir}/.hermes/bin/hermes";
+      defaultText = literalExpression ''"''${config.services.hermes.checkoutDir}/.hermes/bin/hermes"'';
+      description = "Path to the checkout's durable `hermes` launcher.";
+    };
+
+    settings = mkOption {
+      type = deepConfigType;
+      default = { };
+      description = ''
+        Declarative Hermes Agent settings deep-merged into `~/.hermes/config.yaml`
+        on activation while preserving runtime GUI edits to non-declared keys.
+      '';
+    };
+
     profiles = mkOption {
       type = types.attrsOf (types.submodule profileModule);
       default = { };
