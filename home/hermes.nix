@@ -445,12 +445,26 @@ in
       };
     };
 
+    # Bundled-resource pointers (upstream BUNDLED_RESOURCE_ENV_VARS): the
+    # Nix wrapper exports these, but systemd/detached launches bypass the
+    # wrapper and `agent/i18n.py` then falls back to a nonexistent
+    # site-packages/locales dir, leaking raw i18n keys. Bake them into
+    # ~/.hermes/.env (via `environment`) and the gateway unit so every
+    # launch path resolves the store share tree.
     # Webhook mode on nixos-server: Telegram pushes updates to
     # https://hermes.codebam.ca/telegram, which the server cloudflared tunnel
     # (server/configuration/cloudflared.nix) forwards to the gateway's
     # loopback listener 127.0.0.1:8443. Nothing listens on the WAN.
     # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET ride the sops hermes-env.
-    environment = lib.mkIf isServer {
+    environment = {
+      HERMES_BUNDLED_LOCALES = "${config.services.hermes-agent.package}/share/hermes-agent/locales";
+      HERMES_BUNDLED_PLUGINS = "${config.services.hermes-agent.package}/share/hermes-agent/plugins";
+      HERMES_BUNDLED_SKILLS = "${config.services.hermes-agent.package}/share/hermes-agent/skills";
+      HERMES_OPTIONAL_SKILLS = "${config.services.hermes-agent.package}/share/hermes-agent/optional-skills";
+      HERMES_TUI_DIR = "${config.services.hermes-agent.package}/ui-tui";
+      HERMES_INSTALL_ROOT = "${config.services.hermes-agent.package}/share/hermes-agent";
+    }
+    // lib.optionalAttrs isServer {
       TELEGRAM_ALLOWED_USERS = "69148517";
       TELEGRAM_HOME_CHANNEL = "69148517";
       TELEGRAM_HOME_CHANNEL_NAME = "Sean";
@@ -458,6 +472,7 @@ in
       TELEGRAM_WEBHOOK_PORT = "8443";
       TELEGRAM_WEBHOOK_HOST = "127.0.0.1";
     };
+
     gateway.enable = true;
     backend.mode = "none";
 
@@ -654,6 +669,21 @@ in
 
   programs.hermes-agent = {
     enable = hasHermes;
+  };
+
+  # The gateway unit itself (not just .env): detached/systemd spawns that
+  # scrub process env still need the pointers in /proc/<pid>/environ.
+  # Top-level (not nested under services.hermes-agent) so it merges with
+  # the upstream module's unit instead of creating a bogus sub-option.
+  systemd.user.services.hermes-agent = lib.mkIf hasHermes {
+    Service.Environment = [
+      "HERMES_BUNDLED_LOCALES=${config.services.hermes-agent.package}/share/hermes-agent/locales"
+      "HERMES_BUNDLED_PLUGINS=${config.services.hermes-agent.package}/share/hermes-agent/plugins"
+      "HERMES_BUNDLED_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/skills"
+      "HERMES_OPTIONAL_SKILLS=${config.services.hermes-agent.package}/share/hermes-agent/optional-skills"
+      "HERMES_TUI_DIR=${config.services.hermes-agent.package}/ui-tui"
+      "HERMES_INSTALL_ROOT=${config.services.hermes-agent.package}/share/hermes-agent"
+    ];
   };
 
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).

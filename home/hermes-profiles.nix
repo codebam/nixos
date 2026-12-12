@@ -430,6 +430,12 @@ let
         Environment = [
           "HERMES_HOME=${p.profileDir}"
           "HERMES_MANAGED=home-manager"
+          "HERMES_BUNDLED_LOCALES=${hermesPkg}/share/hermes-agent/locales"
+          "HERMES_BUNDLED_PLUGINS=${hermesPkg}/share/hermes-agent/plugins"
+          "HERMES_BUNDLED_SKILLS=${hermesPkg}/share/hermes-agent/skills"
+          "HERMES_OPTIONAL_SKILLS=${hermesPkg}/share/hermes-agent/optional-skills"
+          "HERMES_TUI_DIR=${hermesPkg}/ui-tui"
+          "HERMES_INSTALL_ROOT=${hermesPkg}/share/hermes-agent"
           "PATH=${unitPath}"
         ];
         ExecStart = lib.escapeShellArgs (
