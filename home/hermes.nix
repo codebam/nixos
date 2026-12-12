@@ -568,6 +568,19 @@ in
         cpu_seconds = 600;
         max_procs = 256;
       };
+      # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
+      # tab /kanban): the gateway webapp only surfaces enabled dashboard
+      # plugins. Enabled additively by the hermesPluginsEnable activation
+      # below (settings.plugins.enabled would replace the whole list);
+      # preferences declared here.
+      dashboard.kanban = {
+        # Defaults mirror upstream plugin defaults; declared here so the
+        # board stays visible/tuned across rebuilds.
+        default_tenant = "";
+        lane_by_profile = true;
+        include_archived_by_default = false;
+        render_markdown = true;
+      };
       # Hide unwanted bundled skills from the system prompt and skill tools
       # so upstream skill syncs do not re-expose them.
       skills.disabled = [
@@ -841,8 +854,8 @@ in
 
     activation = {
       # Hermes user plugins are opt-in: ensure "bubblewrap",
-      # "advanced-delegation", and "muse-ember-fix" are listed in
-      # plugins.enabled (and drop the
+      # "advanced-delegation", "muse-ember-fix", and the bundled "kanban"
+      # dashboard plugin are listed in plugins.enabled (and drop the
       # retired custom "bwrap" plugin) after hermesAgentSetup merges
       # config.yaml without clobbering other user-enabled plugins. Also prune
       # retired memory keys that survive the add/override-only config merge.
@@ -855,7 +868,8 @@ in
                 | map(select(. != "bwrap"))
                 | if any_c(. == "bubblewrap") then . else . + ["bubblewrap"] end
                 | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end
-                | if any_c(. == "muse-ember-fix") then . else . + ["muse-ember-fix"] end)
+                | if any_c(. == "muse-ember-fix") then . else . + ["muse-ember-fix"] end
+                | if any_c(. == "kanban") then . else . + ["kanban"] end)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
             ' "$cfg"
