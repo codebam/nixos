@@ -61,6 +61,17 @@ let
   xerjGuidance = "\n\n" + xerj.guidanceMcp;
   viewportGuidance = lib.optionalString isDesktop ("\n\n" + viewportMcp.guidance);
 
+  # Applied to every agent turn, kanban workers included: narrow test runs
+  # only, and no commit-time gates. CI is the gate for pushed work.
+  workerPolicy = ''
+    Test scope: run only the tests that cover the code you changed - e.g.
+    `cargo test -p <crate> <module>` or `node tests/<file>.test.js <module>`.
+    Never run whole-suite sweeps (`cargo test --workspace`, `npm test`,
+    `cargo clippy --all-targets`) and never loop over every shell module.
+    Commit gates: commit with `git commit --no-verify`. Do not run the repo's
+    pre-commit hook, whole-repo formatters, or repo-wide linters.
+  '';
+
   agentGuidance =
     followThrough.guidance
     + "\n\n"
@@ -68,7 +79,9 @@ let
     + cfCli.guidance
     + commitTrailer.guidance
     + xerjGuidance
-    + viewportGuidance;
+    + viewportGuidance
+    + "\n\n"
+    + workerPolicy;
 
   # Legacy bundled and official-optional skills synced by older Hermes builds
   # that are no longer wanted. Removed via home.activation because older store
@@ -457,7 +470,7 @@ let
     # Standalone Python from Hermes PM compiles OpenSSL with a non-NixOS
     # OPENSSLDIR; point it at NixOS's system CA bundle so TLS works everywhere.
     SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
-    TERMINAL_LOCAL_MEMORY_MAX_MB = if isServer then "2048" else "4096";
+    TERMINAL_LOCAL_MEMORY_MAX_MB = if isServer then "1536" else "2048";
     CARGO_BUILD_JOBS = if isServer then "1" else "2";
   }
   // lib.optionalAttrs isServer {
@@ -729,14 +742,14 @@ in
       cpu_seconds = 600;
       max_procs = 256;
     };
-    # Kanban dispatcher concurrency: host-wide cap on running workers (6 server / 12 desktop on 62GiB RAM; scopes capped per-host via TERMINAL_LOCAL_MEMORY_MAX_MB above, CARGO_BUILD_JOBS caps per-worker cargo: server 1, desktop 2)
+    # Kanban dispatcher concurrency: host-wide cap on running workers (10 server / 18 desktop; scopes capped per-host via TERMINAL_LOCAL_MEMORY_MAX_MB above, CARGO_BUILD_JOBS caps per-worker cargo: server 1, desktop 2). Raised alongside the narrower worker test scope (workerPolicy) and 1536/2048MiB command caps)
     # across all boards. Raised from 8 with explicit per-scope ceiling
     # 4096MiB (the resolver safe-bound maximum), so 64
     # concurrent workers could demand 256GiB on a 16GiB host — the
     # 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load 16.99, global
     # OOM killing rustc) that took the gateway down with it. The
     # per-tick memory-pressure guard still throttles under pressure.
-    kanban.max_in_progress = if isServer then 6 else 12;
+    kanban.max_in_progress = if isServer then 10 else 18;
     # Pinned true: the dispatcher gate is read once at boot, so a transient
     # false would leave the embedded dispatcher dormant for the whole
     # process lifetime. Pause work by scheduling ready tasks instead.
@@ -816,7 +829,7 @@ in
       [Service]
       WorkingDirectory=${config.home.homeDirectory}
       Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
-      Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${if isServer then "2048" else "4096"}
+      Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${if isServer then "1536" else "2048"}
       Environment=CARGO_BUILD_JOBS=${if isServer then "1" else "2"}
       Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
       MemoryMax=${if isServer then "12G" else "48G"}
@@ -859,6 +872,7 @@ in
     let
       specialistBaseConfig = {
         agent.reasoning_effort = "high";
+        agent.coding_instructions = workerPolicy;
         memory = {
           memory_enabled = false;
           user_profile_enabled = false;
