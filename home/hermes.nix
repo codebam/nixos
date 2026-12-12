@@ -403,8 +403,11 @@ let
       "$boot_py" -m pm.cli install --without agent-browser
       "$boot_py" -I -B -X utf8 hermes_cli/source_completion.py --source "$checkout"
       ${lib.escapeShellArg hermesBin} update --set-channel "$channel" || true
+      unit="$HOME/.config/systemd/user/hermes-gateway.service"
+      [ ! -L "$unit" ] || rm -f "$unit"
+      ${lib.escapeShellArg hermesBin} gateway install --if-missing --start-on-login --no-start-now || true
       systemctl --user daemon-reload || true
-      systemctl --user restart hermes-agent.service || true
+      systemctl --user restart hermes-gateway.service || true
     '';
   };
 
@@ -772,69 +775,51 @@ in
     ];
   };
 
-  # Single-owner supervised gateway unit running from the writable checkout
-  # (`~/.hermes/hermes-agent/.hermes/bin/hermes`) without HERMES_MANAGED or
-  # pinned Nix-store asset env vars so GUI/CLI `hermes update` works in place
-  # and restarts this unit cleanly.
-  # - ExecStart runs `--profile default gateway run --external-supervisor`
-  #   under INVOCATION_ID so idle-exit never arms and restarts hand back to
-  #   systemd.
-  # - Install.Alias=hermes-gateway.service lets Hermes client/updater discovery
-  #   find this unit by its upstream name.
+  # Declarative NixOS overrides for Hermes's own writable
+  # `~/.config/systemd/user/hermes-gateway.service` unit. Keeping the main unit
+  # file writable (not a Nix store symlink) lets `hermes gateway restart` and
+  # GUI `hermes update` call `refresh_systemd_unit_if_needed()` without hitting
+  # EROFS, while systemd merges this drop-in on top on every reload/restart.
   # - No ExecStartPre: `verify_systemd` rejects units with ExecStartPre.
   # - MemoryMax/TasksMax bound the gateway cgroup; TimeoutStopSec=90s gives
   #   in-flight turns room to drain cleanly.
-  systemd.user.services.hermes-agent = lib.mkIf hasHermes {
-    Unit = {
-      Description = "Hermes Agent Gateway";
-      After = [ "default.target" ];
-      StartLimitIntervalSec = "5min";
-      StartLimitBurst = 5;
-    };
-    Install = {
-      WantedBy = [ "default.target" ];
-      Alias = [ "hermes-gateway.service" ];
-    };
-    Service = {
-      Type = "simple";
-      Environment = [
-        "HERMES_HOME=${hermesHome}"
-        "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
-        "TERMINAL_LOCAL_MEMORY_MAX_MB=4096"
-        "CARGO_BUILD_JOBS=2"
-        "PATH=${gatewayPath}"
-      ];
-      ExecStart = "${hermesBin} --profile default gateway run --external-supervisor";
-      WorkingDirectory = config.home.homeDirectory;
-      Restart = "always";
-      RestartSec = 10;
-      MemoryMax = if isServer then "10G" else "32G";
-      TasksMax = 32768;
-      TimeoutStopSec = "90s";
-      UMask = "0077";
-      NoNewPrivileges = true;
-      PrivateTmp = true;
-    };
+  xdg.configFile."systemd/user/hermes-gateway.service.d/90-nix.conf" = lib.mkIf hasHermes {
+    text = ''
+      [Unit]
+      StartLimitIntervalSec=5min
+      StartLimitBurst=5
+
+      [Service]
+      WorkingDirectory=${config.home.homeDirectory}
+      Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
+      Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=4096
+      Environment=CARGO_BUILD_JOBS=2
+      Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
+      MemoryMax=${if isServer then "10G" else "32G"}
+      TasksMax=32768
+      TimeoutStopSec=90s
+      UMask=0077
+      NoNewPrivileges=true
+      PrivateTmp=true
+    '';
   };
 
-  # HM/sd-switch links the unit file but never runs `systemctl enable`, so
-  # the gateway unit's [Install] Alias=hermes-gateway.service stays inert
-  # until systemd materializes the symlink. Recreate it on every
-  # activation: without it, Hermes client discovery finds no unit and
-  # spawns a detached --idle-exit gateway that fights hermes-agent.service.
-  home.activation.hermesGatewayAlias = lib.mkIf hasHermes (
-    lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      aliasLink="$HOME/.config/systemd/user/hermes-gateway.service"
-      aliasTarget="hermes-agent.service"
-      if [ -L "$aliasLink" ] && [ "$(readlink "$aliasLink")" = "$aliasTarget" ]; then
-        :
-      elif [ -e "$aliasLink" ] && [ ! -L "$aliasLink" ]; then
-        echo "hermes-gateway alias: $aliasLink exists and is not a symlink; leaving it" >&2
-      else
-        mkdir -p "$(dirname "$aliasLink")"
-        ln -sfn "$aliasTarget" "$aliasLink"
-        systemctl --user daemon-reload 2>/dev/null || true
+  # Ensure `~/.config/systemd/user/hermes-gateway.service` is a regular
+  # writable unit owned by Hermes (not a read-only symlink to the retired
+  # Nix-managed `hermes-agent.service`) so `hermes gateway restart` and
+  # `hermes update` can refresh it in place without EROFS.
+  home.activation.hermesGatewayUnit = lib.mkIf hasHermes (
+    lib.hm.dag.entryAfter [ "linkGeneration" "hermesAgentSetup" ] ''
+      unit="$HOME/.config/systemd/user/hermes-gateway.service"
+      if [ -L "$unit" ]; then
+        run ${pkgs.coreutils}/bin/rm -f "$unit"
       fi
+      if [ ! -e "$unit" ] && [ -x ${lib.escapeShellArg hermesBin} ]; then
+        HERMES_HOME=${lib.escapeShellArg hermesHome} \
+        SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt \
+          run ${lib.escapeShellArg hermesBin} gateway install --if-missing --start-on-login --no-start-now || true
+      fi
+      ${pkgs.systemd}/bin/systemctl --user daemon-reload 2>/dev/null || true
     ''
   );
 
