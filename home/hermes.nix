@@ -560,6 +560,7 @@ let
         pkgs.which
         pkgs.uv
         pkgs.nodejs_latest
+        pkgs.sccache
         pkgs.pnpm
         pkgs.ripgrep
         pkgs.ffmpeg
@@ -856,6 +857,11 @@ in
       # Cargo serializes concurrent builds on a file lock - safe, just
       # queued. Path is host-local (each host keeps its own cache).
       Environment=CARGO_TARGET_DIR=/home/codebam/git/viewport/target
+      # sccache: cross-worktree compile cache (unchanged deps hit across
+      # worktrees/hosts instead of recompiling). Cache dir is per-user,
+      # shared by every worker cargo invocation on this host.
+      Environment=RUSTC_WRAPPER=sccache
+      Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
       MemoryMax=${if isServer then "12G" else "48G"}
       TasksMax=32768
