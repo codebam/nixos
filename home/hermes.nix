@@ -831,6 +831,11 @@ in
       Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
       Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${if isServer then "1536" else "2048"}
       Environment=CARGO_BUILD_JOBS=${if isServer then "1" else "2"}
+      # Shared cargo target dir across all worktrees: one dep cache instead
+      # of a copy per worktree (which filled the server disk on 2026-12-13).
+      # Cargo serializes concurrent builds on a file lock - safe, just
+      # queued. Path is host-local (each host keeps its own cache).
+      Environment=CARGO_TARGET_DIR=/home/codebam/git/viewport/target
       Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
       MemoryMax=${if isServer then "12G" else "48G"}
       TasksMax=32768
