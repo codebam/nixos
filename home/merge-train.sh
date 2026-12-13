@@ -200,6 +200,16 @@ for branch in "${branches[@]}"; do
     continue
   fi
 
+  # Tombstone the id at the merge commit, before the branch disappears. The
+  # peer cannot see that its export landed: its own
+  # `rev-list --count origin/main..wt/<id>` still counts the pre-rebase
+  # commits, so it keeps shipping them, and re-creating the deleted branch
+  # from that stale bundle only re-escalates a conflict that was already
+  # resolved. `git cherry` cannot substitute — resolving a conflict rewrites
+  # the commits, so the landed form is not patch-equivalent to the export.
+  git update-ref "refs/merged/${tid}" "$(git rev-parse HEAD)" \
+    || log "WARN could not write tombstone refs/merged/${tid}"
+
   # Land it: clean up the worktree and branch.
   if [ -d ".worktrees/${tid}" ]; then
     git worktree remove --force ".worktrees/${tid}" >>"$LOG" 2>&1 \

@@ -80,7 +80,7 @@ worktree_of() {
     $1 == "branch" && $2 == want { print p; exit }'
 }
 
-fetched=0; kept=0; done_ids=""
+fetched=0; kept=0; skipped=0; done_ids=""
 for b in "$STAGE"/*.bundle; do
   [ -e "$b" ] || continue
   id=$(basename "$b" .bundle)
@@ -96,6 +96,16 @@ for b in "$STAGE"/*.bundle; do
   # straight into the branch is what forced the worktree/branch deletion.
   if ! git fetch "$b" "+$ref:$synced" >/dev/null 2>&1; then
     log "fetch failed for $id"
+    continue
+  fi
+  # A branch the train already merged is gone, but the peer keeps exporting
+  # its pre-rebase head, which neither ancestors main nor patch-matches what
+  # landed (conflict resolution rewrote the commits). Re-creating it can only
+  # re-escalate an unwinnable conflict card, so the tombstone decides.
+  if landed=$(git rev-parse --verify --quiet "refs/merged/$id") \
+     && git merge-base --is-ancestor "$landed" main 2>/dev/null; then
+    log "skip wt/$id: already landed as ${landed:0:8}"
+    skipped=$((skipped + 1)); done_ids="$done_ids $id"
     continue
   fi
   if ! git rev-parse --verify --quiet "$ref" >/dev/null; then
@@ -154,6 +164,6 @@ con.commit()
 print(f"sync: marked {n} task row(s) done")
 PY
 fi
-log "fetched $fetched branch(es) from peer; kept $kept local branch(es)"
+log "fetched $fetched branch(es) from peer; kept $kept local branch(es); skipped $skipped already-landed"
 printf '%s\n' 'rm -f "$HOME/sync-out.tar.gz" "$HOME/sync-out"/*.bundle' | ssh "${SSH_OPTS[@]}" "$PEER" 'bash -s' >/dev/null 2>&1
 rm -rf "$STAGE"
