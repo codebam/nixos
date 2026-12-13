@@ -23,6 +23,7 @@ rm -f "$STAGE"/*.bundle "$STAGE"/sync-out.tar.gz 2>/dev/null
 
 remote_script=$(cat <<'REMOTE'
 set -u
+export PATH="/run/current-system/sw/bin:/etc/profiles/per-user/$USER/bin:$HOME/.local/bin:$PATH"
 cd "$HOME/git/viewport" || exit 1
 git fetch origin --quiet 2>/dev/null || true
 ids=$(hermes kanban --board viewport-desktop list --status done --json 2>/dev/null \
@@ -43,14 +44,14 @@ done
 REMOTE
 )
 
-ids=$(ssh "${SSH_OPTS[@]}" "$PEER" "bash -lc $(printf '%q' "$remote_script")" 2>/dev/null)
+ids=$(printf '%s' "$remote_script" | ssh "${SSH_OPTS[@]}" "$PEER" 'bash -s' 2>/dev/null)
 if [ -z "${ids// }" ]; then
   log "no finished branches on peer"
   exit 0
 fi
 log "peer has: $(echo $ids | tr '\n' ' ')"
 
-ssh "${SSH_OPTS[@]}" "$PEER" 'cd "$HOME/sync-out" && tar czf "$HOME/sync-out.tar.gz" *.bundle' >/dev/null 2>&1
+printf '%s\n' 'cd "$HOME/sync-out" && tar czf "$HOME/sync-out.tar.gz" *.bundle' | ssh "${SSH_OPTS[@]}" "$PEER" 'bash -s' >/dev/null 2>&1
 if ! scp "${SSH_OPTS[@]}" "$PEER:~/sync-out.tar.gz" "$STAGE/" >/dev/null 2>&1; then
   log "scp failed"
   exit 0
@@ -93,5 +94,5 @@ print(f"sync: marked {n} task row(s) done")
 PY
 fi
 log "fetched $fetched branch(es) from peer"
-ssh "${SSH_OPTS[@]}" "$PEER" 'rm -f "$HOME/sync-out.tar.gz" "$HOME/sync-out"/*.bundle' >/dev/null 2>&1
+printf '%s\n' 'rm -f "$HOME/sync-out.tar.gz" "$HOME/sync-out"/*.bundle' | ssh "${SSH_OPTS[@]}" "$PEER" 'bash -s' >/dev/null 2>&1
 rm -rf "$STAGE"
