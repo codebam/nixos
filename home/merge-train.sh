@@ -6,7 +6,7 @@
 # narrowest test gate for what it touched, and keep the merge only if that
 # gate passes. Pushes in small batches so CI bisects cheaply. Branches that
 # conflict or fail their gate are left alone and escalated as Kanban tasks for
-# an agent to resolve; the next run simply skips them.
+# an agent to resolve, and the same head is not attempted again until it moves.
 #
 # Design notes:
 #  * merge --no-ff, never rebase: the branch is usually checked out in its own
@@ -15,6 +15,11 @@
 #    pre-merge commit, so a bad branch can never poison a push.
 #  * flock: the 10-minute timer must never overlap itself.
 #  * No runtime cap: this is a short-lived script, not a worker.
+#  * Backoff: an escalated branch head is not retried until it moves (a
+#    rebase) or its escalation card is closed. Re-attempting the identical
+#    tree every tick only repeats the same ESCALATE line, churns the shared
+#    checkout with merge/merge --abort, and re-notifies for a conflict
+#    nobody has rebased yet. See refs/escalated/<id> below.
 set -uo pipefail
 
 REPO="${MERGE_TRAIN_REPO:-$HOME/git/viewport}"
@@ -49,26 +54,72 @@ fi
 # Only branches whose task is finished may be merged. A branch behind a
 # ready/scheduled/blocked/running task can still change, and deleting its
 # worktree or branch would pull the ground out from under that run.
+#
+# The same listing tells us whether a merge-train escalation card for an id is
+# still open. `create --idempotency-key` dedupes, but the JSON has no key field,
+# so match the title escalate() writes; "esc" rows carry the *task* id that the
+# escalation is about, not the card id.
 status_map=""
 if command -v hermes >/dev/null 2>&1; then
   status_map=$(hermes kanban --board "$BOARD" list --json 2>/dev/null \
-    | python3 -c 'import sys,json
+    | python3 -c 'import sys,json,re
 try:
     d=json.load(sys.stdin)
 except Exception:
     raise SystemExit
 ts=d if isinstance(d,list) else d.get("tasks",[])
 for t in ts:
-    print(t.get("id",""), t.get("status",""))' 2>/dev/null)
+    print("task", t.get("id",""), t.get("status",""))
+    m=re.match(r"^Resolve merge conflict/failure: (t_[0-9A-Za-z]+) ", t.get("title") or "")
+    if m:
+        print("esc", m.group(1), t.get("status",""))' 2>/dev/null)
 fi
 
-task_status() { printf '%s\n' "$status_map" | awk -v id="$1" '$1==id {print $2; found=1} END{if(!found) print "missing"}'; }
+task_status() { printf '%s\n' "$status_map" | awk -v id="$1" '$1=="task" && $2==id {print $3; found=1} END{if(!found) print "missing"}'; }
+
+# open (a card for this id is still active) | done | archived | missing
+esc_state() {
+  printf '%s\n' "$status_map" | awk -v id="$1" '
+    $1=="esc" && $2==id { seen=1; if ($3!="done" && $3!="archived") open=1; if ($3=="archived") arch=1 }
+    END { if (open) print "open"; else if (arch) print "archived"; else if (seen) print "done"; else print "missing" }'
+}
 
 is_mergeable() {
   case "$(task_status "$1")" in
     done|archived|missing) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+# Backoff after an escalation: 0 means this exact head was already escalated and
+# nobody has acted on it yet, so this pass must not merge/abort/notify again.
+# Sets PENDING_HEAD (short sha) for the SKIP log line.
+#
+# A `done` card (a worker that gave up, or an operator saying "look again")
+# grants exactly one retry per head, recorded in refs/escalated-nudge/<id>:
+# `create --idempotency-key` dedupes against non-archived tasks, so an unbounded
+# re-arm would re-log ESCALATE on every tick and never surface anything new.
+# `archived` (and a card that vanished) re-arms freely because the next
+# escalation then creates a fresh card, which is open again immediately.
+escalation_pending() {  # $1=branch
+  local branch="$1" tid="${1#wt/}" ref head nudge
+  ref=$(git rev-parse --verify --quiet "refs/escalated/${tid}") || return 1
+  head=$(git rev-parse --verify --quiet "${branch}^{commit}") || return 1
+  [ "$ref" = "$head" ] || return 1                 # head moved (rebased): retry
+  case "$(esc_state "$tid")" in
+    open) : ;;                                     # card still open: back off
+    done)                                          # closed by hand: one retry
+      nudge=$(git rev-parse --verify --quiet "refs/escalated-nudge/${tid}") || true
+      [ "$nudge" = "$head" ] || {
+        git update-ref "refs/escalated-nudge/${tid}" "$head" \
+          || log "WARN could not write nudge ref refs/escalated-nudge/${tid}"
+        return 1
+      }
+      ;;
+    *) return 1 ;;                                 # archived/gone: re-arm
+  esac
+  PENDING_HEAD="${ref:0:8}"
+  return 0
 }
 
 mapfile -t branches < <(
@@ -98,8 +149,18 @@ push_batch() {
 }
 
 escalate() {  # $1=branch $2=reason
-  local branch="$1" reason="$2" tid="${1#wt/}"
+  local branch="$1" reason="$2" tid="${1#wt/}" head
   log "ESCALATE $branch: $reason"
+  # Remember which head produced this escalation, so the next ticks can skip
+  # the identical tree instead of re-merging, re-aborting and re-notifying
+  # every 10 minutes. The ref is self-clearing: a rebase moves the branch head
+  # (mismatch -> attempt again), and closing the escalation card re-arms the
+  # attempt too, which covers "main changed enough that the conflict is gone".
+  head=$(git rev-parse --verify --quiet "$branch^{commit}")
+  if [ -n "$head" ]; then
+    git update-ref "refs/escalated/${tid}" "$head" \
+      || log "WARN could not write backoff ref refs/escalated/${tid}"
+  fi
   command -v hermes >/dev/null 2>&1 || return 0
   hermes kanban --board "$BOARD" create \
     "Resolve merge conflict/failure: ${tid} (${branch})" \
@@ -180,6 +241,10 @@ for branch in "${branches[@]}"; do
     log "SKIP $branch (task $(task_status "$tid"))"
     continue
   fi
+  if escalation_pending "$branch"; then
+    log "SKIP $branch (escalated, head unchanged at $PENDING_HEAD)"
+    continue
+  fi
   [ "$merged" -ge "$MAX_PER_RUN" ] && { log "STOP run budget reached ($MAX_PER_RUN)"; break; }
 
   base=$(git rev-parse main)
@@ -209,6 +274,8 @@ for branch in "${branches[@]}"; do
   # the commits, so the landed form is not patch-equivalent to the export.
   git update-ref "refs/merged/${tid}" "$(git rev-parse HEAD)" \
     || log "WARN could not write tombstone refs/merged/${tid}"
+  git update-ref -d "refs/escalated/${tid}" 2>/dev/null || true
+  git update-ref -d "refs/escalated-nudge/${tid}" 2>/dev/null || true
 
   # Land it: clean up the worktree and branch.
   if [ -d ".worktrees/${tid}" ]; then
