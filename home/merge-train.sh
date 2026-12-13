@@ -109,25 +109,30 @@ escalate() {  # $1=branch $2=reason
 
 Reason: ${reason}
 
-Repo: ${REPO} (work directly in this checkout, do not create a new worktree).
+Work ONLY inside this branch's own worktree. The main checkout is shared with
+other agents and the merge train, so editing it corrupts both.
 
-Do this:
-1. \`git checkout main && git pull --ff-only origin main\`
-2. \`git merge --no-ff ${branch}\` and resolve the conflicts by combining both
-   sides' intent — never drop a side wholesale.
-3. Run the gate for what the branch touches: \`nix develop .#rust --command
-   cargo test -p viewport <module>\` for \`crates/viewport/src/<module>*\`, or
+1. \`cd ${REPO}\`
+2. \`git worktree add .worktrees/${tid} ${branch}\` (reuse it if it exists)
+3. \`cd .worktrees/${tid} && git fetch origin && git rebase origin/main\`
+   Resolve each conflict here by combining both sides' intent - never drop a
+   side wholesale.
+4. Run the narrow gate for what changed: \`cargo test -p viewport <module>\`
+   for \`crates/viewport/src/<module>*\`, or
    \`node tests/shell.test.js data/shell <module>\` for \`data/shell\` changes.
-4. Commit the merge (use --no-verify; CI runs the full gauntlet), then
-   \`git push origin main\`.
-5. Remove the worktree and branch: \`git worktree remove .worktrees/${tid}\`
-   then \`git branch -d ${branch}\`." >/dev/null 2>&1 \
+5. Finish the rebase (\`git rebase --continue\`, commit with \`--no-verify\`).
+6. Do NOT touch the main checkout and do not push. The train will merge
+   \`${branch}\` on its next pass now that it rebases cleanly." >/dev/null 2>&1 \
     && log "ESCALATE created Kanban task for ${tid}" \
     || log "ESCALATE could not create task for ${tid}"
 }
 
 run_gate() {  # $1=branch ; returns 0 pass, 1 fail, 2 no gate defined
   local branch="$1" files module rc
+  if [ "${MERGE_TRAIN_GATE:-full}" = "none" ]; then
+    log "  gate: skipped (MERGE_TRAIN_GATE=none; CI is the gate)"
+    return 2
+  fi
   files=$(git diff --name-only "main~1..main" 2>/dev/null)
 
   # Shell suites: any data/shell or tests/ change runs the whole JS suite —
