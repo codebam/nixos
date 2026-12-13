@@ -1,8 +1,14 @@
-{ pkgs, config, lib, ... }:
+{ pkgs, config, lib, osConfig, ... }:
 
 let
-  mergeTrain = pkgs.writeShellScriptBin "hermes-merge-train" ''
+  mergeTrainCore = pkgs.writeShellScriptBin "hermes-merge-train-core" ''
     exec ${pkgs.bash}/bin/bash ${./merge-train.sh} "$@"
+  '';
+  mergeTrainSync = pkgs.writeShellScriptBin "hermes-sync-desktop-branches" ''
+    exec ${pkgs.bash}/bin/bash ${./sync-desktop-branches.sh} "$@"
+  '';
+  mergeTrain = pkgs.writeShellScriptBin "hermes-merge-train" ''
+    exec ${pkgs.bash}/bin/bash ${./merge-train-all.sh} "$@"
   '';
 in
 {
@@ -21,6 +27,7 @@ in
       Environment = [
         "PATH=/run/current-system/sw/bin:/etc/profiles/per-user/${config.home.username}/bin:${config.home.homeDirectory}/.local/bin:/usr/bin:/bin"
         "MERGE_TRAIN_REPO=${config.home.homeDirectory}/git/viewport"
+        "MERGE_TRAIN_PEER=${lib.optionalString (osConfig.networking.hostName == "nixos-server") "codebam@nixos-desktop.tail7d7a2.ts.net"}"
       ];
       TimeoutStartSec = "45min";
     };
@@ -35,5 +42,6 @@ in
     Install.WantedBy = [ "timers.target" ];
   };
 
-  home.packages = [ mergeTrain ];
+  home.packages = [ mergeTrain mergeTrainCore mergeTrainSync ];
+  # sync-desktop-branches.sh ships next to merge-train-all.sh in the store view.
 }

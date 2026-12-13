@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Pull finished Kanban branches from nixos-desktop into this repo so the merge
+# train can land them here. One writer only: this host merges and pushes main;
+# the desktop only produces branches, which keeps a single linear history.
+#
+# Only branches whose viewport-desktop task is `done` are copied, so a run
+# that is still writing its branch is never half-fetched. Bundles are removed
+# from the peer after a successful fetch.
+set -uo pipefail
+
+PEER="${MERGE_TRAIN_PEER:-}"
+[ -z "$PEER" ] && { echo "sync: MERGE_TRAIN_PEER unset; skipping"; exit 0; }
+
+REPO="${MERGE_TRAIN_REPO:-$HOME/git/viewport}"
+LOG="${HOME}/.hermes/logs/merge-train.log"
+STAGE="${HOME}/.hermes/cache/desktop-branches"
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new)
+
+log() { printf '%s sync: %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" >>"$LOG"; }
+
+mkdir -p "$STAGE"
+rm -f "$STAGE"/*.bundle "$STAGE"/sync-out.tar.gz 2>/dev/null
+
+remote_script=$(cat <<'REMOTE'
+set -u
+cd "$HOME/git/viewport" || exit 1
+git fetch origin --quiet 2>/dev/null || true
+ids=$(hermes kanban --board viewport-desktop list --status done --json 2>/dev/null \
+  | python3 -c 'import sys,json
+try: d=json.load(sys.stdin)
+except Exception: raise SystemExit
+ts=d if isinstance(d,list) else d.get("tasks",[])
+print(" ".join(t.get("id","") for t in ts))' 2>/dev/null)
+mkdir -p "$HOME/sync-out"
+rm -f "$HOME/sync-out"/*.bundle 2>/dev/null
+for id in $ids; do
+  b="wt/$id"
+  git rev-parse --verify --quiet "$b" >/dev/null || continue
+  n=$(git rev-list --count origin/main.."$b" 2>/dev/null || echo 0)
+  [ "${n:-0}" -gt 0 ] || continue
+  git bundle create "$HOME/sync-out/$id.bundle" "origin/main..$b" >/dev/null 2>&1 && echo "$id"
+done
+REMOTE
+)
+
+ids=$(ssh "${SSH_OPTS[@]}" "$PEER" "bash -lc $(printf '%q' "$remote_script")" 2>/dev/null)
+if [ -z "${ids// }" ]; then
+  log "no finished branches on peer"
+  exit 0
+fi
+log "peer has: $(echo $ids | tr '\n' ' ')"
+
+ssh "${SSH_OPTS[@]}" "$PEER" 'cd "$HOME/sync-out" && tar czf "$HOME/sync-out.tar.gz" *.bundle' >/dev/null 2>&1
+if ! scp "${SSH_OPTS[@]}" "$PEER:~/sync-out.tar.gz" "$STAGE/" >/dev/null 2>&1; then
+  log "scp failed"
+  exit 0
+fi
+tar xzf "$STAGE/sync-out.tar.gz" -C "$STAGE" 2>/dev/null
+
+cd "$REPO" || exit 1
+fetched=0
+for b in "$STAGE"/*.bundle; do
+  [ -e "$b" ] || continue
+  id=$(basename "$b" .bundle)
+  if git worktree list | grep -q "/$id\b"; then
+    git worktree remove --force ".worktrees/$id" >/dev/null 2>&1
+  fi
+  git branch -D "wt/$id" >/dev/null 2>&1
+  if git fetch "$b" "wt/$id:wt/$id" >/dev/null 2>&1; then
+    fetched=$((fetched + 1))
+  else
+    log "fetch failed for $id"
+  fi
+done
+log "fetched $fetched branch(es) from peer"
+ssh "${SSH_OPTS[@]}" "$PEER" 'rm -f "$HOME/sync-out.tar.gz" "$HOME/sync-out"/*.bundle' >/dev/null 2>&1
+rm -rf "$STAGE"
