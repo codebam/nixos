@@ -6,6 +6,16 @@
 # Only branches whose viewport-desktop task is `done` are copied, so a run
 # that is still writing its branch is never half-fetched. Bundles are removed
 # from the peer after a successful fetch.
+#
+# A local `wt/<id>` is only ever moved when doing so cannot lose a commit:
+# the peer's head is fetched into `refs/synced/<id>` first, and `wt/<id>` is
+# fast-forwarded to it only when the local branch is an ancestor of that head
+# and no worktree has the branch checked out. A local branch that carries
+# commits the peer's head does not (a rebase done to resolve a conflict, a
+# fixup not yet exported) is kept and logged: resetting it would undo the
+# resolution and make the next train run conflict again. Worktrees are never
+# removed here — an agent may be building in one, and losing the directory
+# fails a gate for reasons that have nothing to do with the branch.
 set -uo pipefail
 
 PEER="${MERGE_TRAIN_PEER:-}"
@@ -59,19 +69,70 @@ fi
 tar xzf "$STAGE/sync-out.tar.gz" -C "$STAGE" 2>/dev/null
 
 cd "$REPO" || exit 1
-fetched=0; done_ids=""
+# A worktree whose directory is gone but whose admin record lingers would
+# otherwise look like "checked out" and block every fast-forward for that id.
+git worktree prune >/dev/null 2>&1
+
+# Print the path of the worktree that has refs/heads/$1 checked out, if any.
+worktree_of() {
+  git worktree list --porcelain | awk -v want="refs/heads/$1" '
+    /^worktree / { p = substr($0, 10) }
+    $1 == "branch" && $2 == want { print p; exit }'
+}
+
+fetched=0; kept=0; done_ids=""
 for b in "$STAGE"/*.bundle; do
   [ -e "$b" ] || continue
   id=$(basename "$b" .bundle)
-  if git worktree list | grep -q "/$id\b"; then
-    git worktree remove --force ".worktrees/$id" >/dev/null 2>&1
+  ref="refs/heads/wt/$id"
+  synced="refs/synced/$id"
+  peer_head=$(git bundle list-heads "$b" 2>/dev/null \
+    | awk -v want="$ref" '$2 == want { print $1; exit }')
+  if [ -z "$peer_head" ]; then
+    log "bundle for $id carries no $ref; skipped"
+    continue
   fi
-  git branch -D "wt/$id" >/dev/null 2>&1
-  if git fetch "$b" "wt/$id:wt/$id" >/dev/null 2>&1; then
-    fetched=$((fetched + 1))
-    done_ids="$done_ids $id"
-  else
+  # Stage the peer's commit onto its own ref, never onto wt/$id: fetching
+  # straight into the branch is what forced the worktree/branch deletion.
+  if ! git fetch "$b" "+$ref:$synced" >/dev/null 2>&1; then
     log "fetch failed for $id"
+    continue
+  fi
+  if ! git rev-parse --verify --quiet "$ref" >/dev/null; then
+    if git update-ref "$ref" "$peer_head"; then
+      fetched=$((fetched + 1)); done_ids="$done_ids $id"
+    else
+      log "update-ref failed for $id"
+    fi
+    continue
+  fi
+  local_head=$(git rev-parse "$ref")
+  if [ "$local_head" = "$peer_head" ]; then
+    fetched=$((fetched + 1)); done_ids="$done_ids $id"
+    continue
+  fi
+  if ! git merge-base --is-ancestor "$local_head" "$peer_head" 2>/dev/null; then
+    why="carries work the peer bundle does not"
+    git merge-base --is-ancestor "$peer_head" "$local_head" 2>/dev/null \
+      && why="local commits on top of the peer head"
+    log "keep local wt/$id at ${local_head:0:8} ($why; peer head ${peer_head:0:8})"
+    kept=$((kept + 1)); done_ids="$done_ids $id"
+    continue
+  fi
+  # Local is an ancestor of the peer's head, so moving it forward cannot lose
+  # anything — but leave it alone while a worktree has it checked out, or the
+  # owner's tree would change under a running build.
+  wt=$(worktree_of "wt/$id")
+  if [ -n "$wt" ]; then
+    log "keep local wt/$id at ${local_head:0:8} (checked out in $wt; peer head ${peer_head:0:8})"
+    kept=$((kept + 1)); done_ids="$done_ids $id"
+    continue
+  fi
+  if git update-ref "$ref" "$peer_head"; then
+    log "fast-forwarded wt/$id ${local_head:0:8}..${peer_head:0:8} from peer"
+    fetched=$((fetched + 1)); done_ids="$done_ids $id"
+  else
+    log "update-ref failed for $id"
   fi
 done
 # The task rows here are still 'scheduled' (they were parked when the work
@@ -93,6 +154,6 @@ con.commit()
 print(f"sync: marked {n} task row(s) done")
 PY
 fi
-log "fetched $fetched branch(es) from peer"
+log "fetched $fetched branch(es) from peer; kept $kept local branch(es)"
 printf '%s\n' 'rm -f "$HOME/sync-out.tar.gz" "$HOME/sync-out"/*.bundle' | ssh "${SSH_OPTS[@]}" "$PEER" 'bash -s' >/dev/null 2>&1
 rm -rf "$STAGE"
