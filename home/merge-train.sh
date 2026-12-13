@@ -165,6 +165,7 @@ escalate() {  # $1=branch $2=reason
   hermes kanban --board "$BOARD" create \
     "Resolve merge conflict/failure: ${tid} (${branch})" \
     --assignee steward --priority 60 \
+    --model muse-ember-1.1-free --provider opencode-go \
     --idempotency-key "merge-train-${tid}" \
     --body "Automated merge-train could not land \`${branch}\` on \`main\`.
 
