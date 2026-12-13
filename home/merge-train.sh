@@ -178,9 +178,12 @@ other agents and the merge train, so editing it corrupts both.
 3. \`cd .worktrees/${tid} && git fetch origin && git rebase origin/main\`
    Resolve each conflict here by combining both sides' intent - never drop a
    side wholesale.
-4. Run the narrow gate for what changed: \`cargo test -p viewport <module>\`
-   for \`crates/viewport/src/<module>*\`, or
+4. Run the narrow gate for what changed: \`cargo fmt --all --check\` plus
+   \`cargo test -p viewport <module>\` for \`crates/viewport/src/<module>*\`, or
    \`node tests/shell.test.js data/shell <module>\` for \`data/shell\` changes.
+   The train now reverts on any non-zero gate exit (101 = test build broken,
+   124 = timeout), so the log line names the exact rc and the failing output
+   sits above it.
 5. Finish the rebase (\`git rebase --continue\`, commit with \`--no-verify\`).
 6. Do NOT touch the main checkout and do not push. The train will merge
    \`${branch}\` on its next pass now that it rebases cleanly." >/dev/null 2>&1 \
@@ -210,6 +213,20 @@ run_gate() {  # $1=branch ; returns 0 pass, 1 fail, 2 no gate defined
       fi
     done
     return 0
+  fi
+
+  # Formatting is part of the gate for any Rust change: a branch that is not
+  # rustfmt-clean turns main's `cargo fmt --all --check` red for everyone until
+  # somebody notices, and the check costs seconds. Runs before the test so a
+  # reverted merge never leaves a half-checked tree behind.
+  if printf '%s\n' "$files" | grep -qE '^crates/'; then
+    log "  gate: cargo fmt --all --check"
+    timeout "$TEST_TIMEOUT" nix develop "./#rust" --command cargo fmt --all --check >>"$LOG" 2>&1
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      log "  gate: fmt failed (rc=$rc)"
+      return 1
+    fi
   fi
 
   # Rust in the main crate: crates/viewport/src/<path>.rs -> cargo test -p
@@ -258,12 +275,20 @@ for branch in "${branches[@]}"; do
 
   run_gate "$branch"
   gate_rc=$?
-  if [ "$gate_rc" -eq 1 ]; then
-    log "GATE FAILED $branch; reverting merge"
-    git reset --hard --quiet "$base"
-    escalate "$branch" "test gate failed after merge (see ${LOG})"
-    continue
-  fi
+  # Only 0 (pass) and 2 (no gate defined) may keep the merge. Everything else
+  # reverts: `cargo test` exits 101 when the test target does not compile and
+  # `timeout` exits 124 on expiry, so testing `-eq 1` kept — and pushed — gates
+  # that never even built. That is how main carried a non-building
+  # `cargo test -p viewport` from 6dc8f146.
+  case "$gate_rc" in
+    0|2) ;;
+    *)
+      log "GATE FAILED $branch (rc=$gate_rc); reverting merge"
+      git reset --hard --quiet "$base"
+      escalate "$branch" "test gate failed after merge (rc=$gate_rc, see ${LOG})"
+      continue
+      ;;
+  esac
 
   # Tombstone the id at the merge commit, before the branch disappears. The
   # peer cannot see that its export landed: its own
