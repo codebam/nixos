@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Merge finished Kanban task branches into main, unattended.
 #
-# Every run: pull main, then for each branch `wt/<task-id>` that is ahead of
-# main and whose task is not currently running, merge it with --no-ff, run the
-# narrowest test gate for what it touched, and keep the merge only if that
-# gate passes. Pushes in small batches so CI bisects cheaply. Branches that
-# conflict or fail their gate are left alone and escalated as Kanban tasks for
-# an agent to resolve, and the same head is not attempted again until it moves.
+# Every run: pull main, then merge each `wt/<task-id>` ahead of main whose
+# task is finished, with --no-ff. Clean merges accumulate into a batch;
+# the narrowest gate for the UNION of touched paths runs ONCE per batch
+# (batch-gating): on failure, bisect by resetting to each merge's parent
+# and re-gating singly, so exactly the bad branches escalate and the rest
+# still land. Pushes after each gated batch so CI bisects cheaply.
+# Branches that conflict are escalated as Kanban tasks immediately, and
+# the same head is not attempted again until it moves.
 #
 # Design notes:
 #  * merge --no-ff, never rebase: the branch is usually checked out in its own
@@ -253,6 +255,81 @@ run_gate() {  # $1=branch ; returns 0 pass, 1 fail, 2 no gate defined
   return 2
 }
 
+batch_base=$(git rev-parse main)
+declare -a BATCH_BRANCHES=() BATCH_TIDS=() BATCH_HEADS=()
+
+# Gate the accumulated batch (union of touched paths). On failure, bisect:
+# reset to base, re-merge each branch singly with its own gate, keep the
+# good ones, escalate the bad. Returns 0 always (batch fully processed).
+flush_batch() {
+  [ "${#BATCH_BRANCHES[@]}" -eq 0 ] && return 0
+  log "  gate(batch): ${#BATCH_BRANCHES[@]} merge(s) since ${batch_base:0:8}"
+  run_gate "${BATCH_BRANCHES[-1]}"
+  local brc=$?
+  case "$brc" in
+    0|2)
+      # Whole batch good: tombstone + land every branch in it.
+      local i=0
+      while [ $i -lt "${#BATCH_BRANCHES[@]}" ]; do
+        local b="${BATCH_BRANCHES[$i]}" t="${BATCH_TIDS[$i]}"
+        git update-ref "refs/merged/${t}" "${BATCH_HEADS[$i]}" \
+          || log "WARN could not write tombstone refs/merged/${t}"
+        git update-ref -d "refs/escalated/${t}" 2>/dev/null || true
+        git update-ref -d "refs/escalated-nudge/${t}" 2>/dev/null || true
+        if [ -d ".worktrees/${t}" ]; then
+          git worktree remove --force ".worktrees/${t}" >>"$LOG" 2>&1 \
+            || log "WARN could not remove worktree ${t}"
+        fi
+        git branch -d "$b" >>"$LOG" 2>&1 || log "WARN could not delete branch ${b}"
+        merged=$((merged + 1)); pushed_since=$((pushed_since + 1))
+        log "MERGED $b ($merged this run)"
+        i=$((i + 1))
+      done
+      ;;
+    *)
+      log "  gate(batch) FAILED rc=$brc; bisecting ${#BATCH_BRANCHES[@]} merge(s) singly"
+      local saved=("${BATCH_BRANCHES[@]}") saved_tids=("${BATCH_TIDS[@]}")
+      git reset --hard --quiet "$batch_base"
+      local j=0
+      while [ $j -lt "${#saved[@]}" ]; do
+        local bb="${saved[$j]}" tt="${saved_tids[$j]}"
+        local bbase; bbase=$(git rev-parse main)
+        log "MERGE $bb (bisect)"
+        if ! git merge --no-ff --no-edit -m "merge ${bb} into main" "$bb" >>"$LOG" 2>&1; then
+          git merge --abort 2>/dev/null; git reset --hard --quiet "$bbase"
+          escalate "$bb" "conflict merging into main (bisect)"
+          j=$((j + 1)); continue
+        fi
+        run_gate "$bb"; local grc=$?
+        case "$grc" in
+          0|2)
+            git update-ref "refs/merged/${tt}" "$(git rev-parse HEAD)" \
+              || log "WARN could not write tombstone refs/merged/${tt}"
+            git update-ref -d "refs/escalated/${tt}" 2>/dev/null || true
+            git update-ref -d "refs/escalated-nudge/${tt}" 2>/dev/null || true
+            if [ -d ".worktrees/${tt}" ]; then
+              git worktree remove --force ".worktrees/${tt}" >>"$LOG" 2>&1 \
+                || log "WARN could not remove worktree ${tt}"
+            fi
+            git branch -d "$bb" >>"$LOG" 2>&1 || log "WARN could not delete branch ${bb}"
+            merged=$((merged + 1)); pushed_since=$((pushed_since + 1))
+            log "MERGED $bb ($merged this run, bisect)"
+            ;;
+          *)
+            log "GATE FAILED $bb (rc=$grc); reverting merge (bisect)"
+            git reset --hard --quiet "$bbase"
+            escalate "$bb" "test gate failed after merge (rc=$grc, see ${LOG})"
+            ;;
+        esac
+        j=$((j + 1))
+      done
+      ;;
+  esac
+  BATCH_BRANCHES=(); BATCH_TIDS=(); BATCH_HEADS=()
+  batch_base=$(git rev-parse main)
+  [ "$pushed_since" -ge "$PUSH_EVERY" ] && push_batch
+}
+
 for branch in "${branches[@]}"; do
   tid="${branch#wt/}"
   if ! is_mergeable "$tid"; then
@@ -274,46 +351,18 @@ for branch in "${branches[@]}"; do
     continue
   fi
 
-  run_gate "$branch"
-  gate_rc=$?
-  # Only 0 (pass) and 2 (no gate defined) may keep the merge. Everything else
-  # reverts: `cargo test` exits 101 when the test target does not compile and
-  # `timeout` exits 124 on expiry, so testing `-eq 1` kept — and pushed — gates
-  # that never even built. That is how main carried a non-building
-  # `cargo test -p viewport` from 6dc8f146.
-  case "$gate_rc" in
-    0|2) ;;
-    *)
-      log "GATE FAILED $branch (rc=$gate_rc); reverting merge"
-      git reset --hard --quiet "$base"
-      escalate "$branch" "test gate failed after merge (rc=$gate_rc, see ${LOG})"
-      continue
-      ;;
-  esac
-
-  # Tombstone the id at the merge commit, before the branch disappears. The
-  # peer cannot see that its export landed: its own
-  # `rev-list --count origin/main..wt/<id>` still counts the pre-rebase
-  # commits, so it keeps shipping them, and re-creating the deleted branch
-  # from that stale bundle only re-escalates a conflict that was already
-  # resolved. `git cherry` cannot substitute — resolving a conflict rewrites
-  # the commits, so the landed form is not patch-equivalent to the export.
-  git update-ref "refs/merged/${tid}" "$(git rev-parse HEAD)" \
-    || log "WARN could not write tombstone refs/merged/${tid}"
-  git update-ref -d "refs/escalated/${tid}" 2>/dev/null || true
-  git update-ref -d "refs/escalated-nudge/${tid}" 2>/dev/null || true
-
-  # Land it: clean up the worktree and branch.
-  if [ -d ".worktrees/${tid}" ]; then
-    git worktree remove --force ".worktrees/${tid}" >>"$LOG" 2>&1 \
-      || log "WARN could not remove worktree ${tid}"
+  # Clean merge: accumulate into the batch. The gate runs ONCE for the
+  # union of paths when the batch fills or the loop ends (flush_batch);
+  # on failure it bisects singly so only bad branches escalate. Only 0
+  # (pass) and 2 (no gate) keep merges - cargo exits 101 on compile
+  # errors and timeout exits 124, both of which must revert (that hole
+  # is how main carried a non-building test target from 6dc8f146).
+  BATCH_BRANCHES+=("$branch"); BATCH_TIDS+=("$tid"); BATCH_HEADS+=("$(git rev-parse HEAD)")
+  if [ "${#BATCH_BRANCHES[@]}" -ge "$MAX_PER_RUN" ]; then
+    flush_batch
   fi
-  git branch -d "$branch" >>"$LOG" 2>&1 || log "WARN could not delete branch ${branch}"
-  merged=$((merged + 1))
-  pushed_since=$((pushed_since + 1))
-  log "MERGED $branch ($merged this run)"
-  [ "$pushed_since" -ge "$PUSH_EVERY" ] && push_batch
 done
+flush_batch
 
 push_batch
 log "END merged=$merged remaining=$(git for-each-ref --format='%(refname:short)' refs/heads/wt/ | while read -r b; do n=$(git rev-list --count "main..$b" 2>/dev/null || echo 0); [ "${n:-0}" -gt 0 ] && echo x; done | wc -l)"
