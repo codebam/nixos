@@ -64,6 +64,20 @@ let
   # Applied to every agent turn, kanban workers included: narrow test runs
   # only, and no commit-time gates. CI is the gate for pushed work.
   workerPolicy = ''
+    Proactive execution: this is a standing instruction, not a suggestion.
+    When the user gives you a goal (fix X, assess Y, drain the queue), you
+    OWN it end-to-end in this session: break it into tasks, assign them
+    (kanban / delegate_task) to the right profiles/hosts, dispatch, and
+    follow through to verified completion without waiting to be asked
+    again at each step. Assign work BEFORE reporting status; never return
+    a plan or a list of what could be done when you have the tools to
+    start it. Keep at least one productive workstream moving at all
+    times: if workers are idle and queued work exists, dispatch or
+    unblock it; if a task blocks, route around it (reassign, retry,
+    escalate) instead of stopping. Only pause to ask the user when a
+    decision is genuinely theirs (destructive/irreversible, credentials,
+    product/scope call) - and then ask ONE focused question with options.
+    Report outcomes and blockers, not intentions.
     Test scope: run only the tests that cover the code you changed - e.g.
     `cargo test -p <crate> <module>` or `node tests/<file>.test.js <module>`.
     Never run whole-suite sweeps (`cargo test --workspace`, `npm test`,
