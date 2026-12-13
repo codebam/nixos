@@ -7,16 +7,16 @@
 
 buildGoModule (finalAttrs: {
   pname = "openface";
-  version = "0.3.0";
+  version = "0.3.7";
 
   src = fetchFromGitHub {
     owner = "openface-ai";
     repo = "openface";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-xK/KW9CbtBb+GGCD08FwACfYjSxpavsCM1yzede/yBU=";
+    hash = "sha256-bzeY7IwWbZLqzbu7nnO62OsxDz/r2OYfHGgfMnehkoA=";
   };
 
-  vendorHash = "sha256-/+rMIUPo3AjInbQHFdF5NHHBTyF7jqGHgJLuXnxYJWg=";
+  vendorHash = "sha256-62yIE8Ej63reMWDZVT+2ILe1oEgxQ/HB4lav+I2/kO8=";
 
   subPackages = [ "cmd/openface" ];
 
