@@ -58,7 +58,7 @@ fi
 tar xzf "$STAGE/sync-out.tar.gz" -C "$STAGE" 2>/dev/null
 
 cd "$REPO" || exit 1
-fetched=0
+fetched=0; done_ids=""
 for b in "$STAGE"/*.bundle; do
   [ -e "$b" ] || continue
   id=$(basename "$b" .bundle)
@@ -68,10 +68,30 @@ for b in "$STAGE"/*.bundle; do
   git branch -D "wt/$id" >/dev/null 2>&1
   if git fetch "$b" "wt/$id:wt/$id" >/dev/null 2>&1; then
     fetched=$((fetched + 1))
+    done_ids="$done_ids $id"
   else
     log "fetch failed for $id"
   fi
 done
+# The task rows here are still 'scheduled' (they were parked when the work
+# moved to the peer). The train only merges branches whose task is done, so
+# mirror the peer's status or the fetched branch would never land.
+if [ -n "${done_ids// /}" ] && command -v hermes >/dev/null 2>&1; then
+  python3 - "$done_ids" <<'PY' >>"$LOG" 2>&1
+import sqlite3, sys, time
+ids = sys.argv[1].split()
+db = "/home/codebam/.hermes/kanban/boards/viewport/kanban.db"
+con = sqlite3.connect(db, timeout=30)
+n = 0
+for i in ids:
+    cur = con.execute("SELECT status FROM tasks WHERE id=?", (i,)).fetchone()
+    if cur and cur[0] != "done":
+        con.execute("UPDATE tasks SET status='done', completed_at=COALESCE(completed_at,?) WHERE id=?", (int(time.time()), i))
+        n += 1
+con.commit()
+print(f"sync: marked {n} task row(s) done")
+PY
+fi
 log "fetched $fetched branch(es) from peer"
 ssh "${SSH_OPTS[@]}" "$PEER" 'rm -f "$HOME/sync-out.tar.gz" "$HOME/sync-out"/*.bundle' >/dev/null 2>&1
 rm -rf "$STAGE"
