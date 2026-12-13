@@ -603,9 +603,15 @@ in
     };
     model = {
       base_url = "";
-      default = "deepseek-v4.1-flash";
+      # Ember-first policy: manager + specialists default to
+      # muse-ember-1.1-free; DeepSeek is the chain entry on
+      # rate-limit/overload/connection errors. Per-task pins win.
+      default = "muse-ember-1.1-free";
       provider = "opencode-go";
     };
+    fallback_providers = [
+      { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
+    ];
     # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
     # venv on both hosts and the model is pre-fetched into the HuggingFace Hub
     # cache (~/.cache/huggingface/hub), so first dictation never blocks on a
@@ -693,7 +699,7 @@ in
           name = "deepseek-v4.1-flash";
           description = "OpenCode Go DeepSeek V4.1 Flash — fast coding and analysis worker.";
           provider = "opencode-go";
-          model = "deepseek-v4.1-flash";
+          model = "muse-ember-1.1-free";
         }
         {
           name = "glm-5.3";
@@ -897,7 +903,7 @@ in
       archiver = {
         enable = true;
         provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        model = "muse-ember-1.1-free";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [ museEmberFixPlugin ];
@@ -945,7 +951,7 @@ in
       scout = {
         enable = true;
         provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        model = "muse-ember-1.1-free";
         sandbox = false;
         schedule = "*-*-* 08,18:00:00";
         schedulePrompt = "Check watched repositories, open PRs, and feeds for actionable items. Output concise, ready-to-run prompts for the inner-loop coding agent, or NO_REPLY if nothing requires action.";
@@ -995,7 +1001,7 @@ in
       steward = {
         enable = true;
         provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        model = "muse-ember-1.1-free";
         sandbox = false;
         schedule = "hourly";
         schedulePrompt = "Check systemd failed units, disk usage on / and /persistent, and local self-hosted service health. Reply with NO_REPLY if everything is healthy; otherwise report failures concisely.";
@@ -1044,7 +1050,7 @@ in
         # specific vision or computer-use workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
         provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        model = "muse-ember-1.1-free";
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [ museEmberFixPlugin ];
