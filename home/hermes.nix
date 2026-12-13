@@ -687,11 +687,12 @@ in
     browser = {
       executable_path = "${botScreenBrowser}/bin/hermes-chromium";
     };
-    # Shared durable memory lives in the XERJ MCP server (`xerj_memory_*`),
-    # so disable Hermes's built-in MEMORY.md / USER.md stores.
+    # Learning re-enabled (2026-12-13): built-in MEMORY.md/USER.md stores
+    # learn automatically again. XERJ shared memory remains available via
+    # tools for facts worth keeping across harnesses.
     memory = {
-      memory_enabled = false;
-      user_profile_enabled = false;
+      memory_enabled = true;
+      user_profile_enabled = true;
     };
     openrouter.min_coding_score = 0.65;
     # Account 1 first: fill_first keeps the primary OpenCode Go subscription
@@ -905,8 +906,8 @@ in
         agent.reasoning_effort = "high";
         agent.coding_instructions = workerPolicy;
         memory = {
-          memory_enabled = false;
-          user_profile_enabled = false;
+          memory_enabled = true;
+          user_profile_enabled = true;
         };
         approvals.mode = "off";
         credential_pool_strategies."opencode-go" = "fill_first";
