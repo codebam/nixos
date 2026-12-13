@@ -33,7 +33,10 @@ in
     };
   };
 
-  systemd.user.timers.hermes-merge-train = {
+  # Only the server merges and pushes main. A second train on the desktop
+  # would race it and diverge history, so the timer is server-only; the
+  # desktop still ships the packages for manual use.
+  systemd.user.timers.hermes-merge-train = lib.mkIf (osConfig.networking.hostName == "nixos-server") {
     Unit.Description = "Every 10 minutes: merge finished viewport Kanban branches";
     Timer = {
       OnCalendar = "*:0/10";
