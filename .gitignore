@@ -8,3 +8,4 @@ result
 result-*
 .zvec-grep/
 .playwright-mcp/
+**/__pycache__/
