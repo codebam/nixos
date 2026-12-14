@@ -1,0 +1,3 @@
+name: kanban-assignee-guard
+version: 0.1.0
+description: Refuse to file kanban cards to the interactive default profile; self-assign to the calling worker profile instead

@@ -45,10 +45,22 @@ let
     cp ${./hermes-plugins/muse-ember-fix/plugin.yaml} $out/plugin.yaml
     cp ${./hermes-plugins/muse-ember-fix/__init__.py} $out/__init__.py
   '';
+  # Local `kanban-assignee-guard` plugin: `tool_request` middleware that
+  # rewrites kanban_create assignee=default/blank from a worker to the caller's
+  # own profile. Prompt wording alone let steward file t_5ecccc30 to the
+  # interactive manager profile, which then dispatched a manager worker for a
+  # specialist fix; this makes the rule structural. Source:
+  # home/hermes-plugins/kanban-assignee-guard/.
+  kanbanAssigneeGuardPlugin = pkgs.runCommand "kanban-assignee-guard" { } ''
+    mkdir -p $out
+    cp ${./hermes-plugins/kanban-assignee-guard/plugin.yaml} $out/plugin.yaml
+    cp ${./hermes-plugins/kanban-assignee-guard/__init__.py} $out/__init__.py
+  '';
   declarativePlugins = [
     bubblewrapPlugin
     advancedDelegationPlugin
     museEmberFixPlugin
+    kanbanAssigneeGuardPlugin
   ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
@@ -70,10 +82,6 @@ let
     (kanban / delegate_task) to the right profiles/hosts, dispatch, and
     follow through to verified completion without waiting to be asked
     again at each step. Assign work BEFORE reporting status; never return
-    When creating Kanban cards, ALWAYS set an explicit specialist
-    assignee (steward/scout/archiver/watcher/sandbox). NEVER assign
-    to `default`: that is the interactive manager profile, not a
-    worker pool, and omitting assignee silently defaults to it.
     a plan or a list of what could be done when you have the tools to
     start it. Keep at least one productive workstream moving at all
     times: if workers are idle and queued work exists, dispatch or
@@ -82,6 +90,10 @@ let
     decision is genuinely theirs (destructive/irreversible, credentials,
     product/scope call) - and then ask ONE focused question with options.
     Report outcomes and blockers, not intentions.
+    When creating Kanban cards, ALWAYS set an explicit specialist assignee
+    (steward/scout/archiver/watcher/sandbox); NEVER assign to `default`, the
+    interactive manager profile - a `kanban-assignee-guard` middleware
+    rewrites blank/default assignees to the calling worker.
     Test scope: run only the tests that cover the code you changed - e.g.
     `cargo test -p <crate> <module>` or `node tests/<file>.test.js <module>`.
     Never run whole-suite sweeps (`cargo test --workspace`, `npm test`,
@@ -324,6 +336,7 @@ let
       ln -sfn ${lib.escapeShellArg "${bubblewrapPlugin}"} "$pdir/plugins/nix-managed-bubblewrap"
       ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
       ln -sfn ${lib.escapeShellArg "${museEmberFixPlugin}"} "$pdir/plugins/nix-managed-muse-ember-fix"
+      ln -sfn ${lib.escapeShellArg "${kanbanAssigneeGuardPlugin}"} "$pdir/plugins/nix-managed-kanban-assignee-guard"
 
       if [ -f "$base_env" ]; then
         tmp_env=$(mktemp "$pdir/.env.XXXXXX")
@@ -651,7 +664,10 @@ in
       provider = "openrouter";
     };
     fallback_providers = [
-      { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
+      {
+        provider = "opencode-go";
+        model = "deepseek-v4.1-flash";
+      }
     ];
     # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
     # venv on both hosts and the model is pre-fetched into the HuggingFace Hub
@@ -743,11 +759,26 @@ in
       backend = "model_map";
       max_concurrent_children = 8;
       backends.profile_routes.profiles = [
-        { name = "steward"; description = "Viewport/Kanban coding worker; owns worktrees, gates, and merge-conflict resolution."; }
-        { name = "scout"; description = "Read-only repo/PR/feed triage; emits ready-to-run prompts, never mutates remote state."; }
-        { name = "archiver"; description = "URL/text ingestion into notes; browserless research and concise summaries."; }
-        { name = "watcher"; description = "Sandboxed browser/computer-use for web targets without APIs; text-first extraction."; }
-        { name = "sandbox"; description = "Bubblewrap-confined general session for untrusted or exploratory runs."; }
+        {
+          name = "steward";
+          description = "Viewport/Kanban coding worker; owns worktrees, gates, and merge-conflict resolution.";
+        }
+        {
+          name = "scout";
+          description = "Read-only repo/PR/feed triage; emits ready-to-run prompts, never mutates remote state.";
+        }
+        {
+          name = "archiver";
+          description = "URL/text ingestion into notes; browserless research and concise summaries.";
+        }
+        {
+          name = "watcher";
+          description = "Sandboxed browser/computer-use for web targets without APIs; text-first extraction.";
+        }
+        {
+          name = "sandbox";
+          description = "Bubblewrap-confined general session for untrusted or exploratory runs.";
+        }
       ];
       backends.model_map.options = [
         {
@@ -756,7 +787,10 @@ in
           provider = "openrouter";
           model = "meta/muse-ember-1.1:free";
           fallback_providers = [
-            { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
+            {
+              provider = "opencode-go";
+              model = "deepseek-v4.1-flash";
+            }
           ];
         }
         {
@@ -936,14 +970,16 @@ in
         agent.reasoning_effort = "max";
         agent.coding_instructions = workerPolicy + delegationPolicy;
         skills.creation_nudge_interval = 5;
-        curator.consolidate = true;
+        curator = {
+          consolidate = true;
+          interval_hours = 24;
+          min_idle_hours = 0;
+        };
         # Kanban workers are non-interactive: protected-instruction approval
         # prompts have no reachable surface (webapp Chats excludes kanban
         # sessions), so the gate only stalls workers for 300s then denies.
         # Manager profile keeps the gate ON (interactive, answerable).
         security.protected_instruction_files = false;
-        curator.interval_hours = 24;
-        curator.min_idle_hours = 0;
         memory = {
           memory_enabled = false;
           user_profile_enabled = false;
@@ -963,9 +999,15 @@ in
           };
         };
         fallback_providers = [
-          { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
+          {
+            provider = "opencode-go";
+            model = "deepseek-v4.1-flash";
+          }
         ];
-        plugins.enabled = [ "muse-ember-fix" ];
+        plugins.enabled = [
+          "muse-ember-fix"
+          "kanban-assignee-guard"
+        ];
         webapp.enabled = false;
       };
       webSearchConfig = {
@@ -981,7 +1023,10 @@ in
         model = "meta/muse-ember-1.1:free";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
-        plugins = [ museEmberFixPlugin ];
+        plugins = [
+          museEmberFixPlugin
+          kanbanAssigneeGuardPlugin
+        ];
         skills = [
           "research/blocked-page-recovery"
           "research/grounded-citations"
@@ -1030,7 +1075,10 @@ in
         sandbox = false;
         schedule = "*-*-* 08,18:00:00";
         schedulePrompt = "Check watched repositories, open PRs, and feeds for actionable items. Output concise, ready-to-run prompts for the inner-loop coding agent, or NO_REPLY if nothing requires action.";
-        plugins = [ museEmberFixPlugin ];
+        plugins = [
+          museEmberFixPlugin
+          kanbanAssigneeGuardPlugin
+        ];
         skills = [
           "software-development/github"
           "research/competitor-news-monitor"
@@ -1080,7 +1128,10 @@ in
         sandbox = false;
         schedule = "hourly";
         schedulePrompt = "Check systemd failed units, disk usage on / and /persistent, and local self-hosted service health. Reply with NO_REPLY if everything is healthy; otherwise report failures concisely.";
-        plugins = [ museEmberFixPlugin ];
+        plugins = [
+          museEmberFixPlugin
+          kanbanAssigneeGuardPlugin
+        ];
         skills = [
           "software-development/systematic-debugging"
         ];
@@ -1128,7 +1179,10 @@ in
         model = "meta/muse-ember-1.1:free";
         sandbox = true;
         sandboxAllowDisplay = true;
-        plugins = [ museEmberFixPlugin ];
+        plugins = [
+          museEmberFixPlugin
+          kanbanAssigneeGuardPlugin
+        ];
         skills = [
           "autonomous-ai-agents/computer-use"
           "research/blocked-page-recovery"
