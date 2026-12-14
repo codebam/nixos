@@ -104,7 +104,7 @@
       bat
       sequoia-sq
       sq-git-gpg
-      cloudflared
+      # cloudflared intentionally absent: no tunnel on the ephemeral host.
       dust
       lazygit
       nil

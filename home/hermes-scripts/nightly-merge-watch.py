@@ -8,7 +8,7 @@
   next desktop switch. Never builds a toplevel.
 Idempotent: once pin == main tip and package built, later runs no-op.
 """
-import json, os, re, subprocess, sys, time
+import json, os, re, socket, subprocess, sys, time
 
 # Canonical repo path on every host (desktop + ephemeral server).
 REPO = "/home/codebam/Documents/git/Viewport"
@@ -22,6 +22,28 @@ def log(m):
     line = f"{time.strftime('%F %T')} {m}"
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     with open(LOG, "a") as f: f.write(line + "\n")
+
+def _messaging_host():
+    # Desktop-owned cron (home/hermes-scripts/README.md, "Host rule"; NixOS
+    # option services.hermes.role in modules/system/hermes-role.nix): on a
+    # compute host the local wt/ queue is empty mid-batch, so running there
+    # would launch rival rounds / act on the wrong board. Refuse, create
+    # nothing. The /etc/hermes-role marker wins; the hostname check is only
+    # a fallback for a host that has not rebuilt since the marker landed.
+    # Log best-effort: a fresh host may lack the log dir.
+    try:
+        role = open("/etc/hermes-role").read().strip()
+    except OSError:
+        role = ""
+    host = socket.gethostname()
+    allowed = (role == "messaging") if role else (host == "nixos-desktop")
+    if not allowed:
+        try:
+            log(f"refusing to run on {host} (role={role or 'unknown'}): desktop-owned cron must not run on a compute host")
+        except OSError:
+            pass
+        return False
+    return True
 
 def run(cmd, cwd=None, timeout=600):
     return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=timeout)
@@ -41,6 +63,8 @@ def ahead_count():
     return n
 
 def main():
+    if not _messaging_host():
+        return
     if not os.path.isdir(REPO):
         print(f"nightly-merge-watch: canonical repo missing at {REPO}")
         sys.exit(1)

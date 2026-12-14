@@ -80,6 +80,9 @@ let
       board="''${2:-viewport}"
       echo "hermes-kanban-deadline: board '$board', stopping workers in ''${deadline}s"
       sleep "$deadline"
+      # Unquoted on purpose: the optional third argument must vanish when
+      # unset, not arrive as an empty argv entry argparse would reject.
+      # shellcheck disable=SC2086
       exec ${pkgs.python3}/bin/python3 ${./kanban-deadline.py} "$board" ''${3:-}
     '';
   };
@@ -568,18 +571,19 @@ let
     TERMINAL_LOCAL_MEMORY_MAX_MB = if isServer then "4096" else "2048";
     CARGO_BUILD_JOBS = if isServer then "12" else "2";
   }
-  // lib.optionalAttrs isServer {
-    # Webhook mode on nixos-server: Telegram pushes updates to
-    # https://hermes.codebam.ca/telegram, which the server cloudflared tunnel
-    # (server/configuration/cloudflared.nix) forwards to the gateway's
-    # loopback listener 127.0.0.1:8443. Nothing listens on the WAN.
-    # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET ride the sops hermes-env.
+  // lib.optionalAttrs (osConfig.services.hermes.role == "messaging") {
+    # Telegram long polling on the messaging host ONLY (role-gated; see
+    # modules/system/hermes-role.nix). The bot token rides the
+    # sops hermes-env (desktop/configuration/sops.nix). No WEBHOOK_URL is set
+    # anywhere: polling needs no tunnel/listener and deletes any stale
+    # webhook registration on connect, so flipping the token to the desktop
+    # self-cleans Telegram's side. The ephemeral nixos-server must never take
+    # Telegram delivery (no token mounted there, no cloudflared tunnel) --
+    # it is short-lived batch compute, while the desktop is the durable
+    # merge/cron host (see home/hermes-scripts/README.md, "Host rule").
     TELEGRAM_ALLOWED_USERS = "69148517";
     TELEGRAM_HOME_CHANNEL = "69148517";
     TELEGRAM_HOME_CHANNEL_NAME = "Sean";
-    TELEGRAM_WEBHOOK_URL = "https://hermes.codebam.ca/telegram";
-    TELEGRAM_WEBHOOK_PORT = "8443";
-    TELEGRAM_WEBHOOK_HOST = "127.0.0.1";
   };
 
   hermesEnvBase = pkgs.writeText "hermes-env-base" (
@@ -667,7 +671,8 @@ in
   # work natively, while all settings, MCP servers, SOUL.md, sops secrets,
   # specialist profiles, plugins, and the gateway systemd unit stay declarative
   # here. Interactive CLI, Webapp gateway, and delegator run on both
-  # nixos-desktop and nixos-server; Telegram webhooks run on nixos-server only.
+  # nixos-desktop and nixos-server; Telegram (long polling) runs on
+  # nixos-desktop only -- the ephemeral server never mounts the bot token.
   #
   # `settings` and `hermesBin` share this one `services.hermes` set, with
   # `profiles` left as a separate dotted key below: statix's repeated_keys lint

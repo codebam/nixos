@@ -5,8 +5,11 @@
 {
   # Outbound-only Cloudflare tunnel so nothing listens on the WAN.
   # tg.codebam.ca serves the Matrix appservice webhook bridge (/_matrix/,
-  # /healthz -> :3081) through a loopback-only nginx vhost below; Hermes runs
-  # on nixos-server via outbound Telegram long polling.
+  # /healthz -> :3081) through a loopback-only nginx vhost below. Hermes
+  # Telegram delivery is outbound long polling from the nixos-desktop
+  # gateway itself (home/hermes.nix) -- there is deliberately no
+  # hermes.codebam.ca webhook ingress here or on the ephemeral server,
+  # so the ephemeral host can never take the webhook mid-batch.
   services.cloudflared = {
     enable = true;
     tunnels.hermes-telegram = {

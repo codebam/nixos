@@ -12,7 +12,7 @@ Also: auto-unblocks bounce-orphans (exit 130 / owner admission) and
 fresh conflict escalations (policy Q5), and resumes paused crons if
 they were paused by hand.
 """
-import json, os, re, sqlite3, subprocess, sys, time
+import json, os, re, socket, sqlite3, subprocess, sys, time
 
 sys.path.insert(0, os.path.expanduser("~/.hermes/scripts"))
 try:
@@ -32,10 +32,34 @@ def log(m):
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     with open(LOG, "a") as f: f.write(line + "\n")
 
+def _messaging_host():
+    # Desktop-owned cron (home/hermes-scripts/README.md, "Host rule"; NixOS
+    # option services.hermes.role in modules/system/hermes-role.nix): on a
+    # compute host the local wt/ queue is empty mid-batch, so running there
+    # would launch rival rounds / act on the wrong board. Refuse, create
+    # nothing. The /etc/hermes-role marker wins; the hostname check is only
+    # a fallback for a host that has not rebuilt since the marker landed.
+    # Log best-effort: a fresh host may lack the log dir.
+    try:
+        role = open("/etc/hermes-role").read().strip()
+    except OSError:
+        role = ""
+    host = socket.gethostname()
+    allowed = (role == "messaging") if role else (host == "nixos-desktop")
+    if not allowed:
+        try:
+            log(f"refusing to run on {host} (role={role or 'unknown'}): desktop-owned cron must not run on a compute host")
+        except OSError:
+            pass
+        return False
+    return True
+
 def run(cmd, timeout=300):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 def main():
+    if not _messaging_host():
+        return
     os.makedirs(os.path.dirname(LOCK), exist_ok=True)
     try:
         fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)

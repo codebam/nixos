@@ -99,8 +99,9 @@ journal only ever sees "joined with an API-minted ephemeral key".
 `--accept-dns=false` is deliberate: this host runs `systemd-resolved` with DNS
 over TLS to 1.1.1.1/9.9.9.9 and pins the names it needs in `/etc/hosts`
 (`server/configuration/networking.nix`). Handing the resolver to MagicDNS would
-replace that setup to gain nothing — nix-serve, cloudflared and nginx never
-resolve tailnet names. If you later want `ssh nixos-desktop.tail7d7a2.ts.net`
+replace that setup to gain nothing — nix-serve and nginx never
+resolve tailnet names (this host runs no cloudflared tunnel; Telegram
+polling is desktop-only, see section 6a). If you later want `ssh nixos-desktop.tail7d7a2.ts.net`
 to work without a pin, drop the flag.
 
 ## 2a. GitHub credential: a repo-scoped deploy key
@@ -200,8 +201,8 @@ boot into `/run/secrets/<name>` and consumed by a unit or an agent profile:
 | `openrouter-api-key`, `opencode-go-api-key`, `deepseek-api-key`, `qwen-api-key`, `nanogpt-api-key`, `gemini-platform-*`, `google-aistudio-*`, `tavily-api-key`, `context7-api-key`, `quflip-api-key` | the Hermes gateway and its specialist profiles (model routing, search, MCP servers) |
 | `llama-api-key` | bearer for the desktop's `llama-server` router (`home/agents.nix`) |
 | `email-api-key`, `google-calendar-oauth` | email and calendar MCP servers |
-| `qwen-bot-telegram-key`, `telegram-webhook-secret`, `hermes-webapp-password`, `hermes-webapp-secret` | Hermes delivery/webapp auth |
-| `cloudflare-api-key`, `cloudflare-account-id`, `cloudflared-tunnel-credentials-server` | the host's own cloudflared tunnel + DNS |
+| `hermes-webapp-password`, `hermes-webapp-secret` | Hermes webapp auth. The Telegram secrets (`qwen-bot-telegram-key`, `telegram-webhook-secret`) are deliberately **not** mounted here: Telegram long polling is desktop-only (`services.hermes.role = "messaging"`), so this compute host can never take delivery (section 6a) |
+| `cloudflare-api-key`, `cloudflare-account-id` | Cloudflare API tooling for the agents. There is no `cloudflared-tunnel-credentials-server` mount: this host runs no cloudflared tunnel and no `hermes.codebam.ca` route (the deleted tunnel unit is only in the historical boot notes below) |
 | `hcloud-token`, `tailscale-oauth-client-id`, `tailscale-oauth-client-secret` | provisioning and the first-boot tailnet join |
 | `nix-serve-key` (declared in `nix-serve.nix`) | this host signs the tailnet binary cache with the fleet's `nixos-desktop-1` key |
 | `viewport-deploy-key` | the repo-scoped GitHub credential from 2a |
@@ -586,26 +587,39 @@ runtime-state pieces.)
    home-manager activation on desktop and server alike. No rsync of
    script files is needed on provision.
 
-2. **Cron entries.** Hermes cron is runtime state (its own DB), not
-   `config.yaml`, so each job must be re-created after the scripts land:
+2. **Cron entries — safety crons only.** Hermes cron is runtime state
+   (its own DB), not `config.yaml`. The scheduling fleet
+   (`fix-balancer-7030`, `nightly-cycle`, `nightly-merge-watch`,
+   `autonomy-watch`) is **desktop-only** and must never be recreated
+   here: their scripts refuse to run on any non-desktop hostname, and
+   from a fresh checkout the ephemeral host's local `wt/` queue looks
+   empty mid-batch, so they would launch rival 28-area rounds on shared
+   API quota and bump the `/etc/nixos` flake pin prematurely. Likewise
+   this host mounts no Telegram bot token and runs no cloudflared
+   tunnel — Telegram long polling lives on `nixos-desktop` only, whose
+   gateway also deletes any stale webhook registration on connect.
+   The gate is the explicit `services.hermes.role` option
+   (`modules/system/hermes-role.nix`): this host declares `compute`,
+   the desktop declares `messaging` — hostname is not used, since
+   `nixos-server` names both this box and the legacy server. A batch
+   host therefore cannot receive chat messages and is steered by
+   Kanban card comments only.
+   The ephemeral host recreates only the host-local safety crons:
 
    | name | schedule | script |
    | --- | --- | --- |
-   | `fix-balancer-7030` | every 20m | `fix-balancer.py` |
-   | `nightly-cycle` | every 30m | `nightly-cycle.py` |
-   | `nightly-merge-watch` | every 30m | `nightly-merge-watch.py` |
-   | `autonomy-watch` | every 20m | `autonomy-watch.py` |
    | `disk-guard` | every 10m | `disk-guard.py` |
    | `worker-fallback` | every 5m | `worker-fallback.py` |
 
    ```sh
-   # on the ephemeral host, once per entry (example: the balancer)
-   hermes cron create --name fix-balancer-7030 --no-agent \
-     --script fix-balancer.py --deliver telegram '20m'
+   # on the ephemeral host, once per entry (example: disk-guard)
+   hermes cron create --name disk-guard --no-agent \
+     --script disk-guard.py --deliver telegram '10m'
+   hermes cron list   # only these two; the desktop owns the other four
    ```
 
-   All six run `--no-agent` with `--deliver telegram`. Verify with
-   `hermes cron list`.
+   (Delivery to Telegram is unresolved on this host by design; the
+   scripts' board/disk actions are the point, not the notification.)
 
 3. **Model-fallback state flag —
    `~/.hermes/cache/scratch/model-fallback.state`.** `worker-fallback`

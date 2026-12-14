@@ -21,7 +21,7 @@ Each run:
 Idempotent: a fix|<area>|<title> key that already exists (any status)
 is never re-created; a processed analysis id is skipped.
 """
-import json, os, re, sqlite3, subprocess, sys, tempfile, textwrap
+import json, os, re, socket, sqlite3, subprocess, sys, tempfile, textwrap
 sys.path.insert(0, os.path.expanduser("~/.hermes/scripts"))
 try:
     import importlib.util as _ilu
@@ -74,6 +74,28 @@ def log(msg):
     line = f"{__import__('datetime').datetime.now():%F %T} {msg}"
     print(line, flush=True)
     with open(LOGS, "a") as f: f.write(line + "\n")
+
+def _messaging_host():
+    # Desktop-owned cron (home/hermes-scripts/README.md, "Host rule"; NixOS
+    # option services.hermes.role in modules/system/hermes-role.nix): on a
+    # compute host the local wt/ queue is empty mid-batch, so running there
+    # would launch rival rounds / act on the wrong board. Refuse, create
+    # nothing. The /etc/hermes-role marker wins; the hostname check is only
+    # a fallback for a host that has not rebuilt since the marker landed.
+    # Log best-effort: a fresh host may lack the log dir.
+    try:
+        role = open("/etc/hermes-role").read().strip()
+    except OSError:
+        role = ""
+    host = socket.gethostname()
+    allowed = (role == "messaging") if role else (host == "nixos-desktop")
+    if not allowed:
+        try:
+            log(f"refusing to run on {host} (role={role or 'unknown'}): desktop-owned cron must not run on a compute host")
+        except OSError:
+            pass
+        return False
+    return True
 
 def run(cmd, **kw):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=180, **kw)
@@ -184,6 +206,8 @@ def local_fix_rows(db):
     return db_rows(db, "SELECT id,title,status,idempotency_key,body,assignee,priority,workspace_kind,branch_name,workspace_path FROM tasks WHERE idempotency_key LIKE 'fix|%' AND status!='archived'")
 
 def main():
+    if not _messaging_host():
+        return
     if not os.path.isdir(REPO):
         log(f"FATAL canonical repo missing at {REPO}")
         print(f"balancer fatal: canonical repo missing at {REPO}")
