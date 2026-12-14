@@ -86,6 +86,9 @@ let
     fi
 
     echo "tailscale-join: joining the tailnet with $how"
+    # No --ssh: this host uses its own sshd with the fleet's keys. Tailscale
+    # SSH would intercept :22 and demand an `ssh` block in the tailnet policy,
+    # which is a second, independent authorisation surface for no gain here.
     # --advertise-exit-node repeats services.tailscale.extraSetFlags:
     # `tailscale up` rewrites the whole pref set, and dropping the flag here
     # would silently take the host out of its exit-node role.
@@ -94,7 +97,6 @@ let
       --hostname=nixos-server \
       --advertise-tags=tag:server \
       --advertise-exit-node \
-      --ssh \
       --accept-dns=false
 
     touch "$STATE_DIRECTORY/done"

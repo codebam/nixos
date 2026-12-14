@@ -10,6 +10,20 @@
   ...
 }:
 {
+  # Boards are not declarative: Hermes keeps them in its own DB, so a fresh
+  # ephemeral host has no `viewport` board and nothing can be sent to it.
+  # Create it on first boot; `|| true` keeps the unit idempotent, since the
+  # board exists on every boot after the one that created it.
+  systemd.user.services.kanban-board-bootstrap = {
+    Unit.Description = "Create the viewport Kanban board if missing";
+    Service = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.bash}/bin/bash -lc '${config.home.homeDirectory}/.local/bin/hermes kanban boards create viewport --name Viewport --default-workdir ${config.home.homeDirectory}/Documents/git/Viewport || true'";
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
   home = {
     username = "codebam";
     homeDirectory = "/home/codebam";

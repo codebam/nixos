@@ -62,6 +62,20 @@ let
     museEmberFixPlugin
     kanbanAssigneeGuardPlugin
   ];
+  # Viewport cron fleet scripts: declarative copies in home/hermes-scripts/,
+  # symlinked into ~/.hermes/scripts by hermesAgentSetup below (same ln -sfn
+  # pattern as the plugins) so every host (desktop + ephemeral server) gets
+  # them from the flake instead of an imperative rsync. Cron entries
+  # themselves stay runtime state -- see home/hermes-scripts/README.md.
+  hermesCronScripts = [
+    "fix-balancer.py"
+    "nightly-cycle.py"
+    "nightly-merge-watch.py"
+    "autonomy-watch.py"
+    "disk-guard.py"
+    "worker-fallback.py"
+    "model-policy.py"
+  ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
   viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
@@ -1269,6 +1283,7 @@ in
               "${hermesHome}/logs"
               "${hermesHome}/memories"
               "${hermesHome}/plugins"
+              "${hermesHome}/scripts"
             ]
           }
           run ${pkgs.coreutils}/bin/chmod 0700 ${lib.escapeShellArg hermesHome}
@@ -1289,6 +1304,9 @@ in
           ${lib.concatMapStringsSep "\n" (plugin: ''
             run ${pkgs.coreutils}/bin/ln -sfn ${lib.escapeShellArg "${plugin}"} ${lib.escapeShellArg "${hermesHome}/plugins/nix-managed-${lib.getName plugin}"}
           '') declarativePlugins}
+          ${lib.concatMapStringsSep "\n" (name: ''
+            run ${pkgs.coreutils}/bin/ln -sfn ${lib.escapeShellArg "${./hermes-scripts}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
+          '') hermesCronScripts}
         ''
       );
 
