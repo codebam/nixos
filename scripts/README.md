@@ -63,4 +63,25 @@ round-N analysis runs that fan out one Kanban card per bundle.
 - Large bundles are not a bug: a finding that names files from several areas
   forces all of them into one component. The manifest lists those "glue"
   findings so the corpus can be split per file instead.
+- Every bundle carries a `verification` tag (`route`, `standard_gate_covers`,
+  `tags`, and a per-path `gate`/`note`) computed from its files, because the
+  standard gate — `cargo test --workspace` in `nix develop .#rust` — never
+  compiles some of them:
+
+  | tag | route | explicit verification path |
+  | --- | --- | --- |
+  | `cef` (`crates/viewport-shell-cef/`) | desktop | `nix build .#viewport-shell-cef` (the flake package sets `CEF_PATH`; the crate is workspace-excluded) |
+  | `servo-embedded` (`crates/viewport-shell-servo/`) | desktop | by hand on the desktop only — building it builds Servo from source (hours); exempt from the batch gate, report unverified if not run |
+  | `servoshell` (`crates/viewport-shell-servoshell/`) | targeted | `cargo test -p viewport-shell-servoshell` in `.#rust` (a workspace member that links no engine; live behaviour needs `.#servoshell`) |
+  | `wpe` (`crates/viewport-web/src/wpe.rs`, `webkit.rs`, `lib.rs`, `build.rs`, `shim/`) | wpe | `nix develop .#wpe --command cargo test -p viewport-web --features wpe` (hours-long uncached `wpewebkit` build) |
+  | `viewport-web` (the rest of `crates/viewport-web/`) | targeted | `cargo test -p viewport-web` in `.#rust` (default features; proves nothing about `wpe`) |
+  | `aur-srcinfo` (`packaging/aur/`) | desktop | regenerate with `makepkg --printsrcinfo > .SRCINFO` on Arch/in the packaging container; never hand-edit `.SRCINFO` |
+
+  A bundle's route is the strictest among its files, so one excluded-crate
+  finding makes the whole component desktop/wpe instead of standard. Card
+  creators must copy the tag into the card body and must not report the
+  standard gate as passing for a `desktop`/`wpe` bundle. Recompute the tag
+  with `verification_for(files)` after carving findings out of a bundle or
+  chunking it into sequential cards — the surviving files decide, not the
+  parent bundle.
 
