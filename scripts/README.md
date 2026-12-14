@@ -38,3 +38,29 @@ when another process already holds it.
 It is not built standalone: stream-display.sh compiles it into its private
 workdir with gcc -O2 -shared -fPIC. Set KMS_DROPMASTER_DEBUG=1 to log each drop
 to stderr.
+
+## bundle-findings.py
+
+Turns a review-finding corpus into fix bundles that share no file, for the
+round-N analysis runs that fan out one Kanban card per bundle.
+
+    ./scripts/bundle-findings.py findings.json \
+        -o bundles.json -m manifest.md --repo ~/Documents/git/Viewport
+
+- `findings.json` is the durable input (a flat list of findings, or a list of
+  bundles from an older layout); `bundles.json` and `manifest.md` are generated
+  and must not be hand-edited.
+- Clustering is union-find over *every* file each finding names. Keying only on
+  the primary file — what the first pass did — left 38 files in two or more
+  bundles, so two branches edited the same file and only met at merge time.
+- Exits non-zero if any file is still shared, if a finding is lost, or if a
+  `files` entry is not a plain path (`foo.rs:12-34` is a location, not a path).
+- `--check` regenerates in memory and fails when `bundles.json` or
+  `manifest.md` on disk is stale; run it after touching the corpus.
+- `--repo` warns about referenced files that do not exist in the checkout.
+- `--emit-findings PATH` writes the flattened corpus, which is how a corpus is
+  produced from an older bundles.json.
+- Large bundles are not a bug: a finding that names files from several areas
+  forces all of them into one component. The manifest lists those "glue"
+  findings so the corpus can be split per file instead.
+
