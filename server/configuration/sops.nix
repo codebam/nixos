@@ -66,15 +66,11 @@ in
       # tunnel at all (server/configuration/cloudflared.nix is gone). A batch
       # host cannot receive chat messages; it is steered by card comments only.
       tavily-api-key = agentSecret;
-      # Same source as the desktop: the sops-backed `pass` store, so the
-      # dashboard password can be read with `pass show hermes.codebam.ca`.
-      # secrets/passwords.enc.yaml carries the hetzner-server-pq recipient, so
-      # sops-install-secrets decrypts it cleanly on first boot for the tailnet
-      # Webapp listener (https://nixos-server.tail7d7a2.ts.net/hermes).
-      hermes-webapp-password = agentSecret // {
-        sopsFile = ../../secrets/passwords.enc.yaml;
-        key = "hermes.codebam.ca";
-      };
+      # Mounted from secrets/secrets.yaml (not passwords.enc.yaml, which
+      # excludes ephemeral hosts) so the tailnet Webapp listener
+      # (https://nixos-server.tail7d7a2.ts.net/hermes) satisfies Hermes's auth
+      # gate without widening the operator's `pass` store.
+      hermes-webapp-password = agentSecret;
       hermes-webapp-secret = agentSecret;
 
       # Ephemeral provisioning (server/configuration/tailscale.nix and
