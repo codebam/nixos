@@ -645,13 +645,12 @@ in
     model = {
       base_url = "";
       # Ember-first policy: manager + specialists default to
-      # muse-ember-1.1-free; DeepSeek is the chain entry on
+      # DeepSeek V4.1 Flash is the only chain entry on
       # rate-limit/overload/connection errors. Per-task pins win.
       default = "meta/muse-ember-1.1:free";
       provider = "openrouter";
     };
     fallback_providers = [
-      { provider = "opencode-go"; model = "muse-ember-1.1-free"; }
       { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
     ];
     # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
@@ -753,11 +752,11 @@ in
       backends.model_map.options = [
         {
           name = "quick";
-          description = "Fast everyday worker: Muse Ember 1.1 Free on OpenRouter pinned to Google (Vertex), falling back to Ember on OpenCode Go.";
+          description = "Fast everyday worker: Muse Ember 1.1 Free on OpenRouter pinned to Google (Vertex), falling back to DeepSeek V4.1 Flash.";
           provider = "openrouter";
           model = "meta/muse-ember-1.1:free";
           fallback_providers = [
-            { provider = "opencode-go"; model = "muse-ember-1.1-free"; }
+            { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
           ];
         }
         {
@@ -964,7 +963,6 @@ in
           };
         };
         fallback_providers = [
-          { provider = "opencode-go"; model = "muse-ember-1.1-free"; }
           { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
         ];
         plugins.enabled = [ "muse-ember-fix" ];
