@@ -48,13 +48,18 @@ in
       // (
         if biosBoot then
           {
-            # No Secure Boot and no ESP: GRUB stage1 goes in the MBR of the
-            # disk the hypervisor attaches first.
+            # Hybrid: GRUB is installed for BIOS (core image in the GPT
+            # bios_grub partition) AND for UEFI (removable-path binary on the
+            # ESP). Shared instances boot SeaBIOS, dedicated instances boot
+            # UEFI from the same snapshot; an MBR-only disk drops a ccx* box
+            # to the UEFI shell. No Secure Boot anywhere in this fleet.
             grub = {
               enable = true;
               device = "/dev/sda";
-              efiSupport = false;
+              efiSupport = true;
+              efiInstallAsRemovable = true;
             };
+            efi.canTouchEfiVariables = false;
           }
         else
           {
@@ -89,7 +94,11 @@ in
         autoResize = lib.mkDefault true;
       };
     }
-    // lib.optionalAttrs (!biosBoot) {
+    // {
+      # Present in both layouts: the hybrid GPT disk (server/configuration/
+      # disko.nix) always carries an ESP, and the UEFI qcow2 variants did
+      # already. BIOS boots do not need it mounted, but GRUB's UEFI install
+      # does, and mounting it is harmless under SeaBIOS.
       "/boot" = {
         device = lib.mkDefault "/dev/disk/by-label/ESP";
         fsType = lib.mkDefault "vfat";

@@ -5,29 +5,34 @@
 # snapshot is built by installing NixOS onto a throwaway server and running
 # `hcloud server create-image` on it.
 #
-# Three properties are deliberate:
+# The layout is deliberately HYBRID: it must boot under both firmwares this
+# account offers.
 #
-# 1. MBR + GRUB, not GPT + systemd-boot. Every Hetzner Cloud server starts
-#    under SeaBIOS and the API has no UEFI/BIOS switch, so the disk has to be
-#    bootable without firmware help. Under BIOS there is no ESP, and no
-#    bios_grub partition is needed either (that one is a GPT device): GRUB
-#    stage1 lives in the MBR and core.img in the 1 MiB left free before
-#    partition 1.
-# 2. `end = "100%"`, not a fixed size. The layout is created on whatever disk
-#    the install runs on (40 GB cpx11 bootstrap), and the partition is sized to
-#    that disk. A snapshot restored onto a 600 GB ccx53 disk is grown on first
-#    boot by boot.growPartition (`growpart` handles msdos) plus
-#    fileSystems."/".autoResize -- both already set in boot.nix.
+#   - Shared instances (cpx*) start under SeaBIOS. MBR alone would do.
+#   - Dedicated instances (ccx*) start under UEFI, and an MBR/GRUB-i386-pc
+#     disk is invisible to it: the console drops to the "UEFI Interactive
+#     Shell" with no boot option. That cost a ccx43 build on 2026-12-14.
+#
+# So the disk is GPT with a 1 MiB `bios_grub` partition (where GRUB puts its
+# core image for BIOS), a 512 MiB ESP mounted at /boot (where GRUB puts its
+# EFI binary), and an ext4 root labelled `nixos` filling the rest.
+# boot.nix installs GRUB for both: device = /dev/sda plus efiSupport with
+# efiInstallAsRemovable, which writes \EFI\BOOT\BOOTX64.EFI so no NVRAM entry
+# is needed on hypervisors that reset it.
+#
+# Two other properties are deliberate:
+#
+# 2. `size = "100%"`, not a fixed size. The layout is created on whatever disk
+#    the install runs on (40 GB cpx11 bootstrap); a snapshot restored onto a
+#    600 GB ccx53 disk is grown on first boot by boot.growPartition (`growpart`
+#    handles GPT) plus fileSystems."/".autoResize -- both already set.
 # 3. `disko.enableConfig = false`, so disko only partitions and mounts; the
-#    installed system keeps boot.nix's single mount contract
-#    (`/dev/disk/by-label/nixos`). The label below is what makes that work, and
-#    it is the same label the qcow2 image variants write, so the two
-#    provisioning paths cannot drift apart.
+#    installed system keeps boot.nix's mount contract
+#    (`/dev/disk/by-label/nixos` and `/dev/disk/by-label/ESP`). The labels
+#    below are what make that work, and they match the qcow2 image variants, so
+#    the two provisioning paths cannot drift apart.
 { lib, ... }:
 {
-  # The boot mode follows from the layout: BIOS/GRUB is the only thing SeaBIOS
-  # can start. mkDefault, so an image module is still free to override it --
-  # image.modules.netcup pins "uefi" for its GPT/systemd-boot qcow2.
   image.bootMode = lib.mkDefault "bios";
 
   disko.enableConfig = false;
@@ -39,21 +44,35 @@
     device = "/dev/sda";
     type = "disk";
     content = {
-      # `table` with `format = "msdos"` is the only MS-DOS-label path in this
-      # disko version (the `gpt` type cannot emit msdos), and upstream marks it
-      # legacy. Used knowingly: GPT would force an EF02 bios_grub partition to
-      # boot here, and Hetzner's own images are MBR.
-      type = "table";
-      format = "msdos";
-      partitions = [
-        {
+      type = "gpt";
+      partitions = {
+        # EF02: 1 MiB, unformatted, where GRUB's BIOS core image lives. Wasted
+        # 1 MiB on UEFI-only hosts, load-bearing on SeaBIOS hosts.
+        bios = {
+          size = "1M";
+          type = "EF02";
+        };
+        esp = {
+          size = "512M";
+          type = "EF00";
+          content = {
+            type = "filesystem";
+            format = "vfat";
+            mountpoint = "/boot";
+            mountOptions = [
+              "fmask=0077"
+              "dmask=0077"
+            ];
+            # boot.nix mounts /boot by label, same as the qcow2 variants.
+            extraArgs = [
+              "-n"
+              "ESP"
+            ];
+          };
+        };
+        root = {
           name = "root";
-          part-type = "primary";
-          start = "1M";
-          end = "100%";
-          # Without the boot flag some version of SeaBIOS refuses the disk,
-          # even though GRUB is in the MBR either way.
-          bootable = true;
+          size = "100%";
           content = {
             type = "filesystem";
             format = "ext4";
@@ -66,8 +85,8 @@
             ];
             mountpoint = "/";
           };
-        }
-      ];
+        };
+      };
     };
   };
 }
