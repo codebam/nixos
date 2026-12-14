@@ -916,7 +916,7 @@ in
     let
       specialistBaseConfig = {
         agent.reasoning_effort = "high";
-        agent.coding_instructions = workerPolicy;
+        agent.coding_instructions = workerPolicy + delegationPolicy;
         agent.skills.creation_nudge_interval = 5;
         skills.curator.consolidate = true;
         skills.curator.interval_hours = 24;
