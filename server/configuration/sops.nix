@@ -66,12 +66,6 @@ in
       # tunnel at all (server/configuration/cloudflared.nix is gone). A batch
       # host cannot receive chat messages; it is steered by card comments only.
       tavily-api-key = agentSecret;
-      # Same source as the desktop: the sops-backed `pass` store, so the
-      # dashboard password can be read with `pass show hermes.codebam.ca`.
-      hermes-webapp-password = agentSecret // {
-        sopsFile = ../../secrets/passwords.enc.yaml;
-        key = "hermes.codebam.ca";
-      };
       hermes-webapp-secret = agentSecret;
 
       # Ephemeral provisioning (server/configuration/tailscale.nix and
@@ -130,9 +124,14 @@ in
           # No TELEGRAM_BOT_TOKEN here by design (see secrets above):
           # Telegram polling is desktop-only, so this gateway can never
           # take webhook/polling delivery.
-          HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
-          HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
-          HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}
+          # No dashboard basic-auth here: this host routes no dashboard (no
+          # cloudflared tunnel, role=compute) and must not depend on the
+          # operator's `pass` store. Declaring hermes-webapp-password against
+          # passwords.enc.yaml made sops-install-secrets fail at boot --
+          # "Error getting data key: 0 successful groups required, got 0" --
+          # because that file's data key has no recipient for this host's
+          # ephemeral age key, so /run/secrets never appeared and tailscale-join
+          # had no OAuth client, stranding the box with :22 closed.
         '';
         owner = "codebam";
         group = "users";
