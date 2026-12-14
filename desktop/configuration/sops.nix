@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, lib, ... }:
 
 {
   sops = {
@@ -214,12 +214,21 @@
         mode = "0400";
       };
       searx-secret = { };
-      hermes-webapp-password = { };
+      # Lives in passwords.enc.yaml (the sops-backed `pass` store) so the
+      # operator can retrieve it with `pass show hermes.codebam.ca`; the
+      # cookie-signing secret below stays in secrets.yaml.
+      hermes-webapp-password = {
+        sopsFile = ../../secrets/passwords.enc.yaml;
+        key = "hermes.codebam.ca";
+      };
       hermes-webapp-secret = { };
     };
 
-    # Assembled .env for Hermes CLI on the desktop (home/hermes.nix). No
-    # Telegram token here: the Telegram bot gateway runs on nixos-server.
+    # Assembled .env for Hermes CLI on the desktop (home/hermes.nix).
+    # Telegram long polling runs HERE: nixos-desktop is the durable
+    # merge/cron/Telegram host. The ephemeral nixos-server mounts no bot
+    # token and runs no cloudflared tunnel, so it can never steal delivery
+    # (or launch rival crons) mid-batch.
     # Only the first OpenCode Go subscription is exported: Hermes would seed
     # OPENCODE_GO_API_KEY_2 as a second pool credential, and that subscription
     # has ended. The secret stays mounted for dsh's explicit selection.
@@ -235,6 +244,9 @@
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+          ${lib.optionalString (
+            config.services.hermes.role == "messaging"
+          ) "TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}\n"}
           HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
           HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}

@@ -55,14 +55,24 @@ in
       email-api-key = agentSecret;
       google-calendar-oauth = agentSecret;
       quflip-api-key = agentSecret;
-      qwen-bot-telegram-key = agentSecret;
+      # Telegram is deliberately NOT mounted here. The ephemeral host must
+      # never take Telegram delivery or run the desktop-owned cron fleet
+      # (fix-balancer, nightly-cycle, nightly-merge-watch, autonomy-watch):
+      # it is short-lived compute, and from a fresh checkout its local wt/
+      # queue looks empty, so those crons would launch rival analysis rounds
+      # on shared API quota and bump the flake pin mid-batch. Telegram long
+      # polling lives on nixos-desktop only (home/hermes.nix +
+      # desktop/configuration/sops.nix), and this host runs no cloudflared
+      # tunnel at all (server/configuration/cloudflared.nix is gone). A batch
+      # host cannot receive chat messages; it is steered by card comments only.
       tavily-api-key = agentSecret;
-      hermes-webapp-password = agentSecret;
+      # Same source as the desktop: the sops-backed `pass` store, so the
+      # dashboard password can be read with `pass show hermes.codebam.ca`.
+      hermes-webapp-password = agentSecret // {
+        sopsFile = ../../secrets/passwords.enc.yaml;
+        key = "hermes.codebam.ca";
+      };
       hermes-webapp-secret = agentSecret;
-      telegram-webhook-secret = agentSecret;
-      # Server cloudflared tunnel credentials (server/configuration/cloudflared.nix),
-      # a separate locally-managed tunnel from the desktop hermes-telegram tunnel.
-      cloudflared-tunnel-credentials-server = { };
 
       # Ephemeral provisioning (server/configuration/tailscale.nix and
       # docs/hetzner-ephemeral-server.md):
@@ -117,8 +127,9 @@ in
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
-          TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}
-          TELEGRAM_WEBHOOK_SECRET=${config.sops.placeholder.telegram-webhook-secret}
+          # No TELEGRAM_BOT_TOKEN here by design (see secrets above):
+          # Telegram polling is desktop-only, so this gateway can never
+          # take webhook/polling delivery.
           HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
           HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}
