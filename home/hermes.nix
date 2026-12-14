@@ -95,6 +95,9 @@ let
     targets refilled the disk to 98% once already; the merge train
     re-gates on main anyway, so a shared-target worker gate is
     advisory only.
+    NEVER run `cargo clean` (full or -p) against the shared target
+    and never touch source mtimes to force rebuilds: that nukes the
+    shared artifacts every other gate is waiting on.
     Commit gates: commit with `git commit --no-verify`. Do not run the repo's
     pre-commit hook, whole-repo formatters, or repo-wide linters.
   '';
