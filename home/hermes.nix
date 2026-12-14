@@ -665,7 +665,6 @@ in
         "memory"
         "session_search"
         "skills_hub"
-        "delegation"
       ];
     };
     skills = {
@@ -715,7 +714,15 @@ in
     delegation = {
       backend = "model_map";
       max_concurrent_children = 8;
+      backends.profile_routes.profiles = [
+        { name = "steward"; description = "Viewport/Kanban coding worker; owns worktrees, gates, and merge-conflict resolution."; }
+        { name = "scout"; description = "Read-only repo/PR/feed triage; emits ready-to-run prompts, never mutates remote state."; }
+        { name = "archiver"; description = "URL/text ingestion into notes; browserless research and concise summaries."; }
+        { name = "watcher"; description = "Sandboxed browser/computer-use for web targets without APIs; text-first extraction."; }
+        { name = "sandbox"; description = "Bubblewrap-confined general session for untrusted or exploratory runs."; }
+      ];
       backends.model_map.options = [
+
         {
           name = "muse-ember-1.1-free";
           description = "OpenCode Go Muse Ember 1.1 Free — high-throughput free coding and audit swarm worker.";
@@ -726,7 +733,7 @@ in
           name = "deepseek-v4.1-flash";
           description = "OpenCode Go DeepSeek V4.1 Flash — fast coding and analysis worker.";
           provider = "opencode-go";
-          model = "muse-ember-1.1-free";
+          model = "deepseek-v4.1-flash";
         }
         {
           name = "glm-5.3";
