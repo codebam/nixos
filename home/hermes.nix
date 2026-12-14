@@ -1286,7 +1286,8 @@ in
       );
 
       # Hermes user plugins are opt-in: ensure "bubblewrap",
-      # "advanced-delegation", "muse-ember-fix", and the bundled "kanban"
+      # "advanced-delegation", "muse-ember-fix", "kanban-assignee-guard",
+      # and the bundled "kanban"
       # dashboard plugin are listed in plugins.enabled (and drop the
       # retired custom "bwrap" plugin) after hermesAgentSetup merges
       # config.yaml without clobbering other user-enabled plugins. Also prune
@@ -1301,6 +1302,7 @@ in
                 | if any_c(. == "bubblewrap") then . else . + ["bubblewrap"] end
                 | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end
                 | if any_c(. == "muse-ember-fix") then . else . + ["muse-ember-fix"] end
+                | if any_c(. == "kanban-assignee-guard") then . else . + ["kanban-assignee-guard"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
