@@ -24,15 +24,16 @@ _:
         ];
         sshUser = "codebam";
         sshKey = "/home/codebam/.ssh/id_mldsa44_ed25519";
-        publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSU1ERW01MlpxOFAyaEFUV0RJVk1RMHErOER5QnNDcGlSMXo1bHliRHh4MFk=";
+        publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUdtQTJoSm1CQ2J5VDBDbzNqMFR2OTIvSDQ5NmlqWFM1eXRYVHJJQy9WR24=";
       }
     ];
   };
 
-  # Ephemeral root wipes /root/.ssh/known_hosts at boot; pin nixos-server's
-  # host key system-wide so nix-daemon's non-interactive SSH always trusts it.
+  # Ephemeral root wipes /root/.ssh/known_hosts at boot; pin the current
+  # nixos-server snapshot's host key system-wide so SSH and nix-daemon trust
+  # every instance restored from it without host-key mismatch errors.
   programs.ssh.knownHosts."nixos-server.tail7d7a2.ts.net" = {
     extraHostNames = [ "nixos-server" ];
-    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMDEm52Zq8P2hATWDIVMQ0q+8DyBsCpiR1z5lybDxx0Y";
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGmA2hJmBCbyT0Co3j0Tv92/H496ijXS5ytXTrIC/VGn";
   };
 }

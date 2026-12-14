@@ -57,16 +57,12 @@ in
     # address is now minted per Hetzner provision.
     hosts = {
       "100.101.46.50" = [ "nixos-desktop.tail7d7a2.ts.net" ];
-      # nixos-server is now created from the `nixos-server` snapshot, which
-      # carries the host's Tailscale state, so it rejoins as the SAME tailnet
-      # device with the SAME IPv4 on every provision (verified 2026-12-14: a
-      # recreate came back on the same address again). That makes pinning it safe
-      # and keeps `ssh nixos-server` working while IVPN hijacks the resolver.
+      # nixos-server is deliberately NOT pinned here: snapshots are scrubbed of
+      # /var/lib/tailscale before create-image, so every restored instance mints
+      # a fresh ephemeral tailnet IP. Pinning a stale address breaks `ssh
+      # nixos-server` by routing to a dead IP; MagicDNS resolves the live node
+      # when IVPN is off, and `tailscale status` gives the current IP otherwise.
       # The old Netcup box keeps its own name; it is being retired.
-      "100.65.247.12" = [
-        "nixos-server"
-        "nixos-server.tail7d7a2.ts.net"
-      ];
       "100.122.189.88" = [
         "nixos-legacy-server"
         "nixos-legacy-server.tail7d7a2.ts.net"
