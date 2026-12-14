@@ -414,7 +414,7 @@ The installed system has no public SSH, so the check happens over the tailnet:
 ```sh
 # on the desktop
 tailscale status | grep nixos-server
-ssh nixos-server 'systemctl status tailscale-join --no-pager; df -h /'
+ssh nixos-server bash -lc 'systemctl status tailscale-join --no-pager; df -h /'
 ```
 
 A good first boot: `tailscale-join` active (exited), the node listed as
@@ -431,8 +431,7 @@ answers YES for `wheel` from any session, so `ssh -t` is only there to keep the
 prompts and output on your terminal.
 
 ```sh
-ssh -t nixos-server 'run0 systemctl stop tailscaled tailscale-join; \
-  run0 rm -rf /var/lib/tailscale /var/lib/tailscale-join'
+ssh -t nixos-server bash -lc 'run0 systemctl stop tailscaled tailscale-join; run0 rm -rf /var/lib/tailscale /var/lib/tailscale-join'
 ```
 
 - `/var/lib/tailscale` is this instance's node identity — snapshotted, the next
@@ -656,6 +655,78 @@ merge train. Its timer exists only on the desktop (`nixos-desktop`), and
 the ephemeral host syncs finished branches to the desktop and never merges
 or pushes `main`.
 
+## 6b. Deploying a change over SSH (the login shell is Nushell)
+
+`codebam`'s login shell is `pkgs.nushell` (`server/configuration/users.nix:29`,
+inherited from `modules/users/default.nix`), so sshd never runs a POSIX shell
+on this host: a command sent over ssh is executed as `nu -c '<command>'`.
+Nushell is a different language, not a POSIX shell — `&&` and `2>&1` are parse
+errors, other POSIX tokens are merely passed through as literal arguments, and
+`$(…)`, `VAR=x cmd` and heredocs do not exist. A one-liner that works locally
+can therefore fail before it starts when it is sent here.
+
+The deploy itself is safe, because nixos-rebuild does not hand a bare command
+to the login shell: `nixos-rebuild-ng` sends each remote argv as
+`/bin/sh -c '<script>' sh <argv…>` (`nixos_rebuild/elevate.py`,
+`_remote_env_shell_argv` and `Run0Elevator.wrap_remote`), so Nushell only
+parses one external `/bin/sh` call and the POSIX parsing happens inside it.
+The full string it sends for `switch` is:
+
+```text
+/bin/sh -c 'exec systemd-run --uid=0 --pipe --quiet --wait --collect --service-type=exec --send-sighup --setenv=PATH="${PATH-}" -- "$@"' sh /nix/store/…-nixos-system-nixos-server/bin/switch-to-configuration switch
+```
+
+Copy-paste, from the desktop (the desktop builds; `--target-host` copies the
+closure over the ssh store, and the server only activates it):
+
+```sh
+cd /etc/nixos
+nixos-rebuild switch --flake .#nixos-server \
+  --target-host codebam@nixos-server --elevate=run0
+```
+
+- `--elevate=run0`, with `=`. `--elevate` takes a *value* (`none`, `sudo`,
+  `run0`), not a command. The space form parses too, but it swallows the next
+  word: `nixos-rebuild --elevate switch …` dies with
+  `invalid choice: 'switch'` because the action became the elevator. `=` is
+  the spelling that cannot be misread.
+- No password and no `sudo`: `sudo` is disabled on the server, and its polkit
+  rule returns YES for `wheel` from any session
+  (`server/configuration/security.nix`), which is what lets `systemd-run
+  --uid=0` succeed inside a non-TTY ssh session.
+- sshd listens on the tailnet only; nothing here reopens `:22` publicly
+  ([4b.6](#4b6-no-public-22-anywhere)).
+
+### One-shot commands after `ssh nixos-server`
+
+Wrap anything with a redirect, a pipe, `&&` or a command substitution in
+`bash -lc`, single-quoted so the local shell passes it through verbatim. The
+wrapper also loads the login profile, which is what puts `systemctl` on PATH:
+
+```sh
+ssh nixos-server bash -lc 'systemctl status tailscale-join --no-pager; df -h / 2>&1'
+ssh -t nixos-server bash -lc 'run0 systemctl stop tailscaled tailscale-join'
+```
+
+Over a real sshd with a Nushell login shell the two spellings differ at parse
+time:
+
+```console
+$ ssh nixos-server 'echo one && echo two'
+Error: nu::parser::shell_andand
+  x The '&&' operator is not supported in Nushell
+$ ssh nixos-server bash -lc 'echo one && echo two'
+one
+two
+```
+
+A single command with no shell syntax needs no wrapper (`ssh nixos-server
+systemctl is-active sshd` works). At an interactive prompt you are already in
+Nushell: use `;` instead of `&&`, `out+err>` instead of `2>&1`, and `(cmd)`
+instead of `$(cmd)`. The one thing the wrapper cannot carry is a single quote
+inside the remote command — put that in a script on the host and run
+`ssh nixos-server bash /path/to/script`.
+
 ## 7. Destroy, and what it costs to forget
 
 ```sh
@@ -761,6 +832,15 @@ Consequences worth knowing:
 - **The enrolled age key**, with `SOPS_AGE_KEY_FILE` pointed at it and nothing
   else: `sops -d --extract '["hcloud-token"]' secrets/secrets.yaml` exits 0, so
   the snapshot's identity can decrypt the whole file on its own.
+- **The deploy string against a Nushell login shell** (section 6b): sshd on
+  this host runs `codebam`'s `nu` for every remote command — `ssh <host> 'echo
+  one && echo two'` fails with `nu::parser::shell_andand` and
+  `ssh <host> 'df -h / 2>&1'` with `nu::parser::shell_outerr`, while the same
+  lines under `bash -lc` run. The remote argv `nixos-rebuild-ng` builds for
+  `switch` was read out of `nixos_rebuild/elevate.py` and executed under
+  `nu -c` (exactly how sshd invokes the login shell): the `/bin/sh -c` wrapper
+  delivered the activation command unchanged. Not exercised: a `switch`
+  against a live `nixos-server` — no server is provisioned.
 
 ## What was not verified
 
