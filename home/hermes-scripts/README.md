@@ -16,7 +16,6 @@ the flake — no imperative rsync of script files.
 | `disk-guard.py` | `disk-guard` | every 10m | telegram | Reclaim build state when root usage exceeds 92% |
 | `worker-fallback.py` | `worker-fallback` | every 5m | telegram | Step rate-limited kanban cards down the model fallback chain; trip the exhaustion flag |
 | `model-policy.py` | — (imported) | — | — | Shared Ember/DeepSeek policy helpers loaded by the scripts above |
-| `kanban-survival.py` | — (runbook, §7) | — | — | Export/import unfinished `viewport` cards across ephemeral-host teardown (see below) |
 
 ## Host rule: desktop owns scheduling + Telegram
 
@@ -58,7 +57,7 @@ nixos-desktop.
   for other tooling, but these scripts do not use it).
 - Board slug: `viewport` on every host (local board DB at
   `~/.hermes/kanban/boards/viewport/kanban.db`). The legacy desktop
-  per-host board is drained/archived and is not read by
+  `viewport-desktop` board is drained/archived and is not read by
   these scripts.
 - Model-fallback flag: `~/.hermes/cache/scratch/model-fallback.state`
   is per-host runtime state with a 6h TTL. A fresh host correctly
@@ -87,53 +86,3 @@ Plus: the `viewport` kanban board created on the host, the repo
 checkout at the canonical path above, and no tripped
 model-fallback flag in the image. See section 6a of
 `docs/hetzner-ephemeral-server.md` for the full provisioning context.
-
-## Kanban survival: unfinished cards across host teardown
-
-`kanban-survival.py` is **not** a cron entry. It is the explicit,
-runbook-driven round trip that keeps unfinished cards when the ephemeral
-compute host is destroyed (§7 of the runbook calls export before teardown;
-there is deliberately no `ExecStop` hook that could fail silently). The
-desktop's `viewport` board is the long-lived source of truth; the compute
-host only ever exports, the desktop only ever imports (enforced via
-`/etc/hermes-role` when the marker is present; `--force` overrides).
-
-Decisions, and why:
-
-- **Format**: `hermes kanban boards export|import` exists upstream but is
-  whole-board only — import always lands as a *new* board (slug
-  auto-suffixed on collision), never merges into the existing desktop
-  `viewport`, so re-importing would mint `viewport-2` instead of being a
-  no-op, and it ships `kanban.db` as the interchange. So this script dumps
-  a JSON envelope (`format: hermes-kanban-unfinished`, v1) of the portable
-  `tasks` columns (id, title, body, assignee, status, priority, parents,
-  idempotency_key, created_at, and the other portable dispatch fields) plus
-  the `task_links` edges. Export reads a consistent snapshot via SQLite's
-  backup API (the live DB is WAL) and writes atomically; no SQLite file is
-  the interchange format. Comments, events, runs, logs and attachments do
-  not travel — the card and its dependency graph do.
-- **Idempotence**: import is keyed by task id. An existing card is skipped,
-  never overwritten, and a card already `done`/`archived` on the desktop is
-  never reopened; a live card with the same `idempotency_key` under a
-  different id is skipped too. Re-importing the same file twice is a no-op
-  (asserted by `test-kanban-survival.py`).
-- **Status mapping**: `running` on the compute host becomes `ready` after
-  import — the worker process is gone with the host. `todo` behind parents
-  that survive stays `todo`; `todo` whose listed parents are all terminal
-  or absent (finished on the source, hence not exported) becomes `ready`;
-  `ready` with a surviving unfinished parent is demoted to `todo`.
-  `blocked`/`review`/`scheduled`/`triage` keep their status. Terminal
-  statuses in the file are refused (skipped), never imported.
-- **Machine-local state** never travels: claims, PIDs, heartbeats, session
-  ids, project links and workspace paths are dropped. `dir`/`worktree`
-  cards that would be dispatchable on the desktop are parked in `triage`
-  (mirroring upstream board import) until a human repoints their workspace;
-  their assignee, body and parents are preserved.
-- **Transfer**: over the tailnet with `scp`, never through git (the export
-  contains full card bodies). Import runs on the desktop against its
-  existing `viewport` board; the script refuses a DB without the
-  `tasks`/`task_links` schema rather than inventing one.
-
-Test: `python3 home/hermes-scripts/test-kanban-survival.py` (synthetic
-done/ready/blocked/scheduled/running/worktree cards plus a parent edge;
-also run against a snapshot of the real board schema during development).

@@ -18,8 +18,8 @@ CHAIN = [
     ("meta/muse-ember-1.1:free", "openrouter"),
     ("deepseek-v4.1-flash", "opencode-go"),
 ]
-# Canonical board slug on every host; the legacy per-host board is
-# drained/archived and no longer scanned.
+# Canonical board slug on every host; the legacy `viewport-desktop`
+# board is drained/archived and no longer scanned.
 BOARDS = [
     os.path.expanduser("~/.hermes/kanban/boards/viewport/kanban.db"),
 ]

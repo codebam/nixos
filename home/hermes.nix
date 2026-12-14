@@ -1036,8 +1036,12 @@ in
       Environment=CARGO_BUILD_JOBS=${if isServer then "12" else "2"}
       # Shared cargo target dir across all worktrees: one dep cache instead
       # of a copy per worktree (which filled the server disk on 2026-12-13).
-      # Cargo serializes concurrent builds on a file lock - safe, just
-      # queued. Path is host-local (each host keeps its own cache).
+      # Cargo serializes concurrent builds on $CARGO_TARGET_DIR/.cargo-lock:
+      # a second invoker prints "Blocking waiting for file lock on build
+      # directory" and makes no progress until the first finishes. Measured
+      # warm `cargo check -p viewport`: ~379 s, so a wave's floor is one build
+      # and extra workers queue -- size waves by builds, not vCPU. Numbers and
+      # method: docs/build-throughput.md. Path is host-local.
       Environment=CARGO_TARGET_DIR=${config.home.homeDirectory}/Documents/git/Viewport/target
       # sccache: cross-worktree compile cache (unchanged deps hit across
       # worktrees/hosts instead of recompiling). Cache dir is per-user,

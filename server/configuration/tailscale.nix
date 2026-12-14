@@ -141,17 +141,8 @@ in
       "sops-install-secrets.service"
     ];
     # One join per boot is enough. /var/lib/tailscale-join survives reboots on a
-    # persistent-via-recreate host only within one instance's life: snapshots
-    # are taken with the state scrubbed (docs/hetzner-ephemeral-server.md
-    # §4b.4 stops tailscaled and removes /var/lib/tailscale and this marker
-    # before create-image), so a server restored from a snapshot always
-    # starts unjoined and mints a fresh ephemeral key at boot. A snapshot
-    # that kept either path would bake in a node identity whose ephemeral
-    # registration expires while the host is off -- unrecoverable except via
-    # the Hetzner console -- which is why the scrub is a hard provisioning
-    # step, not housekeeping. The stale registration left in the tailnet by
-    # the deleted instance is pruned before create (§4b.5), so the join
-    # lands on the exact hostname with no `-1` suffix.
+    # persistent host; an ephemeral Hetzner instance starts from the snapshot
+    # with it empty, which is exactly when the join has to run.
     unitConfig = {
       ConditionPathExists = "!/var/lib/tailscale-join/done";
       StartLimitIntervalSec = 300;
