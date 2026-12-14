@@ -441,6 +441,92 @@ has no static server address any more):
 "100.x.y.z" = [ "nixos-server" "nixos-server.tail7d7a2.ts.net" ];
 ```
 
+## 6a. What an ephemeral host must be given
+
+A snapshot from section 4b carries the NixOS system and the declarative
+home-manager tree — the flake's `home/skills/` included. It does **not**
+carry Hermes runtime state. Three pieces are imperative today and must be
+re-created on every provision; copying a live host's `~/.hermes/` wholesale
+into a snapshot instead would freeze stale cron state and a possibly-tripped
+fallback flag into every server restored from it. (Making this declarative
+is t_4ce6da45; until it lands, treat this section as part of provisioning,
+not as a one-time setup.)
+
+1. **Scripts — `~/.hermes/scripts/*.py`.** Six jobs' scripts live only as
+   files on a provisioned host, never in the flake: `fix-balancer.py`,
+   `nightly-cycle.py`, `nightly-merge-watch.py`, `autonomy-watch.py`,
+   `disk-guard.py`, `worker-fallback.py`.
+
+2. **Cron entries.** Hermes cron is runtime state (its own DB), not
+   `config.yaml`, so each job must be re-created after the scripts land:
+
+   | name | schedule | script |
+   | --- | --- | --- |
+   | `fix-balancer-7030` | every 20m | `fix-balancer.py` |
+   | `nightly-cycle` | every 30m | `nightly-cycle.py` |
+   | `nightly-merge-watch` | every 30m | `nightly-merge-watch.py` |
+   | `autonomy-watch` | every 20m | `autonomy-watch.py` |
+   | `disk-guard` | every 10m | `disk-guard.py` |
+   | `worker-fallback` | every 5m | `worker-fallback.py` |
+
+   ```sh
+   # on the ephemeral host, once per entry (example: the balancer)
+   hermes cron create --name fix-balancer-7030 --no-agent \
+     --script fix-balancer.py --deliver telegram '20m'
+   ```
+
+   All six run `--no-agent` with `--deliver telegram`. Verify with
+   `hermes cron list`.
+
+3. **Model-fallback state flag —
+   `~/.hermes/cache/scratch/model-fallback.state`.** `worker-fallback`
+   trips this file (6h TTL) after ≥3 quota hits in 30m, and new cards then
+   pin the fallback model until it clears. A fresh host correctly starts
+   without it — `worker-fallback` re-creates it when tripped — so the
+   per-provision requirement is negative: never snapshot a live host with
+   a tripped flag inside, and check the file's age after restoring a
+   snapshot taken from a running host.
+
+The populated `~/.hermes/skills/` tree is runtime state in the same sense
+(the flake's `home/skills/` is declarative; the synced tree on a long-lived
+host is not what a snapshot should freeze), so copy scripts and skills
+together over the tailnet from the desktop:
+
+```sh
+# on nixos-desktop
+rsync -av --exclude='__pycache__/' ~/.hermes/scripts/ \
+  codebam@nixos-server.tail7d7a2.ts.net:~/.hermes/scripts/
+rsync -av ~/.hermes/skills/ \
+  codebam@nixos-server.tail7d7a2.ts.net:~/.hermes/skills/
+```
+
+**Sharp edge: the repo path.** The canonical checkout path on *every* host
+is `~/Documents/git/Viewport` — that is where the compute host's checkout
+lands. The scripts have not all caught up: several still hardcode
+`/home/codebam/git/viewport` (e.g. `REPO` in `nightly-cycle.py`,
+`nightly-merge-watch.py`, `disk-guard.py`, and `worktree:` arguments in
+`fix-balancer.py`), so on the ephemeral host the compatibility symlink is
+load-bearing, not cosmetic:
+
+```sh
+# on the ephemeral host
+mkdir -p ~/git
+ln -s ~/Documents/git/Viewport ~/git/viewport
+```
+
+With the symlink in place, the declarative gateway unit's
+`CARGO_TARGET_DIR=/home/codebam/git/viewport/target` resolves to the shared
+target at `/home/codebam/Documents/git/Viewport/target`, as intended. The
+Kanban board slug is likewise `viewport` on every host — scripts must not
+branch on a per-host board name. Until t_4ce6da45 standardizes the scripts,
+re-check both paths after every rsync above.
+
+What *is* already declarative, and must not be re-created by hand: the
+merge train. Its timer exists only on the desktop (`nixos-desktop`), and
+`MERGE_TRAIN_PEER` is set only for `nixos-server` (`home/merge-train.nix`) —
+the ephemeral host syncs finished branches to the desktop and never merges
+or pushes `main`.
+
 ## 7. Destroy, and what it costs to forget
 
 ```sh
