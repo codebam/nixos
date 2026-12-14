@@ -22,6 +22,13 @@
 #    tree every tick only repeats the same ESCALATE line, churns the shared
 #    checkout with merge/merge --abort, and re-notifies for a conflict
 #    nobody has rebased yet. See refs/escalated/<id> below.
+#  * Branch transport: a worker can run on a host that is not this one (the
+#    on-demand compute box has no public sshd), so finished branches arrive as
+#    origin refs. They are fetched into refs/wtremote/* and merged from there
+#    like a local wt/<id>. The mirror namespace is deliberate: a fetch into
+#    refs/heads/wt/* could move a branch under a running worktree or resurrect
+#    one the train just merged, and --prune over that namespace cannot delete a
+#    real branch either.
 set -uo pipefail
 
 REPO="${MERGE_TRAIN_REPO:-$HOME/Documents/git/Viewport}"
@@ -51,6 +58,15 @@ git fetch --quiet origin || log "WARN fetch failed; continuing with local refs"
 git checkout --quiet main || { log "FATAL cannot check out main"; exit 1; }
 if ! git pull --ff-only --quiet origin main; then
   log "WARN could not fast-forward main from origin; continuing on local main"
+fi
+
+# Mirror pushed task branches into refs/wtremote/*. Workers on another host
+# cannot be a git remote (the compute box is on demand and its sshd is not
+# public), so origin is the transport for their finished wt/<id>. --prune is
+# scoped to the mirror, so a branch deleted on origin disappears here without
+# ever touching refs/heads/wt/*; --force only moves the mirror forward.
+if ! git fetch --quiet --force --prune origin '+refs/heads/wt/*:refs/wtremote/*'; then
+  log "WARN could not fetch origin wt/*; merging local wt/ branches only"
 fi
 
 # Only branches whose task is finished may be merged. A branch behind a
@@ -124,8 +140,45 @@ escalation_pending() {  # $1=branch
   return 0
 }
 
+# Ref to merge for one task id, or nothing when neither copy is ahead of main.
+#
+# A local branch wins whenever it is level with, ahead of, or diverged from the
+# pushed twin: a conflict resolution rebased on this host only exists locally,
+# and merging the pre-rebase copy instead would lose it. Only a local branch
+# strictly behind the pushed head yields to refs/wtremote/*.
+#
+# A pushed head for an id the train already landed is stale unless it contains
+# the current main (i.e. it was rebased after that landing): origin keeps the
+# branch a merge consumed, and without this test the next tick would merge the
+# pre-rebase line again and re-escalate a conflict that was already resolved.
+candidate_ref() {
+  local tid="$1" l r landed
+  l=$(git rev-parse --verify --quiet "refs/heads/wt/${tid}") || l=""
+  r=$(git rev-parse --verify --quiet "refs/wtremote/${tid}") || r=""
+  if [ -n "$r" ]; then
+    landed=$(git rev-parse --verify --quiet "refs/merged/${tid}") || landed=""
+    if [ -n "$landed" ] && git merge-base --is-ancestor "$landed" main 2>/dev/null \
+      && ! git merge-base --is-ancestor main "$r" 2>/dev/null; then
+      r=""
+    fi
+  fi
+  if [ -n "$l" ] && { [ -z "$r" ] || [ "$l" = "$r" ] || ! git merge-base --is-ancestor "$l" "$r" 2>/dev/null; }; then
+    printf 'wt/%s\n' "$tid"
+  elif [ -n "$r" ]; then
+    printf 'wtremote/%s\n' "$tid"
+  elif [ -n "$l" ]; then
+    printf 'wt/%s\n' "$tid"
+  fi
+}
+
 mapfile -t branches < <(
-  for b in $(git for-each-ref --format='%(refname:short)' refs/heads/wt/); do
+  {
+    git for-each-ref --format='%(refname)' refs/heads/wt/ | sed 's#^refs/heads/wt/##'
+    git for-each-ref --format='%(refname)' refs/wtremote/ | sed 's#^refs/wtremote/##'
+  } | sort -u | while read -r tid; do
+    [ -n "$tid" ] || continue
+    b=$(candidate_ref "$tid")
+    [ -n "$b" ] || continue
     n=$(git rev-list --count "main..$b" 2>/dev/null || echo 0)
     [ "${n:-0}" -gt 0 ] && printf '%s\n' "$b"
   done | sort
@@ -151,8 +204,15 @@ push_batch() {
 }
 
 escalate() {  # $1=branch $2=reason
-  local branch="$1" reason="$2" tid="${1#wt/}" head
+  local branch="$1" reason="$2" tid="${1##*/}" head wt_add
   log "ESCALATE $branch: $reason"
+  # A pushed branch has no local head, so the card's worktree step has to
+  # create one; the train then prefers it (a local branch always wins once it
+  # is level with or ahead of the pushed copy).
+  case "$branch" in
+    wtremote/*) wt_add="git worktree add -b wt/${tid} .worktrees/${tid} ${branch}" ;;
+    *) wt_add="git worktree add .worktrees/${tid} ${branch}" ;;
+  esac
   # Remember which head produced this escalation, so the next ticks can skip
   # the identical tree instead of re-merging, re-aborting and re-notifying
   # every 10 minutes. The ref is self-clearing: a rebase moves the branch head
@@ -185,7 +245,7 @@ Work ONLY inside this branch's own worktree. The main checkout is shared with
 other agents and the merge train, so editing it corrupts both.
 
 1. \`cd ${REPO}\`
-2. \`git worktree add .worktrees/${tid} ${branch}\` (reuse it if it exists)
+2. \`${wt_add}\` (reuse it if it exists)
 3. \`cd .worktrees/${tid} && git fetch origin && git rebase origin/main\`
    Resolve each conflict here by combining both sides' intent - never drop a
    side wholesale.
@@ -279,6 +339,37 @@ run_gate() {  # $1=branch ; returns 0 pass, 1 fail, 2 no gate defined
   return 2
 }
 
+# Record a branch as landed and drop everything that would make it a candidate
+# again. A pushed branch is NOT deleted on origin (the train only pushes main,
+# and the worker's ref is not ours to remove): the tombstone plus the
+# "must contain main" test in candidate_ref are what keep it from returning.
+cleanup_landed() {  # $1=branch $2=tid $3=merge commit
+  local b="$1" t="$2" head="$3"
+  git update-ref "refs/merged/${t}" "$head" \
+    || log "WARN could not write tombstone refs/merged/${t}"
+  git update-ref -d "refs/escalated/${t}" 2>/dev/null || true
+  git update-ref -d "refs/escalated-nudge/${t}" 2>/dev/null || true
+  case "$b" in
+    wt/*)
+      if [ -d ".worktrees/${t}" ]; then
+        git worktree remove --force ".worktrees/${t}" >>"$LOG" 2>&1 \
+          || log "WARN could not remove worktree ${t}"
+      fi
+      git branch -d "$b" >>"$LOG" 2>&1 || log "WARN could not delete branch ${b}"
+      ;;
+    wtremote/*)
+      # A local copy that lost to the pushed head is an ancestor of main now.
+      # -d refuses anything not merged into HEAD, and a checked-out branch is
+      # left alone by git, so this can never discard unreachable work.
+      if git rev-parse --verify --quiet "refs/heads/wt/${t}" >/dev/null; then
+        git branch -d "wt/${t}" >>"$LOG" 2>&1 \
+          || log "NOTE kept local wt/${t} (checked out or not merged)"
+      fi
+      ;;
+  esac
+  git update-ref -d "refs/wtremote/${t}" 2>/dev/null || true
+}
+
 batch_base=$(git rev-parse main)
 declare -a BATCH_BRANCHES=() BATCH_TIDS=() BATCH_HEADS=()
 
@@ -296,15 +387,7 @@ flush_batch() {
       local i=0
       while [ $i -lt "${#BATCH_BRANCHES[@]}" ]; do
         local b="${BATCH_BRANCHES[$i]}" t="${BATCH_TIDS[$i]}"
-        git update-ref "refs/merged/${t}" "${BATCH_HEADS[$i]}" \
-          || log "WARN could not write tombstone refs/merged/${t}"
-        git update-ref -d "refs/escalated/${t}" 2>/dev/null || true
-        git update-ref -d "refs/escalated-nudge/${t}" 2>/dev/null || true
-        if [ -d ".worktrees/${t}" ]; then
-          git worktree remove --force ".worktrees/${t}" >>"$LOG" 2>&1 \
-            || log "WARN could not remove worktree ${t}"
-        fi
-        git branch -d "$b" >>"$LOG" 2>&1 || log "WARN could not delete branch ${b}"
+        cleanup_landed "$b" "$t" "${BATCH_HEADS[$i]}"
         merged=$((merged + 1)); pushed_since=$((pushed_since + 1))
         log "MERGED $b ($merged this run)"
         i=$((i + 1))
@@ -327,15 +410,7 @@ flush_batch() {
         run_gate "$bb"; local grc=$?
         case "$grc" in
           0|2)
-            git update-ref "refs/merged/${tt}" "$(git rev-parse HEAD)" \
-              || log "WARN could not write tombstone refs/merged/${tt}"
-            git update-ref -d "refs/escalated/${tt}" 2>/dev/null || true
-            git update-ref -d "refs/escalated-nudge/${tt}" 2>/dev/null || true
-            if [ -d ".worktrees/${tt}" ]; then
-              git worktree remove --force ".worktrees/${tt}" >>"$LOG" 2>&1 \
-                || log "WARN could not remove worktree ${tt}"
-            fi
-            git branch -d "$bb" >>"$LOG" 2>&1 || log "WARN could not delete branch ${bb}"
+            cleanup_landed "$bb" "$tt" "$(git rev-parse HEAD)"
             merged=$((merged + 1)); pushed_since=$((pushed_since + 1))
             log "MERGED $bb ($merged this run, bisect)"
             ;;
@@ -355,7 +430,7 @@ flush_batch() {
 }
 
 for branch in "${branches[@]}"; do
-  tid="${branch#wt/}"
+  tid="${branch##*/}"
   if ! is_mergeable "$tid"; then
     log "SKIP $branch (task $(task_status "$tid"))"
     continue
@@ -421,4 +496,4 @@ done
 flush_batch
 
 push_batch
-log "END merged=$merged remaining=$(git for-each-ref --format='%(refname:short)' refs/heads/wt/ | while read -r b; do n=$(git rev-list --count "main..$b" 2>/dev/null || echo 0); [ "${n:-0}" -gt 0 ] && echo x; done | wc -l)"
+log "END merged=$merged remaining=$( { git for-each-ref --format='%(refname:short)' refs/heads/wt/ refs/wtremote/; } | while read -r b; do n=$(git rev-list --count "main..$b" 2>/dev/null || echo 0); [ "${n:-0}" -gt 0 ] && echo x; done | wc -l)"
