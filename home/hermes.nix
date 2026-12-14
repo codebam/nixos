@@ -910,8 +910,8 @@ in
   );
 
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
-  # Every profile defaults to Muse Ember 1.1 (`opencode-go` /
-  # `muse-ember-1.1-free`) with `muse-ember-fix` enabled so turns execute tool
+  # Every profile defaults to Muse Ember 1.1 (`openrouter` /
+  # `meta/muse-ember-1.1:free`, Vertex-pinned) with `muse-ember-fix` enabled so turns execute tool
   # calls directly without narrative prose or premature stops.
   services.hermes.profiles = lib.mkIf hasHermes (
     let
@@ -928,6 +928,22 @@ in
         };
         approvals.mode = "off";
         credential_pool_strategies."opencode-go" = "fill_first";
+        credential_pool_strategies.openrouter = "fill_first";
+        providers.openrouter = {
+          name = "OpenRouter";
+          api = "https://openrouter.ai/api/v1";
+          key_env = "OPENROUTER_API_KEY";
+          transport = "chat_completions";
+          discover_models = true;
+          extra_body.provider = {
+            order = [ "Google" ];
+            allow_fallbacks = true;
+          };
+        };
+        fallback_providers = [
+          { provider = "opencode-go"; model = "muse-ember-1.1-free"; }
+          { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
+        ];
         plugins.enabled = [ "muse-ember-fix" ];
         webapp.enabled = false;
       };
