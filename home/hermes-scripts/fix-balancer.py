@@ -140,7 +140,7 @@ def create_fix(f, area, key, contract):
     try:
         mdl, prv = (DEEPSEEK if _exhausted() else EMBER)
         r = run(["hermes", "kanban", "--board", BOARD, "create",
-                 f"Fix: {f['title']}", "--assignee", "steward",
+                 f"Fix: {f['title']}", "--assignee", "fixer",
                  "--model", mdl, "--provider", prv,
                  "--workspace", f"worktree:{REPO}",
                  "--idempotency-key", key, "--body-file", body_file.name])
@@ -171,7 +171,7 @@ def create_bundle(findings, area, keys, contract):
     try:
         mdl, prv = (DEEPSEEK if _exhausted() else EMBER)
         r = run(["hermes", "kanban", "--board", BOARD, "create", title,
-                 "--assignee", "steward", "--model", mdl, "--provider", prv,
+                 "--assignee", "fixer", "--model", mdl, "--provider", prv,
                  "--workspace", f"worktree:{REPO}",
                  "--idempotency-key", key, "--body-file", bf.name])
         log(f"bundle {key} n={len(findings)}: {(r.stdout or r.stderr or '').strip()[:120]}")
