@@ -1,5 +1,6 @@
 {
   inputs,
+  osConfig,
   pkgs,
   lib,
   ...
@@ -71,6 +72,25 @@ let
         --class="youtube-music" \
         --app="https://music.youtube.com" \
         "$@"
+    '';
+  };
+
+  # hcloud with its API token read from sops at run time, so the token never
+  # enters the store and no ~/.config/hcloud/cli.toml has to hold it. The
+  # provisioning flow that uses it lives in docs/hetzner-ephemeral-server.md.
+  hcloudWithToken = pkgs.writeShellApplication {
+    name = "hcloud";
+    runtimeInputs = [
+      pkgs.hcloud
+      pkgs.coreutils
+    ];
+    text = ''
+      token="''${HCLOUD_TOKEN_FILE:-${lib.escapeShellArg osConfig.sops.secrets.hcloud-token.path}}"
+      if [[ ! -r "$token" ]]; then
+        echo "hcloud: $token is not readable. Add hcloud-token to secrets/secrets.yaml with 'sops secrets/secrets.yaml', then switch this host; see docs/hetzner-ephemeral-server.md." >&2
+        exit 1
+      fi
+      HCLOUD_TOKEN="$(cat "$token")" exec hcloud "$@"
     '';
   };
 
@@ -151,6 +171,10 @@ in
       # Launches the vendor AppImage kept at ~/Downloads (pkgs/polariumcode).
       polariumcode
       discord-canary
+      # Provisioning for the ephemeral Hetzner nixos-server
+      # (docs/hetzner-ephemeral-server.md): the wrapper above, not plain
+      # pkgs.hcloud, so the API token comes from sops.
+      hcloudWithToken
       youtubeMusic
       privateAudio
       streamAudioCheck

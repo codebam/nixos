@@ -178,7 +178,24 @@
       #   nix profile install github:codebam/nixos#xerj
       # `voxtype-plainify` is not here: it is a sed program, not a package
       # (see pkgs/default.nix).
-      packages = forAllSystemsUnfree (pkgs: import ./pkgs { inherit pkgs; });
+      packages = forAllSystemsUnfree (
+        pkgs:
+        import ./pkgs { inherit pkgs; }
+        // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+          # Hetzner-ready image of the `server` host: BIOS/GRUB qcow2, built
+          # through `image.modules.hetzner` (server/configuration/boot.nix).
+          # No nixos-generators input: nixpkgs' own image.modules machinery
+          # already produces this shape, and the netcup image in the same file
+          # proves it. Hetzner has no image-upload API or console page, so this
+          # is the disk Hetzner's rescue-mode provisioning writes (nixos-anywhere)
+          # and a source for `hcloud server create-image`; see
+          # docs/hetzner-ephemeral-server.md. `nix flake check` builds packages,
+          # so this adds a few GB to a full check -- same closure as the toplevel.
+          #   nix build .#nixos-server-hetzner
+          nixos-server-hetzner =
+            inputs.self.nixosConfigurations.nixos-server.config.system.build.images.hetzner;
+        }
+      );
 
       # For a NixOS config or another flake that wants the same definitions as
       # `pkgs.<name>`:

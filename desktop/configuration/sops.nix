@@ -52,6 +52,12 @@
         owner = "codebam";
         mode = "0400";
       };
+      # Hetzner Cloud API token, read by the `hcloud` wrapper in
+      # desktop/home.nix. Provisioning steps: docs/hetzner-ephemeral-server.md.
+      hcloud-token = {
+        owner = "codebam";
+        mode = "0400";
+      };
       qwen-api-key = {
         owner = "codebam";
         mode = "0400";

@@ -52,14 +52,16 @@ in
     # that made the dsh web URL fail in Chromium with ERR_NAME_NOT_RESOLVED
     # even though Tailscale Serve is healthy, and made `ssh nixos-server`
     # fail with "Temporary failure in name resolution". Pin the names that
-    # must work in /etc/hosts, which answers before DNS: this host's own
-    # MagicDNS name and nixos-server's, each at its stable Tailscale address.
+    # must work in /etc/hosts, which answers before DNS. Only this host's own
+    # MagicDNS name is pinned: it never changes, while nixos-server's tailnet
+    # address is now minted per Hetzner provision.
     hosts = {
       "100.101.46.50" = [ "nixos-desktop.tail7d7a2.ts.net" ];
-      "100.122.189.88" = [
-        "nixos-server"
-        "nixos-server.tail7d7a2.ts.net"
-      ];
+      # nixos-server has no stable address any more: it is an ephemeral Hetzner
+      # instance, so its tailnet IPv4 changes on every provision. After creating
+      # one, add it here as `"100.x.y.z" = [ "nixos-server" "nixos-server.tail7d7a2.ts.net" ];`
+      # (docs/hetzner-ephemeral-server.md) -- pinning a stale address is worse
+      # than letting MagicDNS answer.
     };
 
     # Marks inbound connections to published ports so replies leave via the WAN
