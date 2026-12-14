@@ -164,10 +164,18 @@ escalate() {  # $1=branch $2=reason
       || log "WARN could not write backoff ref refs/escalated/${tid}"
   fi
   command -v hermes >/dev/null 2>&1 || return 0
+  # Honour the model-policy exhaustion flag (tripped by worker-fallback /
+  # autonomy-watch): while Ember is overloaded, new escalation cards pin
+  # DeepSeek instead of requeueing forever on a rate-limited model.
+  local em_model=muse-ember-1.1-free em_provider=opencode-go
+  local flag="$HOME/.hermes/cache/scratch/model-fallback.state"
+  if [ -f "$flag" ] && [ $(( $(date +%s) - $(stat -c %Y "$flag") )) -lt 21600 ]; then
+    em_model=deepseek-v4.1-flash
+  fi
   hermes kanban --board "$BOARD" create \
     "Resolve merge conflict/failure: ${tid} (${branch})" \
     --assignee steward --priority 60 \
-    --model muse-ember-1.1-free --provider opencode-go \
+    --model "$em_model" --provider "$em_provider" \
     --idempotency-key "merge-train-${tid}" \
     --body "Automated merge-train could not land \`${branch}\` on \`main\`.
 
