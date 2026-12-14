@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Sync finished branches from the desktop peer, then run the merge train.
-# The timer and any manual batch should call this, never merge-train.sh alone,
-# so desktop-side work lands without a manual transfer step.
+# Run the merge train over the finished viewport Kanban branches.
+#
+# There is no peer sync any more: a worker on another host publishes its
+# finished branch to origin as refs/heads/wt/<task-id>, and merge-train.sh
+# mirrors those into refs/wtremote/* on every run (see the "Branch transport"
+# note there). Ssh between the merge host and the on-demand compute host is
+# therefore not part of landing work.
 set -uo pipefail
-if [ -n "${MERGE_TRAIN_PEER:-}" ] && command -v hermes-sync-desktop-branches >/dev/null 2>&1; then
-  hermes-sync-desktop-branches || true
-fi
 
 exec hermes-merge-train-core "$@"
