@@ -37,6 +37,16 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Hermes Agent as a buildable package. The fleet's normal install is the
+    # writable checkout under ~/.hermes/hermes-agent, bootstrapped imperatively
+    # by `hermes-bootstrap`; that cannot exist on a freshly installed ephemeral
+    # host, which would therefore have no `hermes` binary at all. Pull the
+    # upstream flake so `hermesBin` can point at a store path on such hosts.
+    # Deliberately NOT following our nixpkgs: upstream's build patches
+    # patchelf (their `patchelfFixed`), and the patch only applies to the
+    # patchelf its own lock resolves (0.19.2). Our pin resolves 0.15.2, where
+    # the hunk offsets do not match and the build fails outright.
+    hermes-agent.url = "github:NousResearch/hermes-agent";
     stylix = {
       url = "github:danth/stylix";
       inputs.nixpkgs.follows = "nixpkgs";

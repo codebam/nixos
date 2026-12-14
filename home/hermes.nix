@@ -1,6 +1,7 @@
 {
   config,
   osConfig,
+  inputs,
   pkgs,
   lib,
   ...
@@ -56,6 +57,10 @@ let
     cp ${./hermes-plugins/kanban-assignee-guard/plugin.yaml} $out/plugin.yaml
     cp ${./hermes-plugins/kanban-assignee-guard/__init__.py} $out/__init__.py
   '';
+  # Upstream Hermes Agent as a real store path. Only the ephemeral server uses
+  # it (see the `hermesBin` override at the end of this file).
+  hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
+
   declarativePlugins = [
     bubblewrapPlugin
     advancedDelegationPlugin
@@ -942,7 +947,7 @@ in
       # of a copy per worktree (which filled the server disk on 2026-12-13).
       # Cargo serializes concurrent builds on a file lock - safe, just
       # queued. Path is host-local (each host keeps its own cache).
-      Environment=CARGO_TARGET_DIR=/home/codebam/git/viewport/target
+      Environment=CARGO_TARGET_DIR=${config.home.homeDirectory}/Documents/git/Viewport/target
       # sccache: cross-worktree compile cache (unchanged deps hit across
       # worktrees/hosts instead of recompiling). Cache dir is per-user,
       # shared by every worker cargo invocation on this host.
@@ -1266,7 +1271,10 @@ in
         ]
         ++ botScreenPackages
       )
-      ++ lib.optionals isDesktop [ skillsBackup ];
+      ++ lib.optionals isDesktop [ skillsBackup ]
+      # The ephemeral server has no writable checkout to bootstrap, so ship the
+      # packaged build itself (also what `hermesBin` points at there).
+      ++ lib.optionals isServer [ hermesPkg ];
 
     activation = {
       # Declarative state setup (replaces upstream's homeManagerModule without
@@ -1375,4 +1383,20 @@ in
       );
     };
   };
+
+  # ── Where `hermes` itself comes from ─────────────────────────────────────
+  # The fleet's normal install is the writable git checkout under
+  # ~/.hermes/hermes-agent, materialised imperatively by `hermes-bootstrap`
+  # (clone + `pm.cli install` + `hermes update`). That cannot exist on a
+  # freshly installed ephemeral host: it needs a writable checkout, network
+  # and a uv toolchain, and until it has run `hermesBin` points at a path
+  # that does not exist — so the host has no agent, no gateway, no dispatcher
+  # and no kanban, which is exactly what a provisioned CCX53 must not be.
+  #
+  # On such hosts point every consumer at the packaged build instead. The
+  # checkout path stays defaulted (harmlessly unused) so nothing else in this
+  # module needs a special case.
+  services.hermes.hermesBin = lib.mkIf isServer (
+    lib.mkForce "${inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/hermes"
+  );
 }
