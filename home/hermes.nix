@@ -680,12 +680,14 @@ in
     };
     skills = {
       creation_nudge_interval = 5;
-      curator = {
-        enabled = true;
-        interval_hours = 24;
-        min_idle_hours = 0;
-        consolidate = true;
-      };
+    };
+    # Curator settings live in the TOP-LEVEL curator section: the runtime
+    # reader (_read_config_section("curator")) ignores skills.curator.*.
+    curator = {
+      enabled = true;
+      interval_hours = 24;
+      min_idle_hours = 0;
+      consolidate = true;
     };
     platform_toolsets = {
       cli = [
@@ -918,10 +920,10 @@ in
       specialistBaseConfig = {
         agent.reasoning_effort = "high";
         agent.coding_instructions = workerPolicy + delegationPolicy;
-        agent.skills.creation_nudge_interval = 5;
-        skills.curator.consolidate = true;
-        skills.curator.interval_hours = 24;
-        skills.curator.min_idle_hours = 0;
+        skills.creation_nudge_interval = 5;
+        curator.consolidate = true;
+        curator.interval_hours = 24;
+        curator.min_idle_hours = 0;
         memory = {
           memory_enabled = false;
           user_profile_enabled = false;
