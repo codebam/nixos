@@ -864,7 +864,7 @@ in
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
-      MemoryMax=${if isServer then "12G" else "48G"}
+      MemoryMax=${if isServer then "14G" else "48G"}
       TasksMax=32768
       TimeoutStopSec=90s
       UMask=0077
