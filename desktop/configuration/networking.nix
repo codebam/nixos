@@ -57,11 +57,20 @@ in
     # address is now minted per Hetzner provision.
     hosts = {
       "100.101.46.50" = [ "nixos-desktop.tail7d7a2.ts.net" ];
-      # nixos-server has no stable address any more: it is an ephemeral Hetzner
-      # instance, so its tailnet IPv4 changes on every provision. After creating
-      # one, add it here as `"100.x.y.z" = [ "nixos-server" "nixos-server.tail7d7a2.ts.net" ];`
-      # (docs/hetzner-ephemeral-server.md) -- pinning a stale address is worse
-      # than letting MagicDNS answer.
+      # nixos-server is now created from the `nixos-server` snapshot, which
+      # carries the host's Tailscale state, so it rejoins as the SAME tailnet
+      # device with the SAME IPv4 on every provision (verified 2026-12-14: a
+      # recreate came back as 100.125.100.19 again). That makes pinning it safe
+      # and keeps `ssh nixos-server` working while IVPN hijacks the resolver.
+      # The old Netcup box keeps its own name; it is being retired.
+      "100.125.100.19" = [
+        "nixos-server"
+        "nixos-server.tail7d7a2.ts.net"
+      ];
+      "100.122.189.88" = [
+        "nixos-legacy-server"
+        "nixos-legacy-server.tail7d7a2.ts.net"
+      ];
     };
 
     # Marks inbound connections to published ports so replies leave via the WAN
