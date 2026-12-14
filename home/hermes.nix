@@ -982,7 +982,11 @@ in
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
-      MemoryMax=${if isServer then "14G" else "48G"}
+      # 14G was Netcup sizing. The compute host is a 64 GiB ccx43 and the
+      # gateway must not be the thing the OOM killer picks while worker scopes
+      # and nix builds compete: cap the service cgroup at 48G, leaving the
+      # kernel, the store and the workers' own scopes 16 GiB of headroom.
+      MemoryMax=48G
       TasksMax=32768
       TimeoutStopSec=90s
       UMask=0077
