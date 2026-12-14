@@ -19,7 +19,7 @@
     Service = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${pkgs.bash}/bin/bash -lc '${config.home.homeDirectory}/.local/bin/hermes kanban boards create viewport --name Viewport --default-workdir ${config.home.homeDirectory}/Documents/git/Viewport || true'";
+      ExecStart = "${pkgs.bash}/bin/bash -lc '${config.services.hermes.hermesBin} kanban boards create viewport --name Viewport --default-workdir ${config.home.homeDirectory}/Documents/git/Viewport || true'";
     };
     Install.WantedBy = [ "default.target" ];
   };
