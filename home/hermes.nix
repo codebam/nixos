@@ -631,10 +631,11 @@ in
       # Ember-first policy: manager + specialists default to
       # muse-ember-1.1-free; DeepSeek is the chain entry on
       # rate-limit/overload/connection errors. Per-task pins win.
-      default = "muse-ember-1.1-free";
-      provider = "opencode-go";
+      default = "meta/muse-ember-1.1:free";
+      provider = "openrouter";
     };
     fallback_providers = [
+      { provider = "opencode-go"; model = "muse-ember-1.1-free"; }
       { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
     ];
     # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
@@ -734,11 +735,11 @@ in
       backends.model_map.options = [
         {
           name = "quick";
-          description = "Fast everyday worker: Muse Ember 1.1 Free on OpenCode Go, falling back to DeepSeek V4.1 Flash on rate-limit/overload.";
-          provider = "opencode-go";
-          model = "muse-ember-1.1-free";
+          description = "Fast everyday worker: Muse Ember 1.1 Free on OpenRouter pinned to Google (Vertex), falling back to Ember on OpenCode Go.";
+          provider = "openrouter";
+          model = "meta/muse-ember-1.1:free";
           fallback_providers = [
-            { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
+            { provider = "opencode-go"; model = "muse-ember-1.1-free"; }
           ];
         }
         {
@@ -939,8 +940,8 @@ in
     {
       archiver = {
         enable = true;
-        provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        provider = "openrouter";
+        model = "meta/muse-ember-1.1:free";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [ museEmberFixPlugin ];
@@ -987,8 +988,8 @@ in
 
       scout = {
         enable = true;
-        provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        provider = "openrouter";
+        model = "meta/muse-ember-1.1:free";
         sandbox = false;
         schedule = "*-*-* 08,18:00:00";
         schedulePrompt = "Check watched repositories, open PRs, and feeds for actionable items. Output concise, ready-to-run prompts for the inner-loop coding agent, or NO_REPLY if nothing requires action.";
@@ -1037,8 +1038,8 @@ in
 
       steward = {
         enable = true;
-        provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        provider = "openrouter";
+        model = "meta/muse-ember-1.1:free";
         sandbox = false;
         schedule = "hourly";
         schedulePrompt = "Check systemd failed units, disk usage on / and /persistent, and local self-hosted service health. Reply with NO_REPLY if everything is healthy; otherwise report failures concisely.";
@@ -1086,8 +1087,8 @@ in
         # Defaults to Muse Ember 1.1; override `provider`/`model` here if a
         # specific vision or computer-use workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
-        provider = "opencode-go";
-        model = "muse-ember-1.1-free";
+        provider = "openrouter";
+        model = "meta/muse-ember-1.1:free";
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [ museEmberFixPlugin ];

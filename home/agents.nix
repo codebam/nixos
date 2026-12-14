@@ -3395,6 +3395,21 @@ let
       models = hermesProviderModels.llama-cpp;
     };
 
+    openrouter = {
+      name = "OpenRouter";
+      api = "https://openrouter.ai/api/v1";
+      key_env = "OPENROUTER_API_KEY";
+      transport = "chat_completions";
+      discover_models = true;
+      # Pin Ember free to Google (Vertex) first; allow_fallbacks lets
+      # OpenRouter fall through to other providers (Meta) instead of
+      # hard-429ing when the shared Vertex free pool is saturated.
+      extra_body.provider = {
+        order = [ "Google" ];
+        allow_fallbacks = true;
+      };
+    };
+
     gemini-prepaid = {
       name = "Gemini (Prepaid)";
       api = "https://generativelanguage.googleapis.com/v1beta/openai";
