@@ -1024,9 +1024,26 @@ in
   # calls directly without narrative prose or premature stops.
   services.hermes.profiles = lib.mkIf hasHermes (
     let
+      # Every specialist commit must name the model that did the work. The
+      # desktop's own system prompt carries this rule, but specialist sessions
+      # are spawned with coding_instructions = workerPolicy + delegationPolicy
+      # only, so without this they routinely committed without the trailer.
+      commitTrailerPolicy = ''
+        ## Commit message trailer
+
+        Every commit you create must end with a final paragraph containing
+        exactly one line:
+
+            Assisted-by: <the model you are running as>
+
+        Use the model name, not the harness or profile name. Never add
+        Co-authored-by. On rewrites (`--amend`, rebase, cherry-pick) keep any
+        trailer the commit already carries and do not duplicate an existing
+        Assisted-by line for the same model.
+      '';
       specialistBaseConfig = {
         agent.reasoning_effort = "max";
-        agent.coding_instructions = workerPolicy + delegationPolicy;
+        agent.coding_instructions = workerPolicy + delegationPolicy + commitTrailerPolicy;
         skills.creation_nudge_interval = 5;
         curator = {
           consolidate = true;
