@@ -931,6 +931,11 @@ in
         agent.coding_instructions = workerPolicy + delegationPolicy;
         skills.creation_nudge_interval = 5;
         curator.consolidate = true;
+        # Kanban workers are non-interactive: protected-instruction approval
+        # prompts have no reachable surface (webapp Chats excludes kanban
+        # sessions), so the gate only stalls workers for 300s then denies.
+        # Manager profile keeps the gate ON (interactive, answerable).
+        security.protected_instruction_files = false;
         curator.interval_hours = 24;
         curator.min_idle_hours = 0;
         memory = {
