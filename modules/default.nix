@@ -7,6 +7,7 @@
     ./system/default.nix
     ./system/environment.nix
     ./system/fonts.nix
+    ./system/hermes-role.nix
     ./system/journald.nix
     ./system/networking.nix
     ./system/nix.nix

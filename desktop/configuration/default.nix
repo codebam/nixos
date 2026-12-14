@@ -21,4 +21,9 @@
     ./systemd.nix
     ./users.nix
   ];
+
+  # The only messaging host: Telegram long polling + the scheduling cron
+  # fleet live here (modules/system/hermes-role.nix). The ephemeral
+  # nixos-server is role=compute and gets neither.
+  services.hermes.role = "messaging";
 }
