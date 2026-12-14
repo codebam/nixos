@@ -44,7 +44,8 @@ def main():
     if not os.path.isdir(REPO):
         print(f"nightly-merge-watch: canonical repo missing at {REPO}")
         sys.exit(1)
-    # single-writer lock
+    # single-writer lock (dir may not exist on a fresh host)
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
     try:
         fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:

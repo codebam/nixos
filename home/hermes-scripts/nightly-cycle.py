@@ -94,11 +94,14 @@ def log(m):
     os.makedirs(os.path.dirname(LOG), exist_ok=True)
     with open(LOG, "a") as f: f.write(line + "\n")
 
-def run(cmd, timeout=300):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+# sh() passes cwd through to git: callers pass REPO, and the cron
+# executor's cwd is not the repo (dropping it made every git call run
+# in the wrong repository and fail closed on an unparsable tip).
+def run(cmd, timeout=300, cwd=None):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd)
 
 def sh(cmd, cwd=None):
-    r = run(["bash", "-lc", cmd], timeout=180)
+    r = run(["bash", "-lc", cmd], timeout=180, cwd=cwd)
     return (r.stdout or "").strip()
 
 def queue_ahead():
@@ -169,6 +172,7 @@ def main():
     if not os.path.isdir(REPO):
         print(f"nightly-cycle: canonical repo missing at {REPO}")
         sys.exit(1)
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
     try:
         fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:

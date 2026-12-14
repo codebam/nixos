@@ -445,17 +445,23 @@ has no static server address any more):
 
 A snapshot from section 4b carries the NixOS system and the declarative
 home-manager tree — the flake's `home/skills/` included. It does **not**
-carry Hermes runtime state. Three pieces are imperative today and must be
-re-created on every provision; copying a live host's `~/.hermes/` wholesale
-into a snapshot instead would freeze stale cron state and a possibly-tripped
-fallback flag into every server restored from it. (Making this declarative
-is t_4ce6da45; until it lands, treat this section as part of provisioning,
-not as a one-time setup.)
+carry Hermes runtime state. Cron entries and the model-fallback flag
+are imperative and must be re-created on every provision; copying a
+live host's `~/.hermes/` wholesale into a snapshot instead would freeze
+stale cron state and a possibly-tripped fallback flag into every server
+restored from it. (The scripts themselves are declarative now —
+`home/hermes-scripts/`, symlinked into `~/.hermes/scripts` by
+home-manager on both hosts; see that directory's `README.md` for the
+definitive list. This section remains part of provisioning for the
+runtime-state pieces.)
 
-1. **Scripts — `~/.hermes/scripts/*.py`.** Six jobs' scripts live only as
-   files on a provisioned host, never in the flake: `fix-balancer.py`,
+1. **Scripts — declarative.** The seven scripts (`fix-balancer.py`,
    `nightly-cycle.py`, `nightly-merge-watch.py`, `autonomy-watch.py`,
-   `disk-guard.py`, `worker-fallback.py`.
+   `disk-guard.py`, `worker-fallback.py`, plus the shared
+   `model-policy.py`) live in the flake at `home/hermes-scripts/` and
+   are symlinked to `~/.hermes/scripts/` by the `hermesAgentSetup`
+   home-manager activation on desktop and server alike. No rsync of
+   script files is needed on provision.
 
 2. **Cron entries.** Hermes cron is runtime state (its own DB), not
    `config.yaml`, so each job must be re-created after the scripts land:
@@ -489,13 +495,12 @@ not as a one-time setup.)
 
 The populated `~/.hermes/skills/` tree is runtime state in the same sense
 (the flake's `home/skills/` is declarative; the synced tree on a long-lived
-host is not what a snapshot should freeze), so copy scripts and skills
-together over the tailnet from the desktop:
+host is not what a snapshot should freeze), so copy the skills tree
+over the tailnet from the desktop (scripts no longer need this — item
+1 above):
 
 ```sh
 # on nixos-desktop
-rsync -av --exclude='__pycache__/' ~/.hermes/scripts/ \
-  codebam@nixos-server.tail7d7a2.ts.net:~/.hermes/scripts/
 rsync -av ~/.hermes/skills/ \
   codebam@nixos-server.tail7d7a2.ts.net:~/.hermes/skills/
 ```
