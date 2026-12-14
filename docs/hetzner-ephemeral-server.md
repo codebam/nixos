@@ -425,7 +425,10 @@ declarative password from `server/configuration/users.nix`.
 
 Then remove the two pieces of per-instance state Hetzner would otherwise
 snapshot with the disk. `sudo` is disabled on this host; `run0` is the
-escalation path (`ssh -t` gives it a TTY, and polkit auto-approves `wheel`):
+escalation path. Both commands go through `bash -lc` because the login shell is
+Nushell (section 6b), and neither needs a password: the server's polkit rule
+answers YES for `wheel` from any session, so `ssh -t` is only there to keep the
+prompts and output on your terminal.
 
 ```sh
 ssh -t nixos-server 'run0 systemctl stop tailscaled tailscale-join; \
