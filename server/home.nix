@@ -325,12 +325,21 @@
 
     git = {
       enable = true;
-      signing = {
-        key = "43C242DE8B4C534E3F45E854769D7C283219223DD07F2AD1FFDBE23D40C84C17";
-        signByDefault = true;
-      };
+      # No YubiKey/Sequoia key material exists on this ephemeral host and
+      # nothing is forwarded to it, so sq-git-gpg can never find a signer:
+      # with signByDefault on, every commit a worker makes fails before it
+      # is written. Signing is a desktop-host concern (home/programs.nix
+      # enables it for the hosts that hold the key); here it is off, and
+      # commit.gpgsign is written out explicitly so an inherited global
+      # default cannot turn it back on. Workers pass `--no-verify`, which
+      # skips hooks, not signing.
+      signing.signByDefault = false;
       settings = {
         gpg.program = "${pkgs.sq-git-gpg}/bin/sq-git-gpg";
+        # Same spelling home-manager itself uses for this key, so the two
+        # definitions merge into one `commit.gpgSign` line instead of two
+        # case-variant duplicates.
+        commit.gpgSign = false;
         user = {
           email = "sean@seanbehan.ca";
           name = "Sean Behan";
