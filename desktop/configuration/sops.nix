@@ -1,5 +1,15 @@
 { config, lib, ... }:
-
+let
+  # Top-level keys of the encrypted secrets file. sops encrypts the values but
+  # leaves the structure in the clear, so this is enough to know whether a key
+  # has been added yet without decrypting anything. Mirrors the pattern in
+  # server/configuration/sops.nix.
+  sopsKeyNames = map builtins.head (
+    builtins.filter builtins.isList (
+      builtins.split "\n([A-Za-z0-9_.-]+):" (builtins.readFile ../../secrets/secrets.yaml)
+    )
+  );
+in
 {
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
@@ -222,7 +232,34 @@
         key = "hermes.codebam.ca";
       };
       hermes-webapp-secret = { };
-    };
+    }
+    # Tailscale OAuth client, mounted on the desktop (the provisioning host)
+    # so tailscale-prune-nixos-server (desktop/home.nix) can mint a
+    # client_credentials token and delete the stale ephemeral `nixos-server`
+    # device before a replacement server is created from the snapshot --
+    # otherwise the fresh join collides with the leftover device and comes
+    # up as `nixos-server-1` (docs/hetzner-ephemeral-server.md §4b.5). The
+    # server mounts the same keys for its own first-boot join. Declared only
+    # once each key exists in secrets/secrets.yaml, for the same build-time
+    # validation reason as on the server: zero exposure change if the client
+    # is ever removed, and the desktop's age identity already decrypts the
+    # whole fleet file.
+    // lib.mergeAttrsList (
+      map
+        (
+          name:
+          lib.optionalAttrs (builtins.elem name sopsKeyNames) {
+            ${name} = {
+              owner = "codebam";
+              mode = "0400";
+            };
+          }
+        )
+        [
+          "tailscale-oauth-client-id"
+          "tailscale-oauth-client-secret"
+        ]
+    );
 
     # Assembled .env for Hermes CLI on the desktop (home/hermes.nix).
     # Telegram long polling runs HERE: nixos-desktop is the durable
@@ -296,6 +333,19 @@
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           # Optional scoped alerting / monitoring credentials:
           # STEWARD_ALERT_WEBHOOK=<placeholder:hermes-steward-alert-webhook>
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
+      # Fix cards run with edit rights in their own worktree; they need the
+      # same two provider credentials as every other specialist and nothing
+      # else. Separate file so rotating this profile cannot disturb steward's.
+      "hermes-profile-fixer-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
         '';
         owner = "codebam";
         group = "users";
