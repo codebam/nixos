@@ -23,13 +23,14 @@
       # but nix's resolver does not. Nix then times out on it, `fallback = true`
       # silently drops the cache, and a rebuild that should substitute becomes
       # a source build.
-      extra-substituters =
-        lib.optional (
-          config.networking.hostName != "nixos-server"
-        ) "http://nixos-server.tail7d7a2.ts.net:5000?priority=25"
-        ++ lib.optional (
-          config.networking.hostName != "nixos-desktop"
-        ) "http://nixos-desktop.tail7d7a2.ts.net:5000";
+      # Only the desktop's cache is listed. nixos-server is ephemeral batch
+      # compute: it is absent most of the time, and a substituter that is
+      # merely unreachable still costs connect-timeout per path before
+      # `fallback = true` drops it (a 06:00 switch spent minutes retrying a
+      # host that was not running). Its cache would die with the box anyway.
+      extra-substituters = lib.optional (
+        config.networking.hostName != "nixos-desktop"
+      ) "http://nixos-desktop.tail7d7a2.ts.net:5000";
       extra-trusted-public-keys = [
         "nixos-desktop-1:YsdpYxRpYwHAN8WFWJhTU9kC1QWc4OqacfZaPfe/ey8="
       ];
