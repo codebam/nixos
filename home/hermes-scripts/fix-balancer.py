@@ -32,7 +32,7 @@ try:
     _trip = _mp.trip_flag
     _scan = _mp.scan_for_exhaustion
 except Exception:
-    EMBER = ("muse-ember-1.1-free", "opencode-go")
+    EMBER = ("meta/muse-ember-1.1:free", "openrouter")
     DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
     _exhausted = lambda: False
     _trip = lambda r: True
@@ -160,7 +160,7 @@ def create_fix(f, area, key, contract):
     body_file = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
     body_file.write(fix_body(f, area, contract)); body_file.close()
     try:
-        mdl, prv = (DEEPSEEK if _exhausted() else EMBER)
+        mdl, prv = (EMBER if _exhausted() else DEEPSEEK)
         r = run(["hermes", "kanban", "--board", BOARD, "create",
                  f"Fix: {f['title']}", "--assignee", "fixer",
                  "--model", mdl, "--provider", prv,
@@ -191,7 +191,7 @@ def create_bundle(findings, area, keys, contract):
     title = f"Fix bundle ({len(findings)}): {findings[0]['title'][:60]}"
     key = keys[0]
     try:
-        mdl, prv = (DEEPSEEK if _exhausted() else EMBER)
+        mdl, prv = (EMBER if _exhausted() else DEEPSEEK)
         r = run(["hermes", "kanban", "--board", BOARD, "create", title,
                  "--assignee", "fixer", "--model", mdl, "--provider", prv,
                  "--workspace", f"worktree:{REPO}",
@@ -236,7 +236,7 @@ def main():
     analyses = analyses_from_db(BOARD_DB)
     found, why = _scan(BOARD_DB)
     if found and _trip(why):
-        log(f"EMBER EXHAUSTED (board): {why} -> new tasks use DeepSeek for 6h")
+        log(f"DEEPSEEK EXHAUSTED (board): {why} -> new tasks use Ember for 6h")
     fix_rows = local_fix_rows(BOARD_DB)
     seen_keys = {r["idempotency_key"] for r in fix_rows}
     seen_keys.update(state.get("created_keys", {}).keys())

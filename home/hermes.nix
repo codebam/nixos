@@ -724,16 +724,18 @@ in
       };
       model = {
         base_url = "";
-        # Ember-first policy: manager + specialists default to
-        # DeepSeek V4.1 Flash is the only chain entry on
+        # DeepSeek-first policy (2026-12-14): manager + specialists default to
+        # DeepSeek V4.1 Flash (1214) on opencode-go -- it beats Muse Ember 1.1
+        # on benchmarks and is on the subscription gateway. Muse Ember 1.1
+        # free on OpenRouter stays as the only chain entry on
         # rate-limit/overload/connection errors. Per-task pins win.
-        default = "meta/muse-ember-1.1:free";
-        provider = "openrouter";
+        default = "deepseek-v4.1-flash";
+        provider = "opencode-go";
       };
       fallback_providers = [
         {
-          provider = "opencode-go";
-          model = "deepseek-v4.1-flash";
+          provider = "openrouter";
+          model = "meta/muse-ember-1.1:free";
         }
       ];
       # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
@@ -874,13 +876,13 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: Muse Ember 1.1 Free on OpenRouter pinned to Google (Vertex), falling back to DeepSeek V4.1 Flash.";
-            provider = "openrouter";
-            model = "meta/muse-ember-1.1:free";
+            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) on opencode-go, falling back to Muse Ember 1.1 Free on OpenRouter.";
+            provider = "opencode-go";
+            model = "deepseek-v4.1-flash";
             fallback_providers = [
               {
-                provider = "opencode-go";
-                model = "deepseek-v4.1-flash";
+                provider = "openrouter";
+                model = "meta/muse-ember-1.1:free";
               }
             ];
           }
@@ -1156,9 +1158,9 @@ in
   );
 
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
-  # Every profile defaults to Muse Ember 1.1 (`openrouter` /
-  # `meta/muse-ember-1.1:free`, Vertex-pinned) with `muse-ember-fix` enabled so turns execute tool
-  # calls directly without narrative prose or premature stops.
+  # Every profile defaults to DeepSeek V4.1 Flash (1214) on `opencode-go`
+  # (Ember-first until 2026-12-14) so turns execute tool calls directly
+  # without narrative prose or premature stops.
   services.hermes.profiles = lib.mkIf hasHermes (
     let
       # Every specialist commit must name the model that did the work. The
@@ -1245,8 +1247,8 @@ in
     {
       archiver = {
         enable = true;
-        provider = "openrouter";
-        model = "meta/muse-ember-1.1:free";
+        provider = "opencode-go";
+        model = "deepseek-v4.1-flash";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [
@@ -1296,8 +1298,8 @@ in
 
       scout = {
         enable = true;
-        provider = "openrouter";
-        model = "meta/muse-ember-1.1:free";
+        provider = "opencode-go";
+        model = "deepseek-v4.1-flash";
         sandbox = false;
         schedule = "*-*-* 08,18:00:00";
         schedulePrompt = "Check watched repositories, open PRs, and feeds for actionable items. Output concise, ready-to-run prompts for the inner-loop coding agent, or NO_REPLY if nothing requires action.";
@@ -1349,8 +1351,8 @@ in
 
       steward = {
         enable = true;
-        provider = "openrouter";
-        model = "meta/muse-ember-1.1:free";
+        provider = "opencode-go";
+        model = "deepseek-v4.1-flash";
         sandbox = false;
         schedule = "hourly";
         schedulePrompt = "Check systemd failed units, disk usage on / and /persistent, and local self-hosted service health. Reply with NO_REPLY if everything is healthy; otherwise report failures concisely.";
@@ -1402,8 +1404,8 @@ in
       # is the same model policy with edit rights confined to its own worktree.
       fixer = {
         enable = true;
-        provider = "openrouter";
-        model = "meta/muse-ember-1.1:free";
+        provider = "opencode-go";
+        model = "deepseek-v4.1-flash";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1467,8 +1469,8 @@ in
         # Defaults to Muse Ember 1.1; override `provider`/`model` here if a
         # specific vision or computer-use workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
-        provider = "openrouter";
-        model = "meta/muse-ember-1.1:free";
+        provider = "opencode-go";
+        model = "deepseek-v4.1-flash";
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [

@@ -2,10 +2,10 @@
 """Worker-level model fallback (every 5m, no-agent).
 
 Kanban workers are pinned per card and do NOT use the gateway fallback
-chain: a rate-limited Ember card just requeues and retries Ember. This
+chain: a rate-limited DeepSeek card just requeues and retries DeepSeek. This
 walks each rate-limited open card one step down the chain
-  openrouter/meta/muse-ember-1.1:free -> opencode-go/deepseek-v4.1-flash
-and trips the global exhaustion flag (so NEW tasks pin DeepSeek) when the
+  opencode-go/deepseek-v4.1-flash -> openrouter/meta/muse-ember-1.1:free
+and trips the global exhaustion flag (so NEW tasks pin Ember) when the
 window shows a provider-wide quota wall. Silent unless it acts.
 """
 import importlib.util, os, sqlite3, time
@@ -15,8 +15,8 @@ spec = importlib.util.spec_from_file_location(
 mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
 
 CHAIN = [
-    ("meta/muse-ember-1.1:free", "openrouter"),
     ("deepseek-v4.1-flash", "opencode-go"),
+    ("meta/muse-ember-1.1:free", "openrouter"),
 ]
 # Canonical board slug on every host; the legacy per-host board is
 # drained/archived and no longer scanned.

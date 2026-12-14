@@ -98,7 +98,7 @@ def main():
             found, why = _mp.scan_for_exhaustion(BOARD_DB)
             if found and not state.get("quota_alerted"):
                 if _mp.trip_flag(why):
-                    alerts.append(f"Ember budget exhausted ({why}). New tasks now use DeepSeek v4.1 Flash (6h flag).")
+                    alerts.append(f"DeepSeek budget exhausted ({why}). New tasks now use Muse Ember 1.1 (6h flag).")
                     state["quota_alerted"] = time.strftime("%F %T")
                     log(f"QUOTA TRIP: {why}")
 
@@ -106,7 +106,7 @@ def main():
             hn, hwhy = _mp.hard_failure_scan(BOARD_DB)
             if hn >= 3 and not _mp.exhausted_flag():
                 if _mp.trip_flag(f"hard failures x{hn}: {hwhy}"):
-                    alerts.append(f"Ember hard-failing ({hn} in 65m: {hwhy}). Switched new work to DeepSeek v4.1 Flash.")
+                    alerts.append(f"DeepSeek hard-failing ({hn} in 65m: {hwhy}). Switched new work to Muse Ember 1.1.")
                     log(f"HARDFAIL TRIP x{hn}: {hwhy}")
         # 3. blocked triage: auto-unblock orphans + fresh escalations; alert rest
         try:

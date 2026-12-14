@@ -1,15 +1,18 @@
 """Model policy helpers shared by cron autonomy scripts (imported via
 execfile-style load in balancer/watch, or run standalone for checks).
 
-Policy (user, 2026-12-13): Ember (`openrouter/meta/muse-ember-1.1:free`, Vertex-pinned) is
-the default for ALL kanban work. Fall back to DeepSeek
-(`opencode-go/deepseek-v4.1-flash`) ONLY when Ember budget is exhausted,
-detected as a provider quota/rate-limit error on a failed card/worker.
+Policy (user, 2026-12-14): DeepSeek V4.1 Flash (1214) on
+`opencode-go/deepseek-v4.1-flash` is the default for ALL kanban work. Fall
+back to Muse Ember 1.1 (`openrouter/meta/muse-ember-1.1:free`) ONLY when the
+DeepSeek chain is exhausted, detected as a provider quota/rate-limit error on
+a failed card/worker.
 """
 import re, sqlite3, subprocess, os
 
 EMBER = ("meta/muse-ember-1.1:free", "openrouter")
 DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
+PRIMARY = DEEPSEEK
+FALLBACK = EMBER
 FLAG = os.path.expanduser("~/.hermes/cache/scratch/model-fallback.state")
 
 QUOTA_RE = re.compile(
@@ -19,7 +22,7 @@ QUOTA_RE = re.compile(
     re.I)
 
 def pin_args(model=None, provider=None):
-    m, p = (model or EMBER[0]), (provider or EMBER[1])
+    m, p = (model or PRIMARY[0]), (provider or PRIMARY[1])
     return ["--model", m, "--provider", p]
 
 def exhausted_flag():
@@ -43,10 +46,10 @@ def clear_flag():
     except OSError: pass
 
 def choose(board_db, default_to_ember=True):
-    """Return (model, provider) for new tasks: DeepSeek only if tripped."""
+    """Return (model, provider) for new tasks: Ember only if DeepSeek tripped."""
     if exhausted_flag():
-        return DEEPSEEK
-    return EMBER
+        return FALLBACK
+    return PRIMARY
 
 def hard_failure_scan(db_path, since_minutes=65):
     """Count hard failures (gave_up / spawn_failed / repeated crashes)
@@ -61,7 +64,7 @@ def hard_failure_scan(db_path, since_minutes=65):
             "SELECT t.id, r.status, r.outcome, r.error FROM task_runs r "
             "JOIN tasks t ON t.id=r.task_id "
             "WHERE r.started_at > (strftime('%s','now') - ?) "
-            "AND (t.model_override='muse-ember-1.1-free' OR t.model_override='meta/muse-ember-1.1:free') "
+            "AND (t.model_override='deepseek-v4.1-flash' OR t.model_override='opencode-go/deepseek-v4.1-flash') "
             "AND r.status IN ('failed','gave_up','spawn_failed','crashed') "
             "AND r.outcome NOT LIKE '%rate_limit%' ORDER BY r.started_at DESC LIMIT 10",
             (since_minutes * 60,)).fetchall()
@@ -90,7 +93,7 @@ def scan_for_exhaustion(db_path, since_minutes=65):
             "(strftime('%s','now') - ?) ORDER BY r.started_at DESC LIMIT 30",
             (since_minutes * 60,)):
             blob = " ".join(str(r[k] or "") for k in ("error", "summary", "outcome"))
-            if "muse-ember" in blob.lower() and QUOTA_RE.search(blob):
+            if "deepseek" in blob.lower() and QUOTA_RE.search(blob):
                 hits.append(f"{r['id']}: {blob[:220]}")
                 break
             if QUOTA_RE.search(blob) and ("opencode" in blob.lower() or "provider" in blob.lower()):

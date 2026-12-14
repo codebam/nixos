@@ -3,7 +3,7 @@
 
 When the merge queue is empty AND no analysis round is in flight:
   1. (re)launch the next analysis round: all 28 areas on the local
-     `viewport` board, pinned Ember (or DeepSeek only if the
+     `viewport` board, pinned DeepSeek (or Ember only if the
      exhaustion flag is set).
   2. Leave the balancer running so findings become fix tasks on the
      same board.
@@ -30,7 +30,7 @@ try:
     EMBER, DEEPSEEK = _mp.EMBER, _mp.DEEPSEEK
     _exhausted = _mp.exhausted_flag
 except Exception:
-    EMBER = ("muse-ember-1.1-free", "opencode-go"); DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
+    EMBER = ("meta/muse-ember-1.1:free", "openrouter"); DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
     _exhausted = lambda: False
 
 STATE = os.path.expanduser("~/.hermes/cache/scratch/nightly/cycle.state.json")
@@ -169,7 +169,7 @@ def auto_unblock():
     return n
 
 def launch_round(round_no, tip):
-    mdl, prv = (DEEPSEEK if _exhausted() else EMBER)
+    mdl, prv = (EMBER if _exhausted() else DEEPSEEK)
     created = 0
     # All 28 analyses go on the local `viewport` board (single-host fleet).
     import tempfile
