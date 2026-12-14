@@ -654,283 +654,307 @@ in
   # specialist profiles, plugins, and the gateway systemd unit stay declarative
   # here. Interactive CLI, Webapp gateway, and delegator run on both
   # nixos-desktop and nixos-server; Telegram webhooks run on nixos-server only.
-  services.hermes.settings = lib.mkIf hasHermes {
-    mcp_servers = {
-      ${emailMcp.name} = {
-        command = emailMcp.runner;
-        args = [
-          emailMcp.bridge
-          "--url"
-          emailMcp.url
+  #
+  # `settings` and `hermesBin` share this one `services.hermes` set, with
+  # `profiles` left as a separate dotted key below: statix's repeated_keys lint
+  # false-positives on three top-level dotted assignments sharing a first
+  # component (including on its own suggested `services = { hermes.* }` form),
+  # so keep at most two top-level entries whose first component is `services`.
+  services.hermes = {
+    settings = lib.mkIf hasHermes {
+      mcp_servers = {
+        ${emailMcp.name} = {
+          command = emailMcp.runner;
+          args = [
+            emailMcp.bridge
+            "--url"
+            emailMcp.url
+          ];
+        };
+        ${calendarMcp.name} = {
+          command = "${calendarMcp.launcher}";
+        };
+        ${xerj.name} = {
+          command = "${xerj.launcher}";
+        };
+      }
+      // lib.optionalAttrs isDesktop {
+        ${viewportMcp.name} = {
+          command = builtins.head viewportMcp.argv;
+          args = builtins.tail viewportMcp.argv;
+        };
+      };
+      webapp = {
+        enabled = true;
+        host = "127.0.0.1";
+        port = 9119;
+        public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
+      };
+      model = {
+        base_url = "";
+        # Ember-first policy: manager + specialists default to
+        # DeepSeek V4.1 Flash is the only chain entry on
+        # rate-limit/overload/connection errors. Per-task pins win.
+        default = "meta/muse-ember-1.1:free";
+        provider = "openrouter";
+      };
+      fallback_providers = [
+        {
+          provider = "opencode-go";
+          model = "deepseek-v4.1-flash";
+        }
+      ];
+      # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
+      # venv on both hosts and the model is pre-fetched into the HuggingFace Hub
+      # cache (~/.cache/huggingface/hub), so first dictation never blocks on a
+      # download. ctranslate2 ships no ROCm backend, so pin cpu/int8 rather than
+      # device="auto" (which probes CUDA, fails to load the CUDA runtime here,
+      # then falls back). `small` on the desktop for accuracy; `base` on the
+      # server, whose root filesystem is tight on space.
+      stt = {
+        enabled = true;
+        provider = "local";
+        language = "en";
+        local = {
+          model = if isDesktop then "small" else "base";
+          device = "cpu";
+          compute_type = "int8";
+          vad = true;
+          # Free the model after 15 idle minutes instead of pinning ~0.5-1 GB.
+          unload_after_idle_seconds = 900;
+        };
+      };
+      agent = {
+        environment_hint = agentGuidance;
+        coding_instructions = agentGuidance;
+        reasoning_effort = "max";
+        # Skills self-improvement re-enabled (2026-12-13): skill_manage toolset
+        # live + creation nudges every 5 tool-iters; curator consolidates
+        # daily with no idle gate. Built-in MEMORY.md stays OFF (XERJ-only).
+        disabled_toolsets = [
+          "file"
+          "web"
+          "browser"
+          "vision"
+          "computer_use"
+          "image_gen"
+          "tts"
+          "memory"
+          "session_search"
+          "skills_hub"
         ];
       };
-      ${calendarMcp.name} = {
-        command = "${calendarMcp.launcher}";
+      skills = {
+        creation_nudge_interval = 5;
       };
-      ${xerj.name} = {
-        command = "${xerj.launcher}";
+      # Curator settings live in the TOP-LEVEL curator section: the runtime
+      # reader (_read_config_section("curator")) ignores skills.curator.*.
+      curator = {
+        enabled = true;
+        interval_hours = 24;
+        min_idle_hours = 0;
+        consolidate = true;
       };
-    }
-    // lib.optionalAttrs isDesktop {
-      ${viewportMcp.name} = {
-        command = builtins.head viewportMcp.argv;
-        args = builtins.tail viewportMcp.argv;
+      platform_toolsets = {
+        cli = [
+          "terminal"
+          "kanban"
+        ];
+        gui = [
+          "terminal"
+          "kanban"
+        ];
+        telegram = [
+          "terminal"
+          "kanban"
+        ];
       };
-    };
-    webapp = {
-      enabled = true;
-      host = "127.0.0.1";
-      port = 9119;
-      public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
-    };
-    model = {
-      base_url = "";
-      # Ember-first policy: manager + specialists default to
-      # DeepSeek V4.1 Flash is the only chain entry on
-      # rate-limit/overload/connection errors. Per-task pins win.
-      default = "meta/muse-ember-1.1:free";
-      provider = "openrouter";
-    };
-    fallback_providers = [
-      {
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
-      }
-    ];
-    # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
-    # venv on both hosts and the model is pre-fetched into the HuggingFace Hub
-    # cache (~/.cache/huggingface/hub), so first dictation never blocks on a
-    # download. ctranslate2 ships no ROCm backend, so pin cpu/int8 rather than
-    # device="auto" (which probes CUDA, fails to load the CUDA runtime here,
-    # then falls back). `small` on the desktop for accuracy; `base` on the
-    # server, whose root filesystem is tight on space.
-    stt = {
-      enabled = true;
-      provider = "local";
-      language = "en";
-      local = {
-        model = if isDesktop then "small" else "base";
-        device = "cpu";
-        compute_type = "int8";
-        vad = true;
-        # Free the model after 15 idle minutes instead of pinning ~0.5-1 GB.
-        unload_after_idle_seconds = 900;
+      web = {
+        search_backend = if isDesktop then "searxng" else "tavily";
+        extract_backend = "tavily";
       };
-    };
-    agent = {
-      environment_hint = agentGuidance;
-      coding_instructions = agentGuidance;
-      reasoning_effort = "max";
-      # Skills self-improvement re-enabled (2026-12-13): skill_manage toolset
-      # live + creation nudges every 5 tool-iters; curator consolidates
-      # daily with no idle gate. Built-in MEMORY.md stays OFF (XERJ-only).
-      disabled_toolsets = [
-        "file"
-        "web"
-        "browser"
-        "vision"
-        "computer_use"
-        "image_gen"
-        "tts"
-        "memory"
-        "session_search"
-        "skills_hub"
+      browser = {
+        executable_path = "${botScreenBrowser}/bin/hermes-chromium";
+      };
+      # Learning re-enabled (2026-12-13): built-in MEMORY.md/USER.md stores
+      # learn automatically again. XERJ shared memory remains available via
+      # tools for facts worth keeping across harnesses.
+      memory = {
+        memory_enabled = false;
+        user_profile_enabled = false;
+      };
+      openrouter.min_coding_score = 0.65;
+      # Account 1 first: fill_first keeps the primary OpenCode Go subscription
+      # in front if a second key is ever re-added to hermes-env.
+      credential_pool_strategies."opencode-go" = "fill_first";
+      # Named per-task model routes via the advanced-delegation plugin.
+      # `default` is intentionally omitted so unrouted tasks inherit the
+      # parent session's model rather than pinning every subagent to one route.
+      delegation = {
+        backend = "model_map";
+        max_concurrent_children = 8;
+        backends.profile_routes.profiles = [
+          {
+            name = "steward";
+            description = "Viewport/Kanban coding worker; owns worktrees, gates, and merge-conflict resolution.";
+          }
+          {
+            name = "scout";
+            description = "Read-only repo/PR/feed triage; emits ready-to-run prompts, never mutates remote state.";
+          }
+          {
+            name = "archiver";
+            description = "URL/text ingestion into notes; browserless research and concise summaries.";
+          }
+          {
+            name = "watcher";
+            description = "Sandboxed browser/computer-use for web targets without APIs; text-first extraction.";
+          }
+          {
+            name = "sandbox";
+            description = "Bubblewrap-confined general session for untrusted or exploratory runs.";
+          }
+        ];
+        backends.model_map.options = [
+          {
+            name = "quick";
+            description = "Fast everyday worker: Muse Ember 1.1 Free on OpenRouter pinned to Google (Vertex), falling back to DeepSeek V4.1 Flash.";
+            provider = "openrouter";
+            model = "meta/muse-ember-1.1:free";
+            fallback_providers = [
+              {
+                provider = "opencode-go";
+                model = "deepseek-v4.1-flash";
+              }
+            ];
+          }
+          {
+            name = "intelligent";
+            description = "USER-APPROVAL-ONLY deep-reasoning worker: GLM-5.3 on OpenCode Go for hard coding, debugging, and architecture tasks.";
+            provider = "opencode-go";
+            model = "glm-5.3";
+          }
+          {
+            name = "local";
+            description = "USER-APPROVAL-ONLY private local worker: Qwen4 35B GSQ-RCO-IQ2S via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
+            provider = "llama-cpp";
+            model = "qwen4-35b-a3b-gsq-rco-iq2s";
+          }
+        ];
+      };
+      # Skip interactive command-approval prompts on both hosts (matches
+      # desktop's live setting instead of Hermes's default "smart" guardian).
+      approvals.mode = "off";
+      # Allowlist above is the whole access policy: drop unknown DMs silently.
+      unauthorized_dm_behavior = "ignore";
+      # Primary profile stays unconfined (`local`); sandboxed work uses the
+      # declarative `sandbox` profile (`hermes -p sandbox`) backed by the
+      # official `bubblewrap` plugin.
+      terminal = {
+        backend = "local";
+        cwd = ".";
+      };
+      # Sensible NixOS defaults for the official `bubblewrap` plugin (raised
+      # above the upstream 256 MB / 30 s defaults that kill nix/node/cargo).
+      # Inactive while `terminal.backend = "local"`; inherited by `sandbox`.
+      plugins.entries.bubblewrap.settings = {
+        profile = "workspace";
+        memory_mb = 4096;
+        cpu_seconds = 600;
+        max_procs = 256;
+      };
+      # Kanban dispatcher concurrency: host-wide cap on running workers
+      # (24 server / 18 desktop; scopes capped per-host via
+      # TERMINAL_LOCAL_MEMORY_MAX_MB above: server 4096, desktop 2048;
+      # CARGO_BUILD_JOBS caps per-worker cargo: server 12, desktop 2).
+      # Server sizing is for the ephemeral CCX53 (32 vCPU / 128 GiB):
+      # 24 workers × 4 GiB peak = 96 GiB, leaving ~30 GiB for the
+      # gateway/OS; desktop keeps 18 workers under its 2048MiB ceiling.
+      # Raised from 8 alongside the narrower worker test scope
+      # (workerPolicy). The explicit per-scope ceiling (4096MiB is the
+      # resolver safe-bound maximum) exists because concurrent workers
+      # could otherwise demand multiples of host RAM — the 2026-12-11 OOM
+      # (worker peak 4GiB + 5.3GiB swap, load 16.99, global OOM killing
+      # rustc) that took the gateway down with it. The per-tick
+      # memory-pressure guard still throttles under pressure.
+      kanban.max_in_progress = if isServer then 24 else 18;
+      # Pinned true: the dispatcher gate is read once at boot, so a transient
+      # false would leave the embedded dispatcher dormant for the whole
+      # process lifetime. Pause work by scheduling ready tasks instead.
+      kanban.dispatch_in_gateway = true;
+      # Client-auto-started gateways must not idle-exit and respawn detached:
+      # the systemd unit is the sole owner (see the unit block below), and a
+      # 600s idle-exit + ensure-respawn is what produced the detached owner
+      # that fought the unit and died inside worker cgroups.
+      gateway.unmanaged_idle_exit_seconds = 0;
+      # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
+      # tab /kanban): the gateway webapp only surfaces enabled dashboard
+      # plugins. Enabled additively by the hermesPluginsEnable activation
+      # below (settings.plugins.enabled would replace the whole list);
+      # preferences declared here.
+      dashboard.kanban = {
+        # Defaults mirror upstream plugin defaults; declared here so the
+        # board stays visible/tuned across rebuilds.
+        default_tenant = "";
+        lane_by_profile = true;
+        include_archived_by_default = false;
+        render_markdown = true;
+      };
+      # Hide unwanted bundled skills from the system prompt and skill tools
+      # so upstream skill syncs do not re-expose them.
+      skills.disabled = [
+        # autonomous-ai-agents
+        "claude-code"
+        "codex"
+        # creative
+        "architecture-diagram"
+        "ascii-video"
+        "baoyu-infographic"
+        "claude-design"
+        "humanizer"
+        "manim-video"
+        "p5js"
+        "popular-web-designs"
+        "songwriting-and-ai-music"
+        # email
+        "email-inbox-triage"
+        "himalaya"
+        # media
+        "youtube-content"
+        # note-taking
+        "obsidian"
+        # productivity
+        "document-to-action-items"
+        "google-workspace"
+        "maps"
+        "meeting-action-items"
+        "microsoft-office"
+        "pdf"
+        "product-price-monitor"
+        "teams-meeting-pipeline"
+        "weekly-review-planning"
+        # social-media
+        "xurl"
+        # web (keeps research/blocked-page-recovery active)
+        "web/blocked-page-recovery"
       ];
     };
-    skills = {
-      creation_nudge_interval = 5;
-    };
-    # Curator settings live in the TOP-LEVEL curator section: the runtime
-    # reader (_read_config_section("curator")) ignores skills.curator.*.
-    curator = {
-      enabled = true;
-      interval_hours = 24;
-      min_idle_hours = 0;
-      consolidate = true;
-    };
-    platform_toolsets = {
-      cli = [
-        "terminal"
-        "kanban"
-      ];
-      gui = [
-        "terminal"
-        "kanban"
-      ];
-      telegram = [
-        "terminal"
-        "kanban"
-      ];
-    };
-    web = {
-      search_backend = if isDesktop then "searxng" else "tavily";
-      extract_backend = "tavily";
-    };
-    browser = {
-      executable_path = "${botScreenBrowser}/bin/hermes-chromium";
-    };
-    # Learning re-enabled (2026-12-13): built-in MEMORY.md/USER.md stores
-    # learn automatically again. XERJ shared memory remains available via
-    # tools for facts worth keeping across harnesses.
-    memory = {
-      memory_enabled = false;
-      user_profile_enabled = false;
-    };
-    openrouter.min_coding_score = 0.65;
-    # Account 1 first: fill_first keeps the primary OpenCode Go subscription
-    # in front if a second key is ever re-added to hermes-env.
-    credential_pool_strategies."opencode-go" = "fill_first";
-    # Named per-task model routes via the advanced-delegation plugin.
-    # `default` is intentionally omitted so unrouted tasks inherit the
-    # parent session's model rather than pinning every subagent to one route.
-    delegation = {
-      backend = "model_map";
-      max_concurrent_children = 8;
-      backends.profile_routes.profiles = [
-        {
-          name = "steward";
-          description = "Viewport/Kanban coding worker; owns worktrees, gates, and merge-conflict resolution.";
-        }
-        {
-          name = "scout";
-          description = "Read-only repo/PR/feed triage; emits ready-to-run prompts, never mutates remote state.";
-        }
-        {
-          name = "archiver";
-          description = "URL/text ingestion into notes; browserless research and concise summaries.";
-        }
-        {
-          name = "watcher";
-          description = "Sandboxed browser/computer-use for web targets without APIs; text-first extraction.";
-        }
-        {
-          name = "sandbox";
-          description = "Bubblewrap-confined general session for untrusted or exploratory runs.";
-        }
-      ];
-      backends.model_map.options = [
-        {
-          name = "quick";
-          description = "Fast everyday worker: Muse Ember 1.1 Free on OpenRouter pinned to Google (Vertex), falling back to DeepSeek V4.1 Flash.";
-          provider = "openrouter";
-          model = "meta/muse-ember-1.1:free";
-          fallback_providers = [
-            {
-              provider = "opencode-go";
-              model = "deepseek-v4.1-flash";
-            }
-          ];
-        }
-        {
-          name = "intelligent";
-          description = "USER-APPROVAL-ONLY deep-reasoning worker: GLM-5.3 on OpenCode Go for hard coding, debugging, and architecture tasks.";
-          provider = "opencode-go";
-          model = "glm-5.3";
-        }
-        {
-          name = "local";
-          description = "USER-APPROVAL-ONLY private local worker: Qwen4 35B GSQ-RCO-IQ2S via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
-          provider = "llama-cpp";
-          model = "qwen4-35b-a3b-gsq-rco-iq2s";
-        }
-      ];
-    };
-    # Skip interactive command-approval prompts on both hosts (matches
-    # desktop's live setting instead of Hermes's default "smart" guardian).
-    approvals.mode = "off";
-    # Allowlist above is the whole access policy: drop unknown DMs silently.
-    unauthorized_dm_behavior = "ignore";
-    # Primary profile stays unconfined (`local`); sandboxed work uses the
-    # declarative `sandbox` profile (`hermes -p sandbox`) backed by the
-    # official `bubblewrap` plugin.
-    terminal = {
-      backend = "local";
-      cwd = ".";
-    };
-    # Sensible NixOS defaults for the official `bubblewrap` plugin (raised
-    # above the upstream 256 MB / 30 s defaults that kill nix/node/cargo).
-    # Inactive while `terminal.backend = "local"`; inherited by `sandbox`.
-    plugins.entries.bubblewrap.settings = {
-      profile = "workspace";
-      memory_mb = 4096;
-      cpu_seconds = 600;
-      max_procs = 256;
-    };
-    # Kanban dispatcher concurrency: host-wide cap on running workers
-    # (24 server / 18 desktop; scopes capped per-host via
-    # TERMINAL_LOCAL_MEMORY_MAX_MB above: server 4096, desktop 2048;
-    # CARGO_BUILD_JOBS caps per-worker cargo: server 12, desktop 2).
-    # Server sizing is for the ephemeral CCX53 (32 vCPU / 128 GiB):
-    # 24 workers × 4 GiB peak = 96 GiB, leaving ~30 GiB for the
-    # gateway/OS; desktop keeps 18 workers under its 2048MiB ceiling.
-    # Raised from 8 alongside the narrower worker test scope
-    # (workerPolicy). The explicit per-scope ceiling (4096MiB is the
-    # resolver safe-bound maximum) exists because concurrent workers
-    # could otherwise demand multiples of host RAM — the 2026-12-11 OOM
-    # (worker peak 4GiB + 5.3GiB swap, load 16.99, global OOM killing
-    # rustc) that took the gateway down with it. The per-tick
-    # memory-pressure guard still throttles under pressure.
-    kanban.max_in_progress = if isServer then 24 else 18;
-    # Pinned true: the dispatcher gate is read once at boot, so a transient
-    # false would leave the embedded dispatcher dormant for the whole
-    # process lifetime. Pause work by scheduling ready tasks instead.
-    kanban.dispatch_in_gateway = true;
-    # Client-auto-started gateways must not idle-exit and respawn detached:
-    # the systemd unit is the sole owner (see the unit block below), and a
-    # 600s idle-exit + ensure-respawn is what produced the detached owner
-    # that fought the unit and died inside worker cgroups.
-    gateway.unmanaged_idle_exit_seconds = 0;
-    # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
-    # tab /kanban): the gateway webapp only surfaces enabled dashboard
-    # plugins. Enabled additively by the hermesPluginsEnable activation
-    # below (settings.plugins.enabled would replace the whole list);
-    # preferences declared here.
-    dashboard.kanban = {
-      # Defaults mirror upstream plugin defaults; declared here so the
-      # board stays visible/tuned across rebuilds.
-      default_tenant = "";
-      lane_by_profile = true;
-      include_archived_by_default = false;
-      render_markdown = true;
-    };
-    # Hide unwanted bundled skills from the system prompt and skill tools
-    # so upstream skill syncs do not re-expose them.
-    skills.disabled = [
-      # autonomous-ai-agents
-      "claude-code"
-      "codex"
-      # creative
-      "architecture-diagram"
-      "ascii-video"
-      "baoyu-infographic"
-      "claude-design"
-      "humanizer"
-      "manim-video"
-      "p5js"
-      "popular-web-designs"
-      "songwriting-and-ai-music"
-      # email
-      "email-inbox-triage"
-      "himalaya"
-      # media
-      "youtube-content"
-      # note-taking
-      "obsidian"
-      # productivity
-      "document-to-action-items"
-      "google-workspace"
-      "maps"
-      "meeting-action-items"
-      "microsoft-office"
-      "pdf"
-      "product-price-monitor"
-      "teams-meeting-pipeline"
-      "weekly-review-planning"
-      # social-media
-      "xurl"
-      # web (keeps research/blocked-page-recovery active)
-      "web/blocked-page-recovery"
-    ];
+
+    # ── Where `hermes` itself comes from ─────────────────────────────────────
+    # The fleet's normal install is the writable git checkout under
+    # ~/.hermes/hermes-agent, materialised imperatively by `hermes-bootstrap`
+    # (clone + `pm.cli install` + `hermes update`). That cannot exist on a
+    # freshly installed ephemeral host: it needs a writable checkout, network
+    # and a uv toolchain, and until it has run `hermesBin` points at a path
+    # that does not exist — so the host has no agent, no gateway, no dispatcher
+    # and no kanban, which is exactly what a provisioned CCX53 must not be.
+    #
+    # On such hosts point every consumer at the packaged build instead. The
+    # checkout path stays defaulted (harmlessly unused) so nothing else in this
+    # module needs a special case.
+    hermesBin = lib.mkIf isServer (
+      lib.mkForce "${inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/hermes"
+    );
   };
 
   # Declarative NixOS overrides for Hermes's own writable
@@ -1392,20 +1416,4 @@ in
       );
     };
   };
-
-  # ── Where `hermes` itself comes from ─────────────────────────────────────
-  # The fleet's normal install is the writable git checkout under
-  # ~/.hermes/hermes-agent, materialised imperatively by `hermes-bootstrap`
-  # (clone + `pm.cli install` + `hermes update`). That cannot exist on a
-  # freshly installed ephemeral host: it needs a writable checkout, network
-  # and a uv toolchain, and until it has run `hermesBin` points at a path
-  # that does not exist — so the host has no agent, no gateway, no dispatcher
-  # and no kanban, which is exactly what a provisioned CCX53 must not be.
-  #
-  # On such hosts point every consumer at the packaged build instead. The
-  # checkout path stays defaulted (harmlessly unused) so nothing else in this
-  # module needs a special case.
-  services.hermes.hermesBin = lib.mkIf isServer (
-    lib.mkForce "${inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/hermes"
-  );
 }
