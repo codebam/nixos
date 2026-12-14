@@ -10,9 +10,6 @@ let
   mergeTrainCore = pkgs.writeShellScriptBin "hermes-merge-train-core" ''
     exec ${pkgs.bash}/bin/bash ${./merge-train.sh} "$@"
   '';
-  mergeTrainSync = pkgs.writeShellScriptBin "hermes-sync-desktop-branches" ''
-    exec ${pkgs.bash}/bin/bash ${./sync-desktop-branches.sh} "$@"
-  '';
   mergeTrain = pkgs.writeShellScriptBin "hermes-merge-train" ''
     exec ${pkgs.bash}/bin/bash ${./merge-train-all.sh} "$@"
   '';
@@ -41,21 +38,15 @@ in
             osConfig.networking.hostName != "nixos-desktop"
           ) "${config.home.homeDirectory}/Documents/git/Viewport"
         }"
-        # Only the on-demand compute host (nixos-server) syncs from the
-        # always-on merge host; desktop has no peer to pull from.
-        "MERGE_TRAIN_PEER=${
-          lib.optionalString (
-            osConfig.networking.hostName == "nixos-server"
-          ) "codebam@nixos-desktop.tail7d7a2.ts.net"
-        }"
       ];
       TimeoutStartSec = "45min";
     };
   };
 
   # Exactly ONE host merges and pushes main. That is the always-on desktop:
-  # nixos-server is on-demand compute now (Hetzner CCX53, run when in use)
-  # and only syncs its finished branches to the desktop, never pushes main.
+  # nixos-server is on-demand compute now (Hetzner CCX53, run when in use).
+  # It publishes finished branches to origin as wt/<task-id> and never merges
+  # or pushes main, so no ssh path between the two hosts is needed.
   systemd.user.timers.hermes-merge-train =
     lib.mkIf (osConfig.networking.hostName == "nixos-desktop")
       {
@@ -70,7 +61,5 @@ in
   home.packages = [
     mergeTrain
     mergeTrainCore
-    mergeTrainSync
   ];
-  # sync-desktop-branches.sh ships next to merge-train-all.sh in the store view.
 }

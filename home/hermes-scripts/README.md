@@ -58,7 +58,7 @@ nixos-desktop.
   for other tooling, but these scripts do not use it).
 - Board slug: `viewport` on every host (local board DB at
   `~/.hermes/kanban/boards/viewport/kanban.db`). The legacy desktop
-  `viewport-desktop` board is drained/archived and is not read by
+  per-host board is drained/archived and is not read by
   these scripts.
 - Model-fallback flag: `~/.hermes/cache/scratch/model-fallback.state`
   is per-host runtime state with a 6h TTL. A fresh host correctly

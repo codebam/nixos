@@ -4,13 +4,13 @@
 Single-board, single-host model (since the fleet moved server -> desktop,
 2026-12-14): the local `viewport` board holds both the analyses and the
 fix tasks they spawn. There is no peer host anymore -- the old ssh
-desktop-snapshot path and the two-board (server `viewport` / desktop
-`viewport-desktop`) split are gone; `viewport` is the canonical board
-slug on every host, and the repo checkout is canonical at
-~/Documents/git/Viewport everywhere. The legacy `viewport-desktop`
-board on the desktop is drained/archived, not read here: its analyses
-were already converted server-side (145 fix tasks), and re-ingesting
-them from a fresh local state would duplicate bundled findings.
+desktop-snapshot path and the two-board (one slug per host) split are
+gone; `viewport` is the canonical board slug on every host, and the repo
+checkout is canonical at ~/Documents/git/Viewport everywhere. The legacy
+per-host board on the desktop is drained/archived, not read here: its
+analyses were already converted server-side (145 fix tasks), and
+re-ingesting them from a fresh local state would duplicate bundled
+findings.
 
 Each run:
   1. Pulls done/scheduled analysis results from the local board.

@@ -664,10 +664,22 @@ branch on a per-host board name. Until t_4ce6da45 standardizes the scripts,
 re-check both paths after every rsync above.
 
 What *is* already declarative, and must not be re-created by hand: the
-merge train. Its timer exists only on the desktop (`nixos-desktop`), and
-`MERGE_TRAIN_PEER` is set only for `nixos-server` (`home/merge-train.nix`) —
-the ephemeral host syncs finished branches to the desktop and never merges
-or pushes `main`.
+merge train. Its timer exists only on the desktop (`nixos-desktop`), which is
+the one host that merges and pushes `main`. Finished branches travel through
+origin, not over ssh:
+
+- **The worker pushes.** A worker on this host finishes by publishing its
+  branch to origin as `wt/<task-id>` (a plain `git push origin
+  HEAD:refs/heads/wt/<task-id>`); the branch is not finished work until that
+  push lands. Nothing is copied over the tailnet, so neither host needs the
+  other's sshd, and the ephemeral host never merges or pushes `main`.
+- **The train reads origin.** `home/merge-train.sh` fetches
+  `+refs/heads/wt/*:refs/wtremote/*` from origin on every run and merges from
+  that mirror into `main` — it never fetches into `refs/heads/wt/*`, so a
+  fetch can neither move a branch under a running worktree nor resurrect one
+  it just merged. The old bundle-over-ssh peer sync is retired: origin is the
+  transport, so no environment variable names a peer and no host has to reach
+  the other's sshd.
 
 ## 6b. Deploying a change over SSH (the login shell is Nushell)
 
