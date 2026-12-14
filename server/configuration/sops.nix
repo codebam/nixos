@@ -183,6 +183,19 @@ in
         mode = "0400";
       };
 
+      # Same two provider credentials as every specialist; the compute host
+      # runs fix cards from this profile, so it needs its own file rather than
+      # borrowing steward's read-only watcher env.
+      "hermes-profile-fixer-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
       "hermes-profile-watcher-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
