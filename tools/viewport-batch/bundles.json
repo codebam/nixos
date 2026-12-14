@@ -1,0 +1,3712 @@
+[
+ {
+  "id": 1,
+  "slice": "03-core-handlers",
+  "slices": [
+   "01-core-state",
+   "02-core-apply",
+   "03-core-handlers",
+   "05-input-focus-text"
+  ],
+  "severity": "high",
+  "count": 49,
+  "files": [
+   "crates/viewport/src/apply.rs",
+   "crates/viewport/src/apply/config.rs",
+   "crates/viewport/src/apply/output.rs",
+   "crates/viewport/src/apply/view.rs",
+   "crates/viewport/src/binding.rs",
+   "crates/viewport/src/handlers/compositor.rs",
+   "crates/viewport/src/handlers/layer_shell.rs",
+   "crates/viewport/src/handlers/mod.rs",
+   "crates/viewport/src/handlers/pointer.rs",
+   "crates/viewport/src/handlers/selection.rs",
+   "crates/viewport/src/handlers/session_lock.rs",
+   "crates/viewport/src/handlers/xdg_shell.rs",
+   "crates/viewport/src/handlers/xwayland.rs",
+   "crates/viewport/src/input/constraints.rs",
+   "crates/viewport/src/input/gestures.rs",
+   "crates/viewport/src/main.rs",
+   "crates/viewport/src/state/clipboard_launcher.rs",
+   "crates/viewport/src/state/lock_power.rs"
+  ],
+  "supersedes": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   15,
+   18,
+   42,
+   46,
+   49,
+   57
+  ],
+  "sections": [
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/clipboard_launcher.rs",
+    "findings": [
+     1
+    ]
+   },
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/lock_power.rs",
+    "findings": [
+     2,
+     3
+    ]
+   },
+   {
+    "slice": "02-core-apply",
+    "file": "crates/viewport/src/apply.rs",
+    "findings": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
+   {
+    "slice": "02-core-apply",
+    "file": "crates/viewport/src/apply/config.rs",
+    "findings": [
+     11,
+     12
+    ]
+   },
+   {
+    "slice": "02-core-apply",
+    "file": "crates/viewport/src/apply/output.rs",
+    "findings": [
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "slice": "02-core-apply",
+    "file": "crates/viewport/src/apply/view.rs",
+    "findings": [
+     19,
+     20,
+     21
+    ]
+   },
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/compositor.rs",
+    "findings": [
+     22,
+     23,
+     24
+    ]
+   },
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/mod.rs",
+    "findings": [
+     25,
+     26,
+     27,
+     28
+    ]
+   },
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/pointer.rs",
+    "findings": [
+     29
+    ]
+   },
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/session_lock.rs",
+    "findings": [
+     30,
+     31,
+     32
+    ]
+   },
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/xdg_shell.rs",
+    "findings": [
+     33,
+     34,
+     35,
+     36,
+     37
+    ]
+   },
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/xwayland.rs",
+    "findings": [
+     38,
+     39,
+     40
+    ]
+   },
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/binding.rs",
+    "findings": [
+     41
+    ]
+   },
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/handlers/pointer.rs",
+    "findings": [
+     42,
+     43
+    ]
+   },
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/handlers/selection.rs",
+    "findings": [
+     44,
+     45
+    ]
+   },
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/input/constraints.rs",
+    "findings": [
+     46
+    ]
+   },
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/input/gestures.rs",
+    "findings": [
+     47,
+     48,
+     49
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "01-core-state",
+    "title": "X11 clipboard capture bypasses clipboard enabled check and lock re-check",
+    "files": "crates/viewport/src/state/clipboard_launcher.rs:24-26, crates/viewport/src/state/clipboard_launcher.rs:55-77",
+    "severity": "medium",
+    "why": "`capture_x11_clipboard` omits `self.clipboard.enabled()` and does not re-check `state.locked` or `enabled()` in its idle callback, fetching X11 clipboard contents into memory and consuming one-shot selections even when history is disabled or the session locks.",
+    "file": "crates/viewport/src/state/clipboard_launcher.rs",
+    "paths": [
+     "crates/viewport/src/state/clipboard_launcher.rs"
+    ],
+    "old_bundle": 42
+   },
+   {
+    "slice": "01-core-state",
+    "title": "Lock delay ignores timer-arming failure and fails open",
+    "files": "crates/viewport/src/state/lock_power.rs:94-100, crates/viewport/src/state/lock_power.rs:173-180",
+    "severity": "high",
+    "why": "`arm_lock_delay` sets `idle.arm_lock()` and discards the boolean result of `lock_delay_timer.arm`, leaving the session unlocked and blocking subsequent `lock_session` calls behind `lock_pending()` if timer arming fails.",
+    "file": "crates/viewport/src/state/lock_power.rs",
+    "paths": [
+     "crates/viewport/src/state/lock_power.rs"
+    ],
+    "old_bundle": 2
+   },
+   {
+    "slice": "01-core-state",
+    "title": "Session lock fails to end compositor-initiated pointer drags",
+    "files": "crates/viewport/src/state/lock_power.rs:218-227, crates/viewport/src/state/lock_power.rs:257-269",
+    "severity": "high",
+    "why": "`lock_with_shell` only calls `release_input_grabs` without `finish_pointer_drag`, allowing an active compositor `Mod4` drag to survive into the locked state where it swallows lock-screen clicks and emits layout drag deltas behind the lock.",
+    "file": "crates/viewport/src/state/lock_power.rs",
+    "paths": [
+     "crates/viewport/src/state/lock_power.rs"
+    ],
+    "old_bundle": 2
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Unbounded memory leak in SESSION_SAVE_SENDERS",
+    "files": "crates/viewport/src/apply.rs:51-98, crates/viewport/src/apply.rs:631-655",
+    "severity": "high",
+    "why": "`note_session_save_sender` inserts an entry for every non-deduped `session.save` generation, but entries are only removed on write failure and never pruned on successful saves, coalesced saves, or `session.query` flushes.",
+    "file": "crates/viewport/src/apply.rs",
+    "paths": [
+     "crates/viewport/src/apply.rs"
+    ],
+    "old_bundle": 4
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "ViewVisible maps minimized views into Space and breaks focus stacking",
+    "files": "crates/viewport/src/apply.rs:258-281, crates/viewport/src/apply/view.rs:409-417",
+    "severity": "high",
+    "why": "`Request::ViewVisible { visible: true }` ignores `view.minimized` and maps minimized windows back into `Space` without re-raising `state.focused`, leaving minimized views rendered/hit-testable and stacked above the focused window.",
+    "file": "crates/viewport/src/apply.rs",
+    "paths": [
+     "crates/viewport/src/apply.rs",
+     "crates/viewport/src/apply/view.rs"
+    ],
+    "old_bundle": 4
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Critical apply state-machine and rollback paths lack behavioural test coverage",
+    "files": "crates/viewport/src/apply.rs:1807-1904, crates/viewport/src/apply/output.rs:742-772, crates/viewport/src/apply/output.rs:943-1026, crates/viewport/src/apply/output.rs:1137-1173, crates/viewport/src/apply/view.rs:1085-1105",
+    "severity": "medium",
+    "why": "Key invariants rely on `include_str!` substring checks rather than behavioural tests, leaving mode-refusal rollback, disabled-head configures, `SESSION_SAVE_SENDERS` cleanup, `ViewVisible`/minimize interactions, and X11 batch ordering untested.",
+    "file": "crates/viewport/src/apply.rs",
+    "paths": [
+     "crates/viewport/src/apply.rs",
+     "crates/viewport/src/apply/output.rs",
+     "crates/viewport/src/apply/view.rs"
+    ],
+    "old_bundle": 4
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Exiting ShellOverview omits needs_render and clears non-overview clips and frames",
+    "files": "crates/viewport/src/apply.rs:580-620",
+    "severity": "medium",
+    "why": "`Request::ShellOverview { active: false }` resets `scale`, `clip`, and `frame` on every view without marking `state.needs_render = true`, leaving stale frames on idle desks and stripping scrolling-strip clips and floating frames from unchanged views.",
+    "file": "crates/viewport/src/apply.rs",
+    "paths": [
+     "crates/viewport/src/apply.rs"
+    ],
+    "old_bundle": 4
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "OutputTestAdd bypasses layout bounds and virtual hotplug omits advertise_outputs",
+    "files": "crates/viewport/src/apply.rs:914-979",
+    "severity": "medium",
+    "why": "`OutputTestAdd` reads mode size from an arbitrary existing virtual head (skipping extent checks when none exist or using a resized head's mode instead of `headless.mode`), never checks `layout_rect_ok`, and neither `OutputTestAdd` nor `OutputTestRemove` calls `advertise_outputs`.",
+    "file": "crates/viewport/src/apply.rs",
+    "paths": [
+     "crates/viewport/src/apply.rs"
+    ],
+    "old_bundle": 4
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Untrusted reads_only queries trigger global broadcasts and shell replays",
+    "files": "crates/viewport/src/apply.rs:175-195, crates/viewport/src/apply.rs:435-448, crates/viewport/src/apply.rs:1018-1020, crates/viewport/src/apply.rs:1047",
+    "severity": "medium",
+    "why": "`ViewQuery`, `ClipboardQuery`, and `NotificationList` are permitted for untrusted clients via `reads_only` but broadcast via `state.notify(...)` instead of replying to `state.dispatch_client`, enabling untrusted clients to spam global replays and large history broadcasts to the shell.",
+    "file": "crates/viewport/src/apply.rs",
+    "paths": [
+     "crates/viewport/src/apply.rs"
+    ],
+    "old_bundle": 4
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "OutputActive accepts mirror sinks and disabled heads",
+    "files": "crates/viewport/src/apply.rs:762-774",
+    "severity": "low",
+    "why": "Accepting any head via `any_output_by_name` lets `state.active_output` name a mirror sink or disabled output, causing `output_infos` to report no active output and `output_for_new_view` to fall back to the first mapped head.",
+    "file": "crates/viewport/src/apply.rs",
+    "paths": [
+     "crates/viewport/src/apply.rs"
+    ],
+    "old_bundle": 4
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Cleared bar_widgets omitted on config.save and restored on restart",
+    "files": "crates/viewport/src/apply/config.rs:519-539, crates/viewport/src/apply/config.rs:1552-1554",
+    "severity": "medium",
+    "why": "Clearing `bar_widgets` via `ConfigBarWidgets { widgets: Some([]) }` sets `state.config.bar_widgets = None`, which `config_save` omits from `settings.json` instead of writing `Some(vec![])`, causing `config.json`'s widgets to reappear on restart.",
+    "file": "crates/viewport/src/apply/config.rs",
+    "paths": [
+     "crates/viewport/src/apply/config.rs"
+    ],
+    "old_bundle": 46
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "ConfigLayoutExtensions allows duplicate layout extension names",
+    "files": "crates/viewport/src/apply/config.rs:623-702, crates/viewport/src/apply/config.rs:1423-1432",
+    "severity": "low",
+    "why": "`ConfigLayoutExtensions` sorts entries without deduplicating or rejecting duplicate names, sending duplicates to the shell while `saved_layout_extensions` silently collapses them into a `BTreeMap` on save.",
+    "file": "crates/viewport/src/apply/config.rs",
+    "paths": [
+     "crates/viewport/src/apply/config.rs"
+    ],
+    "old_bundle": 46
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Disabled output mapped into Space without enabling bypasses last-output guard",
+    "files": "crates/viewport/src/apply/output.rs:400-418, crates/viewport/src/apply/output.rs:472-509, crates/viewport/src/apply/output.rs:591-605",
+    "severity": "high",
+    "why": "Configuring scale, transform, or position on a disabled output with `enabled: None` calls `map_output_at` without calling `set_output_enabled`, leaving a dark output in `Space` and inflating `space.outputs().count()` so the last lit display can be switched off.",
+    "file": "crates/viewport/src/apply/output.rs",
+    "paths": [
+     "crates/viewport/src/apply/output.rs"
+    ],
+    "old_bundle": 3
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Partial mutation and armed revert leaked on CRTC mode refusal",
+    "files": "crates/viewport/src/apply/output.rs:451-456, crates/viewport/src/apply/output.rs:495-521, crates/viewport/src/apply/output.rs:549-580",
+    "severity": "high",
+    "why": "`output_configure` arms the 12s revert, marks the head touched, enables the output, updates VRR, and mutates `transform`/`scale` via `change_current_state` before `set_output_mode`, then returns early on refusal without rolling back state or notifying layout/layer maps.",
+    "file": "crates/viewport/src/apply/output.rs",
+    "paths": [
+     "crates/viewport/src/apply/output.rs"
+    ],
+    "old_bundle": 3
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Mirror changes bypass 12s revert and unconfirmed-head save guard",
+    "files": "crates/viewport/src/apply/output.rs:384-389, crates/viewport/src/apply/output.rs:447-456, crates/viewport/src/apply/output.rs:623-633, crates/viewport/src/apply/config.rs:1406-1411, crates/viewport/src/apply/config.rs:1639-1649",
+    "severity": "medium",
+    "why": "`configure_mirror` runs before `arm_output_revert` and `risky` excludes `mirror_changed`, while `head_is_unconfirmed` checks only `output_revert` (which omits mirror sinks), allowing unconfirmed detached sinks to be written to `saved_output_overlays` and `settings.json`.",
+    "file": "crates/viewport/src/apply/output.rs",
+    "paths": [
+     "crates/viewport/src/apply/output.rs",
+     "crates/viewport/src/apply/config.rs"
+    ],
+    "old_bundle": 3
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Output configure omits clearing VRR refusal backoff on policy change",
+    "files": "crates/viewport/src/apply/output.rs:511-521",
+    "severity": "medium",
+    "why": "Updating VRR via `output_configure` removes `output_vrr_wanted` without clearing `surface.vrr_retry_at`, so a previous refusal backoff suppresses applying the new VRR policy on DRM outputs until it expires.",
+    "file": "crates/viewport/src/apply/output.rs",
+    "paths": [
+     "crates/viewport/src/apply/output.rs"
+    ],
+    "old_bundle": 3
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Output configure skips extent validation on bare enable and mirror detach",
+    "files": "crates/viewport/src/apply/output.rs:230-311, crates/viewport/src/apply/output.rs:384-389",
+    "severity": "medium",
+    "why": "`output_configure` only runs `projected_rect_ok`/`layout_extent_ok` when geometry fields are present, skipping bare `enabled: Some(true)` and mirror detach, and validates `(0, 0)` instead of `(max_right_edge, 0)` for unremembered disabled outputs.",
+    "file": "crates/viewport/src/apply/output.rs",
+    "paths": [
+     "crates/viewport/src/apply/output.rs"
+    ],
+    "old_bundle": 3
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "output_configure_matches_live treats unresolvable modes as matching live",
+    "files": "crates/viewport/src/apply/output.rs:53-63",
+    "severity": "low",
+    "why": "When `config.mode` fails `resolve_output_mode` (e.g., an unadvertised size with refresh 0), `output_configure_matches_live` skips mode comparison and can return `true`, letting `apply_output_config` silently skip rejecting an invalid mode on reload.",
+    "file": "crates/viewport/src/apply/output.rs",
+    "paths": [
+     "crates/viewport/src/apply/output.rs"
+    ],
+    "old_bundle": 3
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Stale pending_x11_configure clobbers fullscreen X11 configure in same batch",
+    "files": "crates/viewport/src/apply/view.rs:48-72, crates/viewport/src/apply/view.rs:114-124, crates/viewport/src/apply/view.rs:683-689",
+    "severity": "high",
+    "why": "`configure_x11_fullscreen` sends the fullscreen geometry immediately without clearing `view.pending_x11_configure`, so a prior `ViewLayout` in the same IPC configure batch flushes its stale tiled rectangle over the fullscreen X11 window at batch end.",
+    "file": "crates/viewport/src/apply/view.rs",
+    "paths": [
+     "crates/viewport/src/apply/view.rs"
+    ],
+    "old_bundle": 5
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "Un-minimizing via set_view_minimized never re-maps placed views into Space",
+    "files": "crates/viewport/src/apply/view.rs:175-247, crates/viewport/src/apply/view.rs:832-888, crates/viewport/src/apply.rs:311-313",
+    "severity": "medium",
+    "why": "`set_view_minimized(..., false)` never re-maps an already placed/visible window or marks `needs_render`, leaving bare `view.minimized false` invisible and making `focus_view`'s `raise_element` and `workspace_warp` `element_bbox` lookup no-op.",
+    "file": "crates/viewport/src/apply/view.rs",
+    "paths": [
+     "crates/viewport/src/apply/view.rs",
+     "crates/viewport/src/apply.rs"
+    ],
+    "old_bundle": 5
+   },
+   {
+    "slice": "02-core-apply",
+    "title": "No-op view_layout resets undrawn_pending and placed_at without marking redraw",
+    "files": "crates/viewport/src/apply/view.rs:733-737, crates/viewport/src/apply/view.rs:802-804",
+    "severity": "low",
+    "why": "`view_layout` unconditionally stamps `placed_at` and sets `undrawn_pending = true` even when `redraw == false` leaves `needs_render` unset, triggering false-positive undrawn-view warnings and redundant redraws on idle monitors.",
+    "file": "crates/viewport/src/apply/view.rs",
+    "paths": [
+     "crates/viewport/src/apply/view.rs"
+    ],
+    "old_bundle": 5
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Unmapped or unbuffered exclusive layer surface steals keyboard focus on commit",
+    "files": "crates/viewport/src/handlers/compositor.rs:464-466, crates/viewport/src/handlers/layer_shell.rs:229-286, crates/viewport/src/handlers/layer_shell.rs:294-340",
+    "severity": "high",
+    "why": "`layer_commit` returns `is_root == true` even after `just_unmapped` clears focus, and `focus_layer_if_exclusive` checks neither `has_buffer` nor whether another exclusive layer holds focus, immediately re-focusing invisible unmapped layers and ping-ponging focus between two exclusive layers.",
+    "file": "crates/viewport/src/handlers/compositor.rs",
+    "paths": [
+     "crates/viewport/src/handlers/compositor.rs",
+     "crates/viewport/src/handlers/layer_shell.rs"
+    ],
+    "old_bundle": 9
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "`sanitize_viewports_before_commit` reads stale `buffer_size()` on scale/transform-only commits",
+    "files": "crates/viewport/src/handlers/compositor.rs:124-157, crates/viewport/src/handlers/compositor.rs:413-414",
+    "severity": "medium",
+    "why": "When `attrs.buffer` is `None`, viewport validation runs before `on_commit_buffer_handler` and reads the previous commit's logical `buffer_size()` instead of applying the newly committed `buffer_scale` and `buffer_transform`, letting `OutOfBuffer` commits slip through.",
+    "file": "crates/viewport/src/handlers/compositor.rs",
+    "paths": [
+     "crates/viewport/src/handlers/compositor.rs"
+    ],
+    "old_bundle": 9
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "`trim_carried_acquire_points` evicts live pending fences first and SHM/null commits leak stale points",
+    "files": "crates/viewport/src/handlers/compositor.rs:252-254, crates/viewport/src/handlers/compositor.rs:302-315, crates/viewport/src/handlers/compositor.rs:846-864",
+    "severity": "medium",
+    "why": "Eviction removes unsignalled pending points before already-signalled dead entries (and trims even on in-place replacement), while subsequent SHM, null-buffer, or implicit-fence commits leave stale carried acquire points until surface destruction.",
+    "file": "crates/viewport/src/handlers/compositor.rs",
+    "paths": [
+     "crates/viewport/src/handlers/compositor.rs"
+    ],
+    "old_bundle": 9
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Missing `set_primary_selection_focus` breaks Wayland primary selection paste",
+    "files": "crates/viewport/src/handlers/mod.rs:56-70, crates/viewport/src/handlers/selection.rs:468-474",
+    "severity": "high",
+    "why": "`SeatHandler::focus_changed` updates `set_data_device_focus` but never calls `set_primary_selection_focus`, so Wayland clients never receive primary selection offers on focus change.",
+    "file": "crates/viewport/src/handlers/mod.rs",
+    "paths": [
+     "crates/viewport/src/handlers/mod.rs",
+     "crates/viewport/src/handlers/selection.rs"
+    ],
+    "old_bundle": 8
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Unfocused clients can steal focus via `xdg_activation_v1` and focus hidden windows",
+    "files": "crates/viewport/src/handlers/mod.rs:482-540, crates/viewport/src/handlers/mod.rs:238-252",
+    "severity": "high",
+    "why": "`request_activation` allows same-client tokens with no input serial (and unverified cross-client serials), and both `request_activation` and `activate_toplevel` check only `view.mapped` rather than `view.visible`, moving keyboard focus to hidden off-workspace windows.",
+    "file": "crates/viewport/src/handlers/mod.rs",
+    "paths": [
+     "crates/viewport/src/handlers/mod.rs"
+    ],
+    "old_bundle": 8
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Multiple idle inhibitors per surface drop on first `uninhibit` and dead surfaces pin SHM pools",
+    "files": "crates/viewport/src/handlers/mod.rs:373-385, crates/viewport/src/handlers/compositor.rs:367-385, crates/viewport/src/handlers/pointer.rs:123",
+    "severity": "medium",
+    "why": "`IdleInhibitHandler` deduplicates by `WlSurface` without reference counting so destroying one inhibitor cancels all others on that surface, and `CompositorHandler::destroyed` never clears `idle_inhibitors` or `cursor_position_hint`.",
+    "file": "crates/viewport/src/handlers/mod.rs",
+    "paths": [
+     "crates/viewport/src/handlers/mod.rs",
+     "crates/viewport/src/handlers/compositor.rs",
+     "crates/viewport/src/handlers/pointer.rs"
+    ],
+    "old_bundle": 8
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "`WorkspaceHandler::workspace_asked` forwards workspace mutations while session is locked",
+    "files": "crates/viewport/src/handlers/mod.rs:782-824",
+    "severity": "medium",
+    "why": "Unlike the other external management handlers in `handlers/mod.rs`, `workspace_asked` lacks an `if self.locked` guard, forwarding `ext-workspace-v1` activate/remove/assign/create requests to the shell while locked.",
+    "file": "crates/viewport/src/handlers/mod.rs",
+    "paths": [
+     "crates/viewport/src/handlers/mod.rs"
+    ],
+    "old_bundle": 8
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Unfocused pointer constraint activation and unauthenticated `cursor_position_hint` cursor teleportation",
+    "files": "crates/viewport/src/handlers/pointer.rs:16-57, crates/viewport/src/handlers/pointer.rs:84-125, crates/viewport/src/handlers/pointer.rs:240-259",
+    "severity": "high",
+    "why": "`new_constraint` activates constraints without checking keyboard focus, lock state, overview, or constraint region, and `cursor_position_hint` overwrites the global hint and calls `pointer.set_location` without verifying `constraint.is_active()`.",
+    "file": "crates/viewport/src/handlers/pointer.rs",
+    "paths": [
+     "crates/viewport/src/handlers/pointer.rs"
+    ],
+    "old_bundle": 10
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Superseded external locker can unlock an active replacement lock",
+    "files": "crates/viewport/src/handlers/session_lock.rs:72-105, crates/viewport/src/handlers/session_lock.rs:156-192, crates/viewport/src/handlers/session_lock.rs:275-283",
+    "severity": "high",
+    "why": "`SessionLockHandler::unlock` only rejects when `lock_owned_by_shell` is true, so a previously confirmed external locker superseded by another external locker can still call `unlock_and_destroy` and unlock the session.",
+    "file": "crates/viewport/src/handlers/session_lock.rs",
+    "paths": [
+     "crates/viewport/src/handlers/session_lock.rs"
+    ],
+    "old_bundle": 6
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Multi-monitor lock screen focus churn and incomplete lock/unlock state teardown",
+    "files": "crates/viewport/src/handlers/session_lock.rs:107-192, crates/viewport/src/handlers/session_lock.rs:502-530, crates/viewport/src/handlers/compositor.rs:467",
+    "severity": "medium",
+    "why": "`focus_lock_surface` steals keyboard focus on every frame commit across multi-monitor lock surfaces, `lock()` omits pointer-focus refresh and capture release, `unlock()` omits `refresh_idle_inhibit`/`refresh_pointer_focus`, and gating `SessionUnlock` on `lock_shell_drawn` fails to dismiss a hung shell lock overlay.",
+    "file": "crates/viewport/src/handlers/session_lock.rs",
+    "paths": [
+     "crates/viewport/src/handlers/session_lock.rs",
+     "crates/viewport/src/handlers/compositor.rs"
+    ],
+    "old_bundle": 6
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Missing behavioral wire test coverage for critical protocol handlers",
+    "files": "crates/viewport/src/handlers/session_lock.rs:550-600, crates/viewport/src/handlers/xdg_shell.rs:1198-1310, crates/viewport/src/handlers/selection.rs:699-793, crates/viewport/src/handlers/xwayland.rs:1028-1151, crates/viewport/src/handlers/mod.rs:975-994",
+    "severity": "low",
+    "why": "`SessionLockHandler`, `XdgShellHandler::grab`/`reposition_request`/`start_xdg_drag`, `XdgActivationHandler`, `IdleInhibitHandler`, `SeatHandler::focus_changed`, and `WorkspaceHandler` have no wire tests, and multiple selection/Xwayland security guards rely on brittle `include_str!` substring checks.",
+    "file": "crates/viewport/src/handlers/session_lock.rs",
+    "paths": [
+     "crates/viewport/src/handlers/session_lock.rs",
+     "crates/viewport/src/handlers/xdg_shell.rs",
+     "crates/viewport/src/handlers/selection.rs",
+     "crates/viewport/src/handlers/xwayland.rs",
+     "crates/viewport/src/handlers/mod.rs"
+    ],
+    "old_bundle": 6
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Partial grab leak in `xdg_popup.grab` when pointer grab is rejected",
+    "files": "crates/viewport/src/handlers/xdg_shell.rs:300-324",
+    "severity": "high",
+    "why": "`grab()` sets keyboard focus and installs `PopupKeyboardGrab` before checking `pointer.is_grabbed()`, so a rejected pointer grab leaves the keyboard grab installed and keyboard focus stolen.",
+    "file": "crates/viewport/src/handlers/xdg_shell.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xdg_shell.rs"
+    ],
+    "old_bundle": 7
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Unfocused Wayland client can steal keyboard and pointer grabs via `xdg_popup.grab`",
+    "files": "crates/viewport/src/handlers/xdg_shell.rs:268-325",
+    "severity": "high",
+    "why": "When no grab is currently active, `XdgShellHandler::grab` never validates `serial` or client focus, allowing any background client to install `PopupKeyboardGrab` and `PopupPointerGrab` with an arbitrary serial.",
+    "file": "crates/viewport/src/handlers/xdg_shell.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xdg_shell.rs"
+    ],
+    "old_bundle": 7
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Duplicate-serial `start_xdg_drag` clears its own `pointer_drag` via old grab's `unset`",
+    "files": "crates/viewport/src/handlers/xdg_shell.rs:429-488, crates/viewport/src/handlers/xdg_shell.rs:1022-1036",
+    "severity": "medium",
+    "why": "Because `start_xdg_drag` lacks a `pointer_drag.is_some()` guard, a repeated request with the active serial overwrites `pointer_drag` and then triggers the replaced grab's `unset()`, wiping `pointer_drag` to `None` and unsetting `Resizing` while leaving the new grab active.",
+    "file": "crates/viewport/src/handlers/xdg_shell.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xdg_shell.rs"
+    ],
+    "old_bundle": 7
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "`xdg_popup.reposition` never sends required `configure` event",
+    "files": "crates/viewport/src/handlers/xdg_shell.rs:248-260, crates/viewport/src/handlers/xdg_shell.rs:1075-1082",
+    "severity": "medium",
+    "why": "`reposition_request` calls `send_repositioned(token)` without calling `send_configure()`, and `handle_commit` only configures popups before initial configure, stalling already-mapped repositioned popups.",
+    "file": "crates/viewport/src/handlers/xdg_shell.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xdg_shell.rs"
+    ],
+    "old_bundle": 7
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Nested layer popups miss owner/popup registration and fractional scale misses non-view surfaces",
+    "files": "crates/viewport/src/handlers/xdg_shell.rs:237-246, crates/viewport/src/handlers/layer_shell.rs:157-159, crates/viewport/src/handlers/layer_shell.rs:201-208, crates/viewport/src/handlers/mod.rs:400-453",
+    "severity": "low",
+    "why": "`XdgShellHandler::new_popup` omits `layer::inherit_owner`/`register_popup` for submenus of layer popups, and `output_for_surface` only queries `self.views`, falling back to the first output's fractional scale for layer, popup, and lock surfaces on secondary HiDPI monitors.",
+    "file": "crates/viewport/src/handlers/xdg_shell.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xdg_shell.rs",
+     "crates/viewport/src/handlers/layer_shell.rs",
+     "crates/viewport/src/handlers/mod.rs"
+    ],
+    "old_bundle": 7
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Xwayland disconnect, direct destroy, and duplicate map requests leak X11 views",
+    "files": "crates/viewport/src/handlers/xwayland.rs:120-151, crates/viewport/src/handlers/xwayland.rs:166-196, crates/viewport/src/handlers/xwayland.rs:251-254, crates/viewport/src/handlers/compositor.rs:367-385",
+    "severity": "high",
+    "why": "`XwmHandler::disconnected` never closes open X11 views or unmaps override-redirect elements, `destroyed_window` is a no-op when a window dies without unmap, and `map_window_request` inserts duplicate `View` entries without checking `find_by_x11`.",
+    "file": "crates/viewport/src/handlers/xwayland.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xwayland.rs",
+     "crates/viewport/src/handlers/compositor.rs"
+    ],
+    "old_bundle": 11
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "Lock-screen selection isolation bypassed for X11 `PRIMARY` and Wayland selection broadcasts",
+    "files": "crates/viewport/src/handlers/xwayland.rs:578-605, crates/viewport/src/handlers/selection.rs:253-338",
+    "severity": "medium",
+    "why": "X11 `Primary` selection claims omit the `self.locked` guard (and have a dead `Claim::Keep` check), and `SelectionHandler::new_selection` forwards mime types to Xwayland and remote desktop and clears the history offer before checking `self.locked`.",
+    "file": "crates/viewport/src/handlers/xwayland.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xwayland.rs",
+     "crates/viewport/src/handlers/selection.rs"
+    ],
+    "old_bundle": 11
+   },
+   {
+    "slice": "03-core-handlers",
+    "title": "X11 title and class property updates do not arm `auto_hdr_pending`",
+    "files": "crates/viewport/src/handlers/xwayland.rs:372-376, crates/viewport/src/handlers/xdg_shell.rs:206-219",
+    "severity": "medium",
+    "why": "`XwmHandler::property_notify` for `Title | Class` calls `notify_props` without setting `self.auto_hdr_pending = true`, so fullscreen X11 games that change title/class never re-evaluate `no_auto_hdr`.",
+    "file": "crates/viewport/src/handlers/xwayland.rs",
+    "paths": [
+     "crates/viewport/src/handlers/xwayland.rs",
+     "crates/viewport/src/handlers/xdg_shell.rs"
+    ],
+    "old_bundle": 11
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Inverted subset check in binding::device_shadows misclassifies exclusive device filters",
+    "files": "crates/viewport/src/binding.rs:1240-1247",
+    "severity": "medium",
+    "why": "For two exclusive `device:!` filters, `device_shadows` checks `binding.names ⊆ earlier.names` instead of `earlier.names ⊆ binding.names`, inverting shadowing results used by `guarantee_an_exit`.",
+    "file": "crates/viewport/src/binding.rs",
+    "paths": [
+     "crates/viewport/src/binding.rs"
+    ],
+    "old_bundle": 49
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "new_constraint activates pointer lock/confinement without may_capture or lock check",
+    "files": "crates/viewport/src/handlers/pointer.rs:16-57, crates/viewport/src/input/constraints.rs:638-646",
+    "severity": "high",
+    "why": "Activating a newly requested constraint whenever the cursor is over the surface bypasses `may_capture`, and subsequent motion keeps enforcing an already-active constraint, letting an unfocused window hijack pointer capture.",
+    "file": "crates/viewport/src/handlers/pointer.rs",
+    "paths": [
+     "crates/viewport/src/handlers/pointer.rs",
+     "crates/viewport/src/input/constraints.rs"
+    ],
+    "old_bundle": 10
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "cursor_position_hint warps pointer without verifying an active lock on surface",
+    "files": "crates/viewport/src/handlers/pointer.rs:114-125, crates/viewport/src/handlers/pointer.rs:240-259",
+    "severity": "medium",
+    "why": "`cursor_position_hint` unconditionally overwrites `self.cursor_position_hint` and calls `pointer.set_location` without checking that `surface` currently holds an active pointer lock.",
+    "file": "crates/viewport/src/handlers/pointer.rs",
+    "paths": [
+     "crates/viewport/src/handlers/pointer.rs"
+    ],
+    "old_bundle": 10
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Lock-screen bypasses in clipboard/selection sync, capture, and IPC mutation",
+    "files": "crates/viewport/src/handlers/selection.rs:253-338, crates/viewport/src/state/clipboard_launcher.rs:19-77, crates/viewport/src/main.rs:1086-1100, crates/viewport/src/apply.rs:142-163",
+    "severity": "high",
+    "why": "`new_selection` propagates clipboard metadata to Xwayland and remote-desktop before checking `self.locked`, deferred/completed clipboard captures ignore `self.locked` (and `capture_x11_clipboard` ignores `clipboard.enabled()`), and `ClipboardPaste`/`ClipboardForget` are absent from `acts_while_locked`.",
+    "file": "crates/viewport/src/handlers/selection.rs",
+    "paths": [
+     "crates/viewport/src/handlers/selection.rs",
+     "crates/viewport/src/state/clipboard_launcher.rs",
+     "crates/viewport/src/main.rs",
+     "crates/viewport/src/apply.rs"
+    ],
+    "old_bundle": 18
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Wayland DnD grab ignores lock state and lock cleanup omits touch grabs",
+    "files": "crates/viewport/src/handlers/selection.rs:424-465, crates/viewport/src/state/lock_power.rs:218-227",
+    "severity": "high",
+    "why": "`dnd_requested` accepts pointer/touch DnD grabs while `self.locked`, and `release_input_grabs` never calls `touch.unset_grab` and is not invoked on pointer or touch input.",
+    "file": "crates/viewport/src/handlers/selection.rs",
+    "paths": [
+     "crates/viewport/src/handlers/selection.rs",
+     "crates/viewport/src/state/lock_power.rs"
+    ],
+    "old_bundle": 18
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "remembered_confinement ignores in-place region commits and cancel_gesture leaves pending_gesture queued",
+    "files": "crates/viewport/src/input/constraints.rs:552-568, crates/viewport/src/input/gestures.rs:744-770",
+    "severity": "low",
+    "why": "Updating a confinement region on the same surface leaves stale remembered rects, and `cancel_gesture` neither clears `pending_gesture` (letting a `GestureUpdate` flush after `GestureEnd`) nor tombstones live gestures or `HoldDrag`.",
+    "file": "crates/viewport/src/input/constraints.rs",
+    "paths": [
+     "crates/viewport/src/input/constraints.rs",
+     "crates/viewport/src/input/gestures.rs"
+    ],
+    "old_bundle": 57
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Gesture begins reach clients behind lock screen while updates and ends are dropped",
+    "files": "crates/viewport/src/input/gestures.rs:225-239, crates/viewport/src/input/gestures.rs:342-391, crates/viewport/src/input/gestures.rs:512-561",
+    "severity": "high",
+    "why": "`gesture_capture` returns `Client` when locked so swipe/pinch begins are delivered to clients while updates and ends return early on `self.locked`, leaving unclosed client gestures.",
+    "file": "crates/viewport/src/input/gestures.rs",
+    "paths": [
+     "crates/viewport/src/input/gestures.rs"
+    ],
+    "old_bundle": 15
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Unconditional gesture.take() drops active swipe/pinch states and leaks client end",
+    "files": "crates/viewport/src/input/gestures.rs:450-499, crates/viewport/src/input/gestures.rs:618-651",
+    "severity": "high",
+    "why": "Calling `self.gesture.take()` in the Tombstoned check unconditionally destroys HoldDrag/Swipe/LiveSwipe/Pinch/LivePinch states, disabling all swipe/pinch actions and falling through to send unmatched `gesture_*_end` events to clients.",
+    "file": "crates/viewport/src/input/gestures.rs",
+    "paths": [
+     "crates/viewport/src/input/gestures.rs"
+    ],
+    "old_bundle": 15
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Missing unit tests for gesture-end transitions and exclusive device shadowing",
+    "files": "crates/viewport/src/input/gestures.rs:816-1126, crates/viewport/src/binding.rs:2470-2480",
+    "severity": "low",
+    "why": "`gestures.rs` tests only pure helpers without exercising `on_gesture_swipe_end`/`on_gesture_pinch_end`, and `binding.rs` lacks an exclusive-vs-exclusive `device:!` shadowing test, letting both bugs pass CI.",
+    "file": "crates/viewport/src/input/gestures.rs",
+    "paths": [
+     "crates/viewport/src/input/gestures.rs",
+     "crates/viewport/src/binding.rs"
+    ],
+    "old_bundle": 15
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "slice": "07-shells",
+  "slices": [
+   "07-shells"
+  ],
+  "severity": "high",
+  "count": 22,
+  "files": [
+   "crates/viewport-shell-bridge/src/cdp.rs",
+   "crates/viewport-shell-bridge/src/guard.rs",
+   "crates/viewport-shell-cef/src/main.rs",
+   "crates/viewport-shell-chromium/src/main.rs",
+   "crates/viewport-shell-gtk/src/main.rs",
+   "crates/viewport-shell-servo/src/main.rs",
+   "crates/viewport-shell-servoshell/src/http.rs",
+   "crates/viewport-shell-servoshell/src/main.rs",
+   "crates/viewport-shell-servoshell/src/queue.rs",
+   "crates/viewport-shell-servoshell/src/script.rs",
+   "crates/viewport-web/shim/viewport-shim.c",
+   "crates/viewport-web/src/webkit.rs",
+   "crates/viewport-web/src/wpe.rs"
+  ],
+  "supersedes": [
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   50,
+   51
+  ],
+  "sections": [
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-bridge/src/cdp.rs",
+    "findings": [
+     1,
+     2
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-bridge/src/guard.rs",
+    "findings": [
+     3
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-cef/src/main.rs",
+    "findings": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-chromium/src/main.rs",
+    "findings": [
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-gtk/src/main.rs",
+    "findings": [
+     13,
+     14,
+     15
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-servo/src/main.rs",
+    "findings": [
+     16,
+     17,
+     18
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-servoshell/src/main.rs",
+    "findings": [
+     19
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-shell-servoshell/src/queue.rs",
+    "findings": [
+     20
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-web/src/webkit.rs",
+    "findings": [
+     21
+    ]
+   },
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-web/src/wpe.rs",
+    "findings": [
+     22
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "07-shells",
+    "title": "CdpSession re-attach and fast initial load permanently stall LoadGate",
+    "files": "crates/viewport-shell-bridge/src/cdp.rs:307-311, crates/viewport-shell-bridge/src/cdp.rs:344-353, crates/viewport-shell-bridge/src/cdp.rs:833-869, crates/viewport-shell-bridge/src/guard.rs:74-76, crates/viewport-shell-cef/src/main.rs:455-513",
+    "severity": "high",
+    "why": "Re-attaching to a live page after `Target.detachedFromTarget` (or attaching after a fast `file://` load finishes before `Page.enable`) leaves `LoadGate.loaded == false` forever because neither `install_bridge` nor `Page.getFrameTree` checks `document.readyState` or reloads the document.",
+    "file": "crates/viewport-shell-bridge/src/cdp.rs",
+    "paths": [
+     "crates/viewport-shell-bridge/src/cdp.rs",
+     "crates/viewport-shell-bridge/src/guard.rs",
+     "crates/viewport-shell-cef/src/main.rs"
+    ],
+    "old_bundle": 26
+   },
+   {
+    "slice": "07-shells",
+    "title": "CdpSession ignores sessionId on session-scoped messages and omits attach_exhausted on getTargets failure",
+    "files": "crates/viewport-shell-bridge/src/cdp.rs:534-563, crates/viewport-shell-bridge/src/cdp.rs:714-734",
+    "severity": "medium",
+    "why": "Session-scoped CDP events are processed without verifying `message[\"sessionId\"] == self.session`, and exhausting `Target.getTargets` retries (or receiving no page targets) leaves `exhausted == false` so `viewport-shell-chromium` blocks forever with no settle deadline.",
+    "file": "crates/viewport-shell-bridge/src/cdp.rs",
+    "paths": [
+     "crates/viewport-shell-bridge/src/cdp.rs"
+    ],
+    "old_bundle": 26
+   },
+   {
+    "slice": "07-shells",
+    "title": "FrameGuard evicts main_frame context past 64 subframes and permanently wedges IPC on getFrameTree",
+    "files": "crates/viewport-shell-bridge/src/guard.rs:197-205, crates/viewport-shell-bridge/src/guard.rs:226-239, crates/viewport-shell-bridge/src/guard.rs:300-321",
+    "severity": "medium",
+    "why": "Capping `contexts` at 64 with `remove(0)` without protecting `main_frame` causes a subsequent `Page.getFrameTree` to reset `main_context = None` and close `LoadGate`, permanently breaking both IPC directions.",
+    "file": "crates/viewport-shell-bridge/src/guard.rs",
+    "paths": [
+     "crates/viewport-shell-bridge/src/guard.rs"
+    ],
+    "old_bundle": 50
+   },
+   {
+    "slice": "07-shells",
+    "title": "CEF calls shutdown while BROWSER/OBSERVER thread-locals hold live refs and lacks teardown handlers",
+    "files": "crates/viewport-shell-cef/src/main.rs:100-108, crates/viewport-shell-cef/src/main.rs:230-262, crates/viewport-shell-cef/src/main.rs:344-354, crates/viewport-shell-cef/src/main.rs:444-446, crates/viewport-shell-cef/src/main.rs:847-855",
+    "severity": "high",
+    "why": "`BROWSER` and `OBSERVER` are never cleared before `cef::shutdown()` (releasing CEF objects post-shutdown in thread-local destructors), `connect()` failure skips `shutdown()` while dropping `cache`, `ShellWindow` lacks `on_window_destroyed`, and `client = None` omits renderer-crash recovery.",
+    "file": "crates/viewport-shell-cef/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-cef/src/main.rs"
+    ],
+    "old_bundle": 27
+   },
+   {
+    "slice": "07-shells",
+    "title": "CEF on_dev_tools_event drops Runtime.executionContextsCleared when params is None",
+    "files": "crates/viewport-shell-cef/src/main.rs:605, crates/viewport-shell-cef/src/main.rs:638-644, crates/viewport-shell-cef/src/main.rs:914-920",
+    "severity": "high",
+    "why": "Gating `bookkeeping_event` on `Some(params)` skips `Runtime.executionContextsCleared` whenever CEF delivers empty params as `None`, leaving stale `main_context` and an open `LoadGate` across context clearance.",
+    "file": "crates/viewport-shell-cef/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-cef/src/main.rs"
+    ],
+    "old_bundle": 27
+   },
+   {
+    "slice": "07-shells",
+    "title": "CEF Argv::new omits the trailing NULL sentinel at argv[argc]",
+    "files": "crates/viewport-shell-cef/src/main.rs:282-300",
+    "severity": "medium",
+    "why": "`MainArgs.argv` points to a `Vec` of exact length `argc` with no trailing `NULL` pointer, violating C/POSIX/Chromium `argv[argc] == NULL` expectations and risking out-of-bounds reads in native argument parsers.",
+    "file": "crates/viewport-shell-cef/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-cef/src/main.rs"
+    ],
+    "old_bundle": 27
+   },
+   {
+    "slice": "07-shells",
+    "title": "CEF QUEUE lacks a byte cap and queues events while on disallowed origins",
+    "files": "crates/viewport-shell-cef/src/main.rs:50, crates/viewport-shell-cef/src/main.rs:94, crates/viewport-shell-cef/src/main.rs:560-567, crates/viewport-shell-cef/src/main.rs:836-841",
+    "severity": "medium",
+    "why": "`QUEUE` bounds only message count (512) with no byte budget or drop counter, and `Deliver::execute` queues events whenever `!gate.ready()` without checking `guard.events_allowed()`, accumulating desktop events after a remote page loads.",
+    "file": "crates/viewport-shell-cef/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-cef/src/main.rs"
+    ],
+    "old_bundle": 27
+   },
+   {
+    "slice": "07-shells",
+    "title": "CEF and Chromium parse boolean env switches by presence instead of != \"0\"",
+    "files": "crates/viewport-shell-cef/src/main.rs:218, crates/viewport-shell-cef/src/main.rs:339, crates/viewport-shell-cef/src/main.rs:389, crates/viewport-shell-chromium/src/main.rs:728",
+    "severity": "low",
+    "why": "`VIEWPORT_SHELL_TRANSPARENT=0` enables transparent backgrounds in CEF and `VIEWPORT_CHROMIUM_GPU_PROCESS=0` disables `--in-process-gpu` in CEF/Chromium, contradicting the `0`-means-off convention enforced in `viewport-shell-gtk`.",
+    "file": "crates/viewport-shell-cef/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-cef/src/main.rs",
+     "crates/viewport-shell-chromium/src/main.rs"
+    ],
+    "old_bundle": 27
+   },
+   {
+    "slice": "07-shells",
+    "title": "Chromium pipes leak without O_CLOEXEC and pre_exec dup2 can clobber WAYLAND_SOCKET or child_write",
+    "files": "crates/viewport-shell-chromium/src/main.rs:694-699, crates/viewport-shell-chromium/src/main.rs:738-765, crates/viewport-shell-chromium/src/main.rs:828-845",
+    "severity": "high",
+    "why": "Using `rustix::pipe::pipe()` without `O_CLOEXEC` leaks `to_browser_write` into Chromium so `Browser::stop()` never delivers EOF on fd 3, and unconditional `dup2` to fds 3 and 4 clobbers `WAYLAND_SOCKET` if inherited on fd 3/4 or `child_write` if it equals 3.",
+    "file": "crates/viewport-shell-chromium/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-chromium/src/main.rs"
+    ],
+    "old_bundle": 25
+   },
+   {
+    "slice": "07-shells",
+    "title": "Chromium read_devtools silently drops irreplaceable CDP lifecycle events under backpressure",
+    "files": "crates/viewport-shell-chromium/src/main.rs:638-666, crates/viewport-shell-bridge/src/guard.rs:332-337",
+    "severity": "high",
+    "why": "Dropping `Page.loadEventFired`, `Runtime.executionContextCreated`, `Target.detachedFromTarget`, or `Target.targetCreated` on a full channel sets neither `guard_stale` nor `reply_lost`, permanently wedging `LoadGate`, `FrameGuard.main_context`, or detach recovery.",
+    "file": "crates/viewport-shell-chromium/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-chromium/src/main.rs",
+     "crates/viewport-shell-bridge/src/guard.rs"
+    ],
+    "old_bundle": 25
+   },
+   {
+    "slice": "07-shells",
+    "title": "Chromium restart_deadline self-extends by 15s on expiration when attach_exhausted is true",
+    "files": "crates/viewport-shell-chromium/src/main.rs:309-337, crates/viewport-shell-chromium/src/main.rs:375-391",
+    "severity": "high",
+    "why": "When `restart_deadline` expires while messages are queued in `rx`, `recv_timeout(0)` yields an event instead of timing out and `is_none_or(|deadline| deadline <= Instant::now())` resets the deadline to `now + 15s`, starving timeout recovery indefinitely.",
+    "file": "crates/viewport-shell-chromium/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-chromium/src/main.rs"
+    ],
+    "old_bundle": 25
+   },
+   {
+    "slice": "07-shells",
+    "title": "Chromium Shell::run exits via ? on sink errors and restart lacks generation isolation",
+    "files": "crates/viewport-shell-chromium/src/main.rs:343-375, crates/viewport-shell-chromium/src/main.rs:417-494, crates/viewport-shell-bridge/src/cdp.rs:496-499",
+    "severity": "medium",
+    "why": "Propagating `CdpSink` write errors out of `Shell::run` via `?` bypasses `Shell::lost()` and makes `install_bridge`'s `exhausted = true` dead code, while un-tagged `Incoming::Lost` from a failed `start_over()` and un-reset `stale`/`reply_lost` flags can kill or corrupt the replacement browser.",
+    "file": "crates/viewport-shell-chromium/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-chromium/src/main.rs",
+     "crates/viewport-shell-bridge/src/cdp.rs"
+    ],
+    "old_bundle": 25
+   },
+   {
+    "slice": "07-shells",
+    "title": "WebKitGTK deliver_live overtakes active async drain_queue and delivers IPC out of order",
+    "files": "crates/viewport-shell-gtk/src/main.rs:922-935, crates/viewport-shell-gtk/src/main.rs:1009-1017, crates/viewport-shell-gtk/src/main.rs:1106-1125, crates/viewport-shell-gtk/src/main.rs:1249-1311",
+    "severity": "high",
+    "why": "`LoadEvent::Committed` sets `loaded = true` while `drain_queue` is still asynchronously draining `EventQueue` one event at a time, allowing `deliver_live` to evaluate newer compositor events ahead of older queued events.",
+    "file": "crates/viewport-shell-gtk/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-gtk/src/main.rs"
+    ],
+    "old_bundle": 28
+   },
+   {
+    "slice": "07-shells",
+    "title": "Missing targeted unit tests across all seven crates allow the above regressions through",
+    "files": "crates/viewport-shell-gtk/src/main.rs:1788-2093, crates/viewport-shell-cef/src/main.rs:857-958, crates/viewport-shell-chromium/src/main.rs:848-1000, crates/viewport-shell-servo/src/main.rs:762-883, crates/viewport-shell-servoshell/src/queue.rs:371-392, crates/viewport-web/src/webkit.rs:1-618, crates/viewport-web/src/wpe.rs:476-510",
+    "severity": "medium",
+    "why": "There are no unit tests covering `viewport-web::webkit`, `wpe::render_frame`, GTK `deliver_live` during an active `Drain`, CEF `on_dev_tools_event` with `params: None`, Chromium `Shell::run` deadlines/restarts, Servo `App::Starting` event handling, or servoshell `Queue::trim` past `reloaded_at + 1`.",
+    "file": "crates/viewport-shell-gtk/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-gtk/src/main.rs",
+     "crates/viewport-shell-cef/src/main.rs",
+     "crates/viewport-shell-chromium/src/main.rs",
+     "crates/viewport-shell-servo/src/main.rs",
+     "crates/viewport-shell-servoshell/src/queue.rs",
+     "crates/viewport-web/src/webkit.rs",
+     "crates/viewport-web/src/wpe.rs"
+    ],
+    "old_bundle": 28
+   },
+   {
+    "slice": "07-shells",
+    "title": "WebKitGTK reloads non-existent file:///fallback.html on crash and strands off-origin/error pages on shell.reload",
+    "files": "crates/viewport-shell-gtk/src/main.rs:137, crates/viewport-shell-gtk/src/main.rs:604-621, crates/viewport-shell-gtk/src/main.rs:703, crates/viewport-shell-gtk/src/main.rs:719, crates/viewport-shell-gtk/src/main.rs:989-1006, crates/viewport-web/src/webkit.rs:471-478",
+    "severity": "medium",
+    "why": "A web-process crash while `showing_fallback` is true calls `view.reload()` on the synthetic `file:///fallback.html` URI (causing a load error that replaces fallback), and `shell.reload` refuses to reload whenever `origin_allowed` is not true instead of navigating back to `options.url`.",
+    "file": "crates/viewport-shell-gtk/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-gtk/src/main.rs",
+     "crates/viewport-web/src/webkit.rs"
+    ],
+    "old_bundle": 28
+   },
+   {
+    "slice": "07-shells",
+    "title": "Servo drops startup/in-flight compositor events and wedges PageState on same-document URL changes",
+    "files": "crates/viewport-shell-servo/src/main.rs:203-208, crates/viewport-shell-servo/src/main.rs:269-305, crates/viewport-shell-servo/src/main.rs:427-473, crates/viewport-shell-servo/src/main.rs:540-553",
+    "severity": "high",
+    "why": "`App::Starting` discards `Line::Event` via `try_recv()` without draining on `resumed()`, `drain_compositor` drops every event while loading (no `EventQueue`), `is_reload` does not clear `loaded`, and `notify_url_changed` clears `loaded = false` even on hash/`pushState` changes where `LoadStatus::Complete` never re-fires.",
+    "file": "crates/viewport-shell-servo/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-servo/src/main.rs"
+    ],
+    "old_bundle": 29
+   },
+   {
+    "slice": "07-shells",
+    "title": "Servo exits with status 0 on startup failure and leaks an Rc<Shell>/WebView reference cycle",
+    "files": "crates/viewport-shell-servo/src/main.rs:162-163, crates/viewport-shell-servo/src/main.rs:276-282, crates/viewport-shell-servo/src/main.rs:383-405",
+    "severity": "medium",
+    "why": "`App::resumed` discards `start()` errors and calls `event_loop.exit()` so `main()` returns `Ok(())` (exit 0), and `Shell.webview` forms an unbroken reference cycle with its `Rc<Shell>` delegate that is never cleared on exit.",
+    "file": "crates/viewport-shell-servo/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-servo/src/main.rs"
+    ],
+    "old_bundle": 29
+   },
+   {
+    "slice": "07-shells",
+    "title": "Servo logs secret bridge_token in plaintext, skips host origin check, and both Servo backends expose tokens in fetch URLs",
+    "files": "crates/viewport-shell-servo/src/main.rs:560-608, crates/viewport-shell-servo/src/main.rs:652-653, crates/viewport-shell-servoshell/src/script.rs:62, crates/viewport-shell-servoshell/src/script.rs:83",
+    "severity": "medium",
+    "why": "`viewport-shell-servo` logs the authenticated URL containing `bridge_token` when `m` is missing and never checks `self.page` origin in `load_web_resource`, and both Servo backends pass the session token in `fetch` query strings where Resource Timing APIs and logs can observe it.",
+    "file": "crates/viewport-shell-servo/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-servo/src/main.rs",
+     "crates/viewport-shell-servoshell/src/script.rs"
+    ],
+    "old_bundle": 29
+   },
+   {
+    "slice": "07-shells",
+    "title": "Servoshell exits 0 on child crash, leaks ScriptDir on write error, and spins HTTP 204 after queue close",
+    "files": "crates/viewport-shell-servoshell/src/main.rs:170-186, crates/viewport-shell-servoshell/src/script.rs:24-36, crates/viewport-shell-servoshell/src/http.rs:414-428, crates/viewport-shell-servoshell/src/queue.rs:213-218",
+    "severity": "medium",
+    "why": "`main()` returns `Ok(())` even when `servoshell` exits abnormally, `ScriptDir::write` uses non-RAII `private_dir` so write failures leak `/tmp` directories, and `Queue::since` returning immediately on `closed` triggers a tight keep-alive 204 poll loop until the browser dies.",
+    "file": "crates/viewport-shell-servoshell/src/main.rs",
+    "paths": [
+     "crates/viewport-shell-servoshell/src/main.rs",
+     "crates/viewport-shell-servoshell/src/script.rs",
+     "crates/viewport-shell-servoshell/src/http.rs",
+     "crates/viewport-shell-servoshell/src/queue.rs"
+    ],
+    "old_bundle": 51
+   },
+   {
+    "slice": "07-shells",
+    "title": "Servoshell Queue::trim pins base at reloaded_at + 1 and stops trimming after the first reload",
+    "files": "crates/viewport-shell-servoshell/src/queue.rs:20, crates/viewport-shell-servoshell/src/queue.rs:109-120, crates/viewport-shell-servoshell/src/queue.rs:142-152",
+    "severity": "high",
+    "why": "Computing `floor = self.delivered.min(at + 1)` prevents `base` from advancing past `reloaded_at + 1` once a reload has occurred, retaining up to 4,096 acknowledged events (with no byte limit) in memory and replaying stale events to a fresh page.",
+    "file": "crates/viewport-shell-servoshell/src/queue.rs",
+    "paths": [
+     "crates/viewport-shell-servoshell/src/queue.rs"
+    ],
+    "old_bundle": 30
+   },
+   {
+    "slice": "07-shells",
+    "title": "viewport-web leaves dangling GObject signal handlers, raw WPEView pointer, and aliased Box pointers",
+    "files": "crates/viewport-web/src/webkit.rs:240-249, crates/viewport-web/src/webkit.rs:306-316, crates/viewport-web/src/webkit.rs:354-364, crates/viewport-web/src/webkit.rs:509-517, crates/viewport-web/shim/viewport-shim.c:155, crates/viewport-web/shim/viewport-shim.c:174-184, crates/viewport-web/shim/viewport-shim.c:299-358, crates/viewport-web/src/wpe.rs:243-247, crates/viewport-web/src/wpe.rs:292-294, crates/viewport-web/src/wpe.rs:408",
+    "severity": "high",
+    "why": "`WebView::drop` never disconnects GObject signals backed by Rust `Box`es (UAF if WebKit retains a ref) and mutates/moves `Box`es after handing raw `*mut` pointers to C, while `ViewportShimDisplay_.view` stores an unguarded raw `WPEView*` that dangles once `WebView` drops before `Rc<Display>`.",
+    "file": "crates/viewport-web/src/webkit.rs",
+    "paths": [
+     "crates/viewport-web/src/webkit.rs",
+     "crates/viewport-web/shim/viewport-shim.c",
+     "crates/viewport-web/src/wpe.rs"
+    ],
+    "old_bundle": 31
+   },
+   {
+    "slice": "07-shells",
+    "title": "viewport-web render_frame passes unchecked plane FDs to BorrowedFd::borrow_raw and shim ignores NULL drm_device",
+    "files": "crates/viewport-web/src/wpe.rs:411-427, crates/viewport-web/shim/viewport-shim.c:95-111, crates/viewport-web/shim/viewport-shim.c:258-278",
+    "severity": "high",
+    "why": "`render_frame` calls `BorrowedFd::borrow_raw(raw.fds[i])` without checking `>= 0` (immediate UB on `-1`) and admits 0-plane frames, while `viewport_shim_display_new` passes an unchecked `wpe_drm_device_new` result to `wpe_buffer_formats_builder_new`.",
+    "file": "crates/viewport-web/src/wpe.rs",
+    "paths": [
+     "crates/viewport-web/src/wpe.rs",
+     "crates/viewport-web/shim/viewport-shim.c"
+    ],
+    "old_bundle": 32
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "high",
+  "count": 8,
+  "files": [
+   "docs/ipc.md",
+   "docs/protocols.md",
+   "docs/why-web-shell.md",
+   "docs/worktrees.md",
+   "scripts/integration.sh",
+   "tests/appearance.test.sh",
+   "tests/inhibit.test.sh",
+   "tests/layout.test.js",
+   "tests/mpris.test.sh",
+   "tests/services-ipc.test.sh",
+   "tests/shell-session-ipc.test.sh",
+   "tests/tray.test.sh",
+   "tests/workspace.test.sh",
+   "tests/xwayland-capture-overlay.test.sh",
+   "tests/xwayland-focus.test.sh",
+   "tests/xwayland-fullscreen-client.c",
+   "tests/xwayland-grab-client.c",
+   "tests/xwayland-grab.test.sh",
+   "tests/xwayland-props-client.c",
+   "tests/xwayland-warp-hint.test.sh"
+  ],
+  "supersedes": [
+   34,
+   39,
+   51,
+   52,
+   53,
+   58
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "docs/worktrees.md",
+    "findings": [
+     1
+    ]
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/integration.sh",
+    "findings": [
+     2,
+     3
+    ]
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/appearance.test.sh",
+    "findings": [
+     4
+    ]
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/services-ipc.test.sh",
+    "findings": [
+     5
+    ]
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/tray.test.sh",
+    "findings": [
+     6
+    ]
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/workspace.test.sh",
+    "findings": [
+     7
+    ]
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/xwayland-focus.test.sh",
+    "findings": [
+     8
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Stale and contradictory docs across worktrees.md, why-web-shell.md, ipc.md, and protocols.md",
+    "files": "docs/worktrees.md:10-30, docs/why-web-shell.md:102, docs/why-web-shell.md:151, docs/ipc.md:672-674, docs/ipc.md:689-720, docs/protocols.md:54, docs/protocols.md:675-705",
+    "severity": "low",
+    "why": "worktrees.md prescribes non-existent scripts/cargo-worktree and forbids shared CARGO_TARGET_DIR, why-web-shell.md documents non-existent --debug flag (contradicting ipc.md:672-674), and ipc.md/protocols.md still describe removed wlroots internals and ./start.sh.",
+    "file": "docs/worktrees.md",
+    "paths": [
+     "docs/worktrees.md",
+     "docs/why-web-shell.md",
+     "docs/ipc.md",
+     "docs/protocols.md"
+    ],
+    "old_bundle": 58
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Integration runner ignores CARGO_TARGET_DIR for example helpers and silently skips inhibit deadlines",
+    "files": "scripts/integration.sh:209-285, tests/inhibit.test.sh:220-222",
+    "severity": "high",
+    "why": "build_example runs cargo build into $CARGO_TARGET_DIR/debug/examples/ but checks hardcoded $root/target/debug/examples/, breaking D-Bus example suites under shared target dirs and letting inhibit.test.sh exit 0 without running its deadline checks even in strict CI.",
+    "file": "scripts/integration.sh",
+    "paths": [
+     "scripts/integration.sh",
+     "tests/inhibit.test.sh"
+    ],
+    "old_bundle": 34
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Unscoped exit-77 bypass and broken strict-mode opt-out in integration.sh",
+    "files": "scripts/integration.sh:106-122, scripts/integration.sh:148-154",
+    "severity": "high",
+    "why": "Under CI, integration.sh overwrites VIEWPORT_STRICT_TESTS=1 and strict_tests() falls through on 0|false, while VIEWPORT_RULE_TEST_SKIP_SHELL exempts every exit-77 suite instead of only window-rule-blur, silently passing skipped CI tests.",
+    "file": "scripts/integration.sh",
+    "paths": [
+     "scripts/integration.sh"
+    ],
+    "old_bundle": 34
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Four D-Bus tests bypass tests/private-session.conf and depend on host /etc/dbus-1/session.conf",
+    "files": "tests/appearance.test.sh:59-68, tests/inhibit.test.sh:59-68, tests/tray.test.sh:62-70, tests/mpris.test.sh:60-66",
+    "severity": "medium",
+    "why": "Relying on host /etc/dbus-1/session.conf instead of tests/private-session.conf causes skips/failures in minimal containers and allows host D-Bus service auto-activation interference.",
+    "file": "tests/appearance.test.sh",
+    "paths": [
+     "tests/appearance.test.sh",
+     "tests/inhibit.test.sh",
+     "tests/tray.test.sh",
+     "tests/mpris.test.sh"
+    ],
+    "old_bundle": 52
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Leaked background processes, FIFOs, unbound variable, and predictable /tmp paths in test harnesses",
+    "files": "tests/services-ipc.test.sh:102-107, tests/services-ipc.test.sh:176, tests/services-ipc.test.sh:280, tests/shell-session-ipc.test.sh:49-60, tests/shell-session-ipc.test.sh:146, tests/tray.test.sh:79-85, tests/mpris.test.sh:75-81, tests/xwayland-warp-hint.test.sh:152-180, tests/xwayland-capture-overlay.test.sh:187-214, tests/layout.test.js:122-137",
+    "severity": "medium",
+    "why": "Cleanup traps omit EVENTS_PID/SUB_PID/subscribe_pid, services-ipc.test.sh:280 reads unbound third_id under set -u on error, xwayland-{warp-hint,capture-overlay}.test.sh leak FD 3 and client_pid on early returns, and layout.test.js uses predictable /tmp/viewport-layout-<pid> paths without closing the log fd or cleaning up on error.",
+    "file": "tests/services-ipc.test.sh",
+    "paths": [
+     "tests/services-ipc.test.sh",
+     "tests/shell-session-ipc.test.sh",
+     "tests/tray.test.sh",
+     "tests/mpris.test.sh",
+     "tests/xwayland-warp-hint.test.sh",
+     "tests/xwayland-capture-overlay.test.sh",
+     "tests/layout.test.js"
+    ],
+    "old_bundle": 53
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Stale-log matching in tray.test.sh makes tray.menu.closed check vacuous and races click",
+    "files": "tests/tray.test.sh:256-273",
+    "severity": "medium",
+    "why": "After escape already logged \"menu about to show\" and \"menu event 0 closed\" to item.log, the wait loops at lines 258-261 and 266-269 immediately match those stale lines, racing tray.menu.click and passing the tray.menu.closed check vacuously.",
+    "file": "tests/tray.test.sh",
+    "paths": [
+     "tests/tray.test.sh"
+    ],
+    "old_bundle": 51
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Socket-readiness and fixed-sleep timing races across workspace and XWayland tests",
+    "files": "tests/workspace.test.sh:52-57, tests/xwayland-grab-client.c:140, tests/xwayland-grab.test.sh:239-267, tests/xwayland-props-client.c:60, tests/xwayland-fullscreen-client.c:77, tests/xwayland-fullscreen-client.c:102",
+    "severity": "medium",
+    "why": "workspace.test.sh breaks on either socket instead of both, xwayland-grab-client exits 5s after grab while the test may wait up to 31s before injecting the key, xwayland-props-client sleeps a fixed 1s before retitling regardless of subscriber readiness, and xwayland-fullscreen-client uses 1s-quantized wall-clock time(NULL).",
+    "file": "tests/workspace.test.sh",
+    "paths": [
+     "tests/workspace.test.sh",
+     "tests/xwayland-grab-client.c",
+     "tests/xwayland-grab.test.sh",
+     "tests/xwayland-props-client.c",
+     "tests/xwayland-fullscreen-client.c"
+    ],
+    "old_bundle": 53
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "X11 test client compile errors silently exit 77 and xwayland-warp-hint.test.sh omits xfixes check",
+    "files": "tests/xwayland-focus.test.sh:80-83, tests/xwayland-warp-hint.test.sh:62, tests/xwayland-warp-hint.test.sh:86-89",
+    "severity": "medium",
+    "why": "All ten xwayland-*.test.sh scripts exit 77 on cc compilation failure instead of failing (masking broken test C sources outside strict mode), and xwayland-warp-hint.test.sh only probes pkg-config x11 before linking x11 xfixes.",
+    "file": "tests/xwayland-focus.test.sh",
+    "paths": [
+     "tests/xwayland-focus.test.sh",
+     "tests/xwayland-warp-hint.test.sh"
+    ],
+    "old_bundle": 53
+   }
+  ],
+  "pending_decisions": [
+   5,
+   6
+  ]
+ },
+ {
+  "id": 4,
+  "slice": "04-capture-hdr-color",
+  "slices": [
+   "04-capture-hdr-color"
+  ],
+  "severity": "high",
+  "count": 10,
+  "files": [
+   "crates/viewport/src/background_effect.rs",
+   "crates/viewport/src/background_effect_transaction_tests.rs",
+   "crates/viewport/src/capture.rs"
+  ],
+  "supersedes": [
+   14,
+   48
+  ],
+  "sections": [
+   {
+    "slice": "04-capture-hdr-color",
+    "file": "crates/viewport/src/background_effect.rs",
+    "findings": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "file": "crates/viewport/src/capture.rs",
+    "findings": [
+     8,
+     9,
+     10
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "capture_vulkan holds RefCell borrow_mut across GPU work",
+    "files": "crates/viewport/src/background_effect.rs:618-645, crates/viewport/src/background_effect.rs:777-815",
+    "severity": "high",
+    "why": "capture_vulkan() holds cache.borrow_mut() across create_buffer() and frame.capture_to() (and capture_gles() holds it across create_buffer()), risking a render-thread BorrowMutError panic on re-entrant capture or draw.",
+    "file": "crates/viewport/src/background_effect.rs",
+    "paths": [
+     "crates/viewport/src/background_effect.rs"
+    ],
+    "old_bundle": 14
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Failed backdrop capture retains stale cache.captured state",
+    "files": "crates/viewport/src/background_effect.rs:624-661, crates/viewport/src/background_effect.rs:786-815",
+    "severity": "medium",
+    "why": "Neither capture_gles() nor capture_vulkan() clears cache.captured before starting a same-size GPU capture, leaving prior-frame backdrop pixels and metadata active if capture fails.",
+    "file": "crates/viewport/src/background_effect.rs",
+    "paths": [
+     "crates/viewport/src/background_effect.rs"
+    ],
+    "old_bundle": 14
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Render-time set_forced mutation and stale-geometry damage_since mapping",
+    "files": "crates/viewport/src/background_effect.rs:199-206, crates/viewport/src/background_effect.rs:288-312, crates/viewport/src/background_effect.rs:946-957, crates/viewport/src/background_effect.rs:1447-1485",
+    "severity": "medium",
+    "why": "render_element() mutates shared SurfaceEffect.forced and commit (causing per-frame repaint storms if render passes disagree), while damage_since() maps historical rects using current surface_size/surface_geometry and its test uses unshrunk geometry.",
+    "file": "crates/viewport/src/background_effect.rs",
+    "paths": [
+     "crates/viewport/src/background_effect.rs"
+    ],
+    "old_bundle": 14
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Unbounded quadratic allocations in resolve_region()",
+    "files": "crates/viewport/src/background_effect.rs:1086-1128",
+    "severity": "medium",
+    "why": "resolve_region()'s Add loop allocates a new Vec per subtract_rect call across up to 1024 existing rects with no total-work budget, enabling a single valid wl_region commit to trigger tens of millions of main-thread allocations.",
+    "file": "crates/viewport/src/background_effect.rs",
+    "paths": [
+     "crates/viewport/src/background_effect.rs"
+    ],
+    "old_bundle": 14
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "advertise_background_effects skips BlurProgram on secondary GLES contexts",
+    "files": "crates/viewport/src/background_effect.rs:405-410, crates/viewport/src/background_effect.rs:680-691, crates/viewport/src/background_effect.rs:1202-1234",
+    "severity": "medium",
+    "why": "Returning early when background_effect_state is already Some prevents compiling BlurProgram on additional GPUs or recreated GLES contexts, leaving draw_gles() a silent no-op while capture_gles() still blits.",
+    "file": "crates/viewport/src/background_effect.rs",
+    "paths": [
+     "crates/viewport/src/background_effect.rs"
+    ],
+    "old_bundle": 14
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "for_shell admits empty rectangles into blur budget and capture",
+    "files": "crates/viewport/src/background_effect.rs:515-545",
+    "severity": "medium",
+    "why": "BackgroundEffectRenderElement::for_shell() does not reject empty requested rectangles before expand_blur_geometry(), turning 0x0 overlays into 32x32 elements that consume budget, run GPU captures, and emit damage while drawing nothing.",
+    "file": "crates/viewport/src/background_effect.rs",
+    "paths": [
+     "crates/viewport/src/background_effect.rs"
+    ],
+    "old_bundle": 14
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "draw_vulkan reallocates damage Vec every frame",
+    "files": "crates/viewport/src/background_effect.rs:497, crates/viewport/src/background_effect.rs:751, crates/viewport/src/background_effect.rs:874-876",
+    "severity": "low",
+    "why": "draw_vulkan() takes cache.damage with std::mem::take() and drops it after drawing instead of restoring it like draw_gles(), defeating buffer reuse on every Vulkan frame.",
+    "file": "crates/viewport/src/background_effect.rs",
+    "paths": [
+     "crates/viewport/src/background_effect.rs"
+    ],
+    "old_bundle": 14
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Missing Drop on Capture leaks host shortcut inhibitor",
+    "files": "crates/viewport/src/capture.rs:43-55",
+    "severity": "medium",
+    "why": "Capture relies on Rust drop to destroy its Wayland proxies, but wayland-client proxies do not send destroy requests on drop, leaving host shortcut inhibition active until the foreign wl_display disconnects.",
+    "file": "crates/viewport/src/capture.rs",
+    "paths": [
+     "crates/viewport/src/capture.rs"
+    ],
+    "old_bundle": 48
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Undispatched capture queue grows unboundedly and leaks globals",
+    "files": "crates/viewport/src/capture.rs:47, crates/viewport/src/capture.rs:65, crates/viewport/src/capture.rs:84-86, crates/viewport/src/capture.rs:96-125, crates/viewport/src/capture.rs:197-221",
+    "severity": "medium",
+    "why": "Capture.queue is never polled outside toggle(), queuing focus events indefinitely, while toggle() binds new registry globals into a temporary Globals that drops without destroying them, discards roundtrip/flush errors, and blocks the main loop.",
+    "file": "crates/viewport/src/capture.rs",
+    "paths": [
+     "crates/viewport/src/capture.rs"
+    ],
+    "old_bundle": 48
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Missing tests in capture.rs and handler-bypassed background_effect tests",
+    "files": "crates/viewport/src/capture.rs:1-231, crates/viewport/src/background_effect.rs:1253-1609, crates/viewport/src/background_effect_transaction_tests.rs:167-217",
+    "severity": "low",
+    "why": "capture.rs has no tests at all, and background_effect_transaction_tests.rs mutates cached state directly instead of testing ExtBackgroundEffectHandler requests, unset_blur_region, empty for_shell rects, force_blur toggles, or capture error recovery.",
+    "file": "crates/viewport/src/capture.rs",
+    "paths": [
+     "crates/viewport/src/capture.rs",
+     "crates/viewport/src/background_effect.rs",
+     "crates/viewport/src/background_effect_transaction_tests.rs"
+    ],
+    "old_bundle": 48
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "slice": "04-capture-hdr-color",
+  "slices": [
+   "04-capture-hdr-color"
+  ],
+  "severity": "high",
+  "count": 8,
+  "files": [
+   "crates/viewport/src/color_management.rs",
+   "crates/viewport/src/color_representation.rs"
+  ],
+  "supersedes": [
+   12,
+   13
+  ],
+  "sections": [
+   {
+    "slice": "04-capture-hdr-color",
+    "file": "crates/viewport/src/color_management.rs",
+    "findings": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "file": "crates/viewport/src/color_representation.rs",
+    "findings": [
+     7,
+     8
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Dead parent surface panics output_of_surface()",
+    "files": "crates/viewport/src/color_management.rs:1357-1367",
+    "severity": "high",
+    "why": "output_of_surface() checks surface.is_alive() only on entry, so walking get_parent(&root) across a subsurface whose parent wl_surface was destroyed invokes Smithay's get_parent on a dead surface and panics the compositor.",
+    "file": "crates/viewport/src/color_management.rs",
+    "paths": [
+     "crates/viewport/src/color_management.rs"
+    ],
+    "old_bundle": 12
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "SetImageDescription silently accepts failed image descriptions",
+    "files": "crates/viewport/src/color_management.rs:846-876, crates/viewport/src/color_management.rs:1202-1214",
+    "severity": "high",
+    "why": "Passing a failed or not-ready WpImageDescriptionV1 writes None into CachedSurfaceColor::pending() and silently unsets surface colour instead of posting a protocol error.",
+    "file": "crates/viewport/src/color_management.rs",
+    "paths": [
+     "crates/viewport/src/color_management.rs"
+    ],
+    "old_bundle": 12
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Deprecated sRGB TF sent on v2/v3 and chromaticities truncated",
+    "files": "crates/viewport/src/color_management.rs:219-234, crates/viewport/src/color_management.rs:644-658, crates/viewport/src/color_management.rs:947-962, crates/viewport/src/color_management.rs:1037-1048",
+    "severity": "medium",
+    "why": "describe() unconditionally sends deprecated WireTransferFunction::Srgb to v2/v3 clients and truncates chromaticity coordinates off by 1 ppm via `as i32`, while SetTfNamed fails to enforce bound-version TF restrictions.",
+    "file": "crates/viewport/src/color_management.rs",
+    "paths": [
+     "crates/viewport/src/color_management.rs"
+    ],
+    "old_bundle": 12
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "FIFO identity_for eviction enables cross-client churn and Feedback.last lag",
+    "files": "crates/viewport/src/color_management.rs:409-433, crates/viewport/src/color_management.rs:1122-1158, crates/viewport/src/color_management.rs:1182-1188, crates/viewport/src/color_management.rs:1305-1322, crates/viewport/src/color_management.rs:1393-1425",
+    "severity": "medium",
+    "why": "FIFO eviction in identity_for() lets any client minting 1024 descriptions evict SDR/HDR identities and broadcast spurious preferred_changed events to all clients, next_identity() saturates at u32::MAX instead of using 64-bit identities, and GetPreferred never updates Feedback.last.",
+    "file": "crates/viewport/src/color_management.rs",
+    "paths": [
+     "crates/viewport/src/color_management.rs"
+    ],
+    "old_bundle": 12
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "GetInformation idle deferral breaks Wayland round-trip ordering",
+    "files": "crates/viewport/src/color_management.rs:791-805",
+    "severity": "medium",
+    "why": "Deferring describe() and info.done() onto loop_handle.insert_idle allows a wl_display.sync in the same client flush to complete during dispatch_clients() before the info events are queued.",
+    "file": "crates/viewport/src/color_management.rs",
+    "paths": [
+     "crates/viewport/src/color_management.rs"
+    ],
+    "old_bundle": 12
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "SetLuminances validation gaps and silent mastering metadata acceptance",
+    "files": "crates/viewport/src/color_management.rs:280-285, crates/viewport/src/color_management.rs:676-722, crates/viewport/src/color_management.rs:991-1026",
+    "severity": "medium",
+    "why": "SetLuminances accepts reference_lum == 0 and min_lum > reference_lum * 10_000 while discarding min_lum/max_lum (reporting zero headroom for HLG), and unadvertised mastering metadata requests are silently accepted as no-ops.",
+    "file": "crates/viewport/src/color_management.rs",
+    "paths": [
+     "crates/viewport/src/color_management.rs"
+    ],
+    "old_bundle": 12
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "PixelFormat check bypassed on commits without new attach",
+    "files": "crates/viewport/src/color_representation.rs:185-241",
+    "severity": "high",
+    "why": "apply_pending_representation() writes SurfaceRepresentation before checking PixelFormat and returns early when SurfaceAttributes.buffer is not NewBuffer, allowing a client to commit Y'CbCr metadata onto an already-attached RGB buffer without raising Error::PixelFormat.",
+    "file": "crates/viewport/src/color_representation.rs",
+    "paths": [
+     "crates/viewport/src/color_representation.rs"
+    ],
+    "old_bundle": 13
+   },
+   {
+    "slice": "04-capture-hdr-color",
+    "title": "Blocked commit races with colour-representation destroy or recreate",
+    "files": "crates/viewport/src/color_representation.rs:213-215, crates/viewport/src/color_representation.rs:321-327, crates/viewport/src/color_representation.rs:444-458",
+    "severity": "medium",
+    "why": "Resolving the WpColorRepresentationSurfaceV1 object at transaction-apply time via object_for() skips Error::PixelFormat if the object was destroyed while blocked or posts the error on a newly recreated object.",
+    "file": "crates/viewport/src/color_representation.rs",
+    "paths": [
+     "crates/viewport/src/color_representation.rs"
+    ],
+    "old_bundle": 13
+   }
+  ],
+  "pending_decisions": [
+   2
+  ]
+ },
+ {
+  "id": 6,
+  "slice": "01-core-state",
+  "slices": [
+   "01-core-state"
+  ],
+  "severity": "high",
+  "count": 7,
+  "files": [
+   "crates/viewport/src/state/capture.rs",
+   "crates/viewport/src/state/output_controls.rs",
+   "crates/viewport/src/state/outputs.rs",
+   "crates/viewport/src/state/screencast.rs",
+   "crates/viewport/src/state/shell_lifecycle.rs"
+  ],
+  "supersedes": [
+   1,
+   41,
+   44,
+   45
+  ],
+  "sections": [
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/capture.rs",
+    "findings": [
+     1,
+     2,
+     3
+    ]
+   },
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/output_controls.rs",
+    "findings": [
+     4,
+     5
+    ]
+   },
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/screencast.rs",
+    "findings": [
+     6
+    ]
+   },
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/shell_lifecycle.rs",
+    "findings": [
+     7
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "01-core-state",
+    "title": "Capture drop helpers run after space unmap and miss window capture frames and last-output screenshots",
+    "files": "crates/viewport/src/state/capture.rs:1651-1670, crates/viewport/src/state/capture.rs:1776-1785, crates/viewport/src/state/screencast.rs:1137-1144, crates/viewport/src/state/outputs.rs:306, crates/viewport/src/state/outputs.rs:325-326, crates/viewport/src/state/outputs.rs:950, crates/viewport/src/state/outputs.rs:972-973",
+    "severity": "medium",
+    "why": "Because callers unmap the output before calling `drop_pending_capture_frames_for` and `drop_pending_screenshots_for`, `space.output_geometry(output)` is `None` so `window_is_on` always returns `false` and `space.outputs().next() == Some(output)` is always `false`.",
+    "file": "crates/viewport/src/state/capture.rs",
+    "paths": [
+     "crates/viewport/src/state/capture.rs",
+     "crates/viewport/src/state/screencast.rs",
+     "crates/viewport/src/state/outputs.rs"
+    ],
+    "old_bundle": 41
+   },
+   {
+    "slice": "01-core-state",
+    "title": "Image capture reports output transform on buffers already rendered upright with Transform::Normal",
+    "files": "crates/viewport/src/state/capture.rs:1951-1960, crates/viewport/src/state/capture.rs:1987-1991, crates/viewport/src/state/capture.rs:2040-2044",
+    "severity": "medium",
+    "why": "Both offscreen and DMA-BUF capture paths composite upright with `Transform::Normal` at `transform_size(mode.size)`, but `service_image_capture` passes `frame_output.current_transform()` to `frame.success`, double-transforming rotated or flipped captures.",
+    "file": "crates/viewport/src/state/capture.rs",
+    "paths": [
+     "crates/viewport/src/state/capture.rs"
+    ],
+    "old_bundle": 41
+   },
+   {
+    "slice": "01-core-state",
+    "title": "Portal screenshot overflow beyond encoder cap stalls on idle desktop until timeout",
+    "files": "crates/viewport/src/state/capture.rs:1186-1190, crates/viewport/src/state/capture.rs:1213-1219, crates/viewport/src/state/capture.rs:1380-1389",
+    "severity": "low",
+    "why": "Requests left queued when `room == 0` or past `MAX_SCREENSHOT_ENCODERS` never schedule a retry or wakeup when an encoder thread finishes, letting them expire after `SCREENSHOT_TIMEOUT` on an idle desk.",
+    "file": "crates/viewport/src/state/capture.rs",
+    "paths": [
+     "crates/viewport/src/state/capture.rs"
+    ],
+    "old_bundle": 41
+   },
+   {
+    "slice": "01-core-state",
+    "title": "set_hdr fast path can mark a GLES secondary GPU output as HDR",
+    "files": "crates/viewport/src/state/output_controls.rs:181, crates/viewport/src/state/output_controls.rs:249-269",
+    "severity": "medium",
+    "why": "On a mixed Vulkan/GLES multi-GPU system, the connector-match fast path in `set_hdr` sets `surface.hdr = true` and returns `Ok(())` before the per-GPU `gpu.renderer.colour_managed()` guard runs.",
+    "file": "crates/viewport/src/state/output_controls.rs",
+    "paths": [
+     "crates/viewport/src/state/output_controls.rs"
+    ],
+    "old_bundle": 45
+   },
+   {
+    "slice": "01-core-state",
+    "title": "set_adaptive_sync ignores per-head VRR overrides and skips vrr_enabled readback and layout notification",
+    "files": "crates/viewport/src/state/output_controls.rs:368-401, crates/viewport/src/state/outputs.rs:103-112",
+    "severity": "low",
+    "why": "`set_adaptive_sync` overwrites VRR on all DRM surfaces regardless of `self.output_vrr`, records `output_vrr_effective` without querying `vrr_enabled()`, leaves refusal backoff state untouched, and omits `notify_output_layout()`.",
+    "file": "crates/viewport/src/state/output_controls.rs",
+    "paths": [
+     "crates/viewport/src/state/output_controls.rs",
+     "crates/viewport/src/state/outputs.rs"
+    ],
+    "old_bundle": 45
+   },
+   {
+    "slice": "01-core-state",
+    "title": "PipeWire connection leaks when a cast stops before NODE_TIMEOUT fires",
+    "files": "crates/viewport/src/state/screencast.rs:166-169, crates/viewport/src/state/screencast.rs:2352-2364, crates/viewport/src/state/screencast.rs:2378-2383",
+    "severity": "medium",
+    "why": "`stop_cast` retains `self.pipewire` while `pending_shares` holds the timed entry, and `finish_share` returns early on already-named shares without dropping `self.pipewire` when both lists become empty.",
+    "file": "crates/viewport/src/state/screencast.rs",
+    "paths": [
+     "crates/viewport/src/state/screencast.rs"
+    ],
+    "old_bundle": 44
+   },
+   {
+    "slice": "01-core-state",
+    "title": "Unrecoverable WPE shell termination keeps stale owned buffer and skips lock-screen fail-closed repaint",
+    "files": "crates/viewport/src/state/shell_lifecycle.rs:643-668, crates/viewport/src/state/shell_lifecycle.rs:696-698, crates/viewport/src/state/screencast.rs:1930-1938",
+    "severity": "medium",
+    "why": "`restart_shell` leaves `shells[page].owned` populated on `!reason.is_recoverable()` so `shell_can_draw()` still reports a live UI for portal choosers, and never sets `needs_render = true` after `forget_lock_screen()` to paint fail-closed black.",
+    "file": "crates/viewport/src/state/shell_lifecycle.rs",
+    "paths": [
+     "crates/viewport/src/state/shell_lifecycle.rs",
+     "crates/viewport/src/state/screencast.rs"
+    ],
+    "old_bundle": 44
+   }
+  ],
+  "pending_decisions": [
+   1
+  ]
+ },
+ {
+  "id": 8,
+  "slice": "06-tray-dbus-media",
+  "slices": [
+   "06-tray-dbus-media"
+  ],
+  "severity": "high",
+  "count": 7,
+  "files": [
+   "crates/viewport/src/bluetooth.rs"
+  ],
+  "supersedes": [
+   24
+  ],
+  "sections": [
+   {
+    "slice": "06-tray-dbus-media",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "findings": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Bluetooth connection method_timeout cuts Pair and Connect short at 15s",
+    "files": "crates/viewport/src/bluetooth.rs:60, crates/viewport/src/bluetooth.rs:70, crates/viewport/src/bluetooth.rs:723, crates/viewport/src/bluetooth.rs:1408, crates/viewport/src/bluetooth.rs:1465",
+    "severity": "high",
+    "why": "Setting `.method_timeout(CALL_TIMEOUT)` (15s) on the BlueZ connection causes zbus to abort `Pair` and `Connect` after 15s, rendering `LONG_CALL_TIMEOUT` (60s) unreachable.",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "paths": [
+     "crates/viewport/src/bluetooth.rs"
+    ],
+    "old_bundle": 24
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Bluetooth agent registration fails repeatedly after D-Bus activation",
+    "files": "crates/viewport/src/bluetooth.rs:1557, crates/viewport/src/bluetooth.rs:1640, crates/viewport/src/bluetooth.rs:1654",
+    "severity": "medium",
+    "why": "`register_agent()` queries `bluez_owner()` before calling `RegisterAgent`, so if `RegisterAgent` D-Bus-activates `org.bluez`, `self.agent` stays `None` and subsequent pairings repeatedly fail registration with `AlreadyExists`.",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "paths": [
+     "crates/viewport/src/bluetooth.rs"
+    ],
+    "old_bundle": 24
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Bluetooth forget_picker spawns a new worker when prior worker died",
+    "files": "crates/viewport/src/bluetooth.rs:138-144, crates/viewport/src/bluetooth.rs:161-163, crates/viewport/src/bluetooth.rs:226-255",
+    "severity": "medium",
+    "why": "When `self.worker` holds a dead sender, `watch(false)`/`forget_picker()` hits `SendError` in `Bluetooth::send` and spawns a fresh worker thread and system bus connection solely to deliver `Command::Watch(false)`.",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "paths": [
+     "crates/viewport/src/bluetooth.rs"
+    ],
+    "old_bundle": 24
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Bluetooth idle Power and Device commands drop snapshots and leak stale errors",
+    "files": "crates/viewport/src/bluetooth.rs:942-944, crates/viewport/src/bluetooth.rs:968-990, crates/viewport/src/bluetooth.rs:1062-1071",
+    "severity": "medium",
+    "why": "`publish()` returns early when `!self.watching`, discarding results of idle `Power`/`Device` commands and leaving any `self.error` sitting on the worker until the next picker open displays it as a stale error.",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "paths": [
+     "crates/viewport/src/bluetooth.rs"
+    ],
+    "old_bundle": 24
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Bluetooth snapshots have no device count or string length bounds",
+    "files": "crates/viewport/src/bluetooth.rs:1758-1800",
+    "severity": "medium",
+    "why": "`assemble()` copies all `Device1` objects and their `Alias`/`Icon`/`Address` strings uncapped, letting over-the-air BLE advertisement floods bloat IPC snapshots sent to the shell.",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "paths": [
+     "crates/viewport/src/bluetooth.rs"
+    ],
+    "old_bundle": 24
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Bluetooth restore duplicates Watch(true) and set_discovery duplicates objects fetch",
+    "files": "crates/viewport/src/bluetooth.rs:251-254, crates/viewport/src/bluetooth.rs:268-285, crates/viewport/src/bluetooth.rs:942-949, crates/viewport/src/bluetooth.rs:1245-1248",
+    "severity": "low",
+    "why": "Restarting a dead worker with `pairing.is_some()` on `Watch(true)` executes both `Restore { watching: true }` and `Watch(true)`, and `set_discovery` re-fetches `GetManagedObjects` via `self.adapter()` when the passed tree already had no adapter or timed out.",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "paths": [
+     "crates/viewport/src/bluetooth.rs"
+    ],
+    "old_bundle": 24
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Bluetooth set_power toggle swallows Powered read errors",
+    "files": "crates/viewport/src/bluetooth.rs:1322-1323",
+    "severity": "low",
+    "why": "`set_power(None)` uses `.unwrap_or(false)` on `proxy.property::<bool>(\"Powered\")`, silently turning a bus read failure into an unconditional `Powered = true` write.",
+    "file": "crates/viewport/src/bluetooth.rs",
+    "paths": [
+     "crates/viewport/src/bluetooth.rs"
+    ],
+    "old_bundle": 24
+   }
+  ]
+ },
+ {
+  "id": 9,
+  "slice": "05-input-focus-text",
+  "slices": [
+   "05-input-focus-text"
+  ],
+  "severity": "high",
+  "count": 6,
+  "files": [
+   "crates/viewport/src/focus.rs",
+   "crates/viewport/src/input.rs",
+   "crates/viewport/src/state.rs"
+  ],
+  "supersedes": [
+   16
+  ],
+  "sections": [
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/input.rs",
+    "findings": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "05-input-focus-text",
+    "title": "Shortcut inhibitor preempts portal consent picker keyboard handling",
+    "files": "crates/viewport/src/input.rs:775-825",
+    "severity": "high",
+    "why": "Forwarding keys under `if inhibited` before checking `state.picker.is_some()` leaks picker keystrokes to the inhibited client and prevents keyboard confirmation or cancellation of the consent dialog.",
+    "file": "crates/viewport/src/input.rs",
+    "paths": [
+     "crates/viewport/src/input.rs"
+    ],
+    "old_bundle": 16
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Virtual keyboard bypasses lock and single-bool keymap flag corrupts sibling devices on removal",
+    "files": "crates/viewport/src/input.rs:2650-2710, crates/viewport/src/state.rs:2258",
+    "severity": "high",
+    "why": "`VirtualKeyboardHandler` mutates the seat keymap and modifiers while locked without syncing EIS or `logo_held`, and removing one virtual keyboard resets another's keymap and releases all seat keys due to a single boolean flag.",
+    "file": "crates/viewport/src/input.rs",
+    "paths": [
+     "crates/viewport/src/input.rs",
+     "crates/viewport/src/state.rs"
+    ],
+    "old_bundle": 16
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Consuming release+ key/button bindings swallow releases after forwarding presses",
+    "files": "crates/viewport/src/input.rs:1018-1045, crates/viewport/src/input.rs:1358-1378",
+    "severity": "medium",
+    "why": "Intercepting a release-only consuming binding whose press was forwarded to a client prevents the client from ever receiving the release, leaving keys repeating or pointer buttons stuck down.",
+    "file": "crates/viewport/src/input.rs",
+    "paths": [
+     "crates/viewport/src/input.rs"
+    ],
+    "old_bundle": 16
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Shell button-grab check misroutes multi-button releases and multi-output WPE releases",
+    "files": "crates/viewport/src/input.rs:1618-1635, crates/viewport/src/input.rs:2221-2245",
+    "severity": "medium",
+    "why": "Checking `!shell_grabbed_buttons.is_empty()` instead of membership sends unrelated client button releases to the shell, and `shell_pointer_button` routes releases by current cursor position instead of the press-originating WPE page.",
+    "file": "crates/viewport/src/input.rs",
+    "paths": [
+     "crates/viewport/src/input.rs"
+    ],
+    "old_bundle": 16
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "Uncancelled long_press and repeating timers cause premature firing and repeat amplification",
+    "files": "crates/viewport/src/input.rs:2126-2177, crates/viewport/src/input.rs:391-408",
+    "severity": "medium",
+    "why": "Neither `arm_long_press` nor `arm_repeating` stores or removes calloop `RegistrationToken`s on key release, so rapid re-presses trigger stale timers early and stack multiple concurrent repeating timers.",
+    "file": "crates/viewport/src/input.rs",
+    "paths": [
+     "crates/viewport/src/input.rs"
+    ],
+    "old_bundle": 16
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "auto_consuming+ mispredicts Focus actions and still executes non-acting bindings",
+    "files": "crates/viewport/src/input.rs:918-926, crates/viewport/src/input.rs:1310-1325, crates/viewport/src/input.rs:2448-2460, crates/viewport/src/focus.rs:103-112",
+    "severity": "medium",
+    "why": "`binding_will_act` disagrees with `focus_direction` when `focused == NO_VIEW` or at output edges, and `auto_consuming` still executes the action when `binding_will_act` is false while forwarding the input.",
+    "file": "crates/viewport/src/input.rs",
+    "paths": [
+     "crates/viewport/src/input.rs",
+     "crates/viewport/src/focus.rs"
+    ],
+    "old_bundle": 16
+   }
+  ]
+ },
+ {
+  "id": 10,
+  "slice": "06-tray-dbus-media",
+  "slices": [
+   "06-tray-dbus-media"
+  ],
+  "severity": "high",
+  "count": 4,
+  "files": [
+   "crates/viewport/src/mpris.rs"
+  ],
+  "supersedes": [
+   21
+  ],
+  "sections": [
+   {
+    "slice": "06-tray-dbus-media",
+    "file": "crates/viewport/src/mpris.rs",
+    "findings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "MPRIS pseudo-filesystem check bypassed via path traversal or symlinks",
+    "files": "crates/viewport/src/mpris.rs:717-723, crates/viewport/src/mpris.rs:734-740",
+    "severity": "high",
+    "why": "`in_pseudo_filesystem()` inspects only `path.components().nth(1)` on an uncanonicalized path, allowing `file:///tmp/../proc/...`, `file:///tmp/../dev/...`, or symlinks to bypass the guard.",
+    "file": "crates/viewport/src/mpris.rs",
+    "paths": [
+     "crates/viewport/src/mpris.rs"
+    ],
+    "old_bundle": 21
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "MPRIS passes unvalidated 16 MiB data URLs and reads cover art outside deadline",
+    "files": "crates/viewport/src/mpris.rs:66, crates/viewport/src/mpris.rs:70-84, crates/viewport/src/mpris.rs:587, crates/viewport/src/mpris.rs:624, crates/viewport/src/mpris.rs:707",
+    "severity": "medium",
+    "why": "`art_url()` forwards arbitrary `data:` URLs up to 16 MiB without MIME checks (admitting SVG/HTML payloads) and executes file I/O in `from_metadata()` after `with_deadline` returns.",
+    "file": "crates/viewport/src/mpris.rs",
+    "paths": [
+     "crates/viewport/src/mpris.rs"
+    ],
+    "old_bundle": 21
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "MPRIS sequential probing stalls up to 128s and refresh lacks candidate fallback",
+    "files": "crates/viewport/src/mpris.rs:450, crates/viewport/src/mpris.rs:493-498",
+    "severity": "medium",
+    "why": "`pick()` probes up to 32 players sequentially under 4s timeouts (repeatable via `NameOwnerChanged`), and `refresh()` returns `None` instead of trying the next player if the selected player's `read()` fails or is empty.",
+    "file": "crates/viewport/src/mpris.rs",
+    "paths": [
+     "crates/viewport/src/mpris.rs"
+    ],
+    "old_bundle": 21
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "MPRIS signal pumps ignore disconnect and worker never restarts",
+    "files": "crates/viewport/src/mpris.rs:208-212, crates/viewport/src/mpris.rs:299-301, crates/viewport/src/mpris.rs:322, crates/viewport/src/mpris.rs:351",
+    "severity": "medium",
+    "why": "Both `dbus_util::pump` calls pass `|_| {}` as `ended`, `build_blocking` lacks `with_deadline`, and `Mpris::send` ignores channel errors, leaving stale media state and dead controls after a bus restart or early failure.",
+    "file": "crates/viewport/src/mpris.rs",
+    "paths": [
+     "crates/viewport/src/mpris.rs"
+    ],
+    "old_bundle": 21
+   }
+  ]
+ },
+ {
+  "id": 11,
+  "slice": "06-tray-dbus-media",
+  "slices": [
+   "06-tray-dbus-media"
+  ],
+  "severity": "high",
+  "count": 4,
+  "files": [
+   "crates/viewport/src/notification.rs"
+  ],
+  "supersedes": [
+   23
+  ],
+  "sections": [
+   {
+    "slice": "06-tray-dbus-media",
+    "file": "crates/viewport/src/notification.rs",
+    "findings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Notification owner insertion races compositor delivery",
+    "files": "crates/viewport/src/notification.rs:446-467, crates/viewport/src/notification.rs:273-279",
+    "severity": "high",
+    "why": "`Server::notify` sends `Message::Add` before inserting `(id, sender)` into `self.owners`, so immediate `invoke_action`/`closed` calls can drop signals as unowned and immediate `forget`/`trim` calls can leave an orphaned owner row re-inserted afterward.",
+    "file": "crates/viewport/src/notification.rs",
+    "paths": [
+     "crates/viewport/src/notification.rs"
+    ],
+    "old_bundle": 23
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Synchronous notification D-Bus setup and signal emission on event loop with no timeout",
+    "files": "crates/viewport/src/notification.rs:178-195, crates/viewport/src/notification.rs:283-301",
+    "severity": "high",
+    "why": "`Notifications::start` and `emit` run `build_blocking`, `take_name`, and `emit_blocking` directly on the compositor thread over a connection with no `method_timeout`, stalling the compositor if the session bus wedges.",
+    "file": "crates/viewport/src/notification.rs",
+    "paths": [
+     "crates/viewport/src/notification.rs"
+    ],
+    "old_bundle": 23
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Notification history eviction strips ownership from still-live popups",
+    "files": "crates/viewport/src/notification.rs:267-281, crates/viewport/src/notification.rs:366-371, crates/viewport/src/notification.rs:793-810",
+    "severity": "medium",
+    "why": "Flooding 50 notifications evicts earlier entries from `History` and deletes their `self.owners` rows even while critical/non-expiring popups remain on screen, dropping their `ActionInvoked`/`NotificationClosed` signals and letting any peer close them via `may_close`.",
+    "file": "crates/viewport/src/notification.rs",
+    "paths": [
+     "crates/viewport/src/notification.rs"
+    ],
+    "old_bundle": 23
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Notification resolve_id can return spec-forbidden ID 0 on u32 wraparound",
+    "files": "crates/viewport/src/notification.rs:143, crates/viewport/src/notification.rs:348-356",
+    "severity": "low",
+    "why": "`next.fetch_add(1)` does not skip `0` when wrapping past `u32::MAX` (reachable directly if `sender` is `None` and `replaces_id == u32::MAX`).",
+    "file": "crates/viewport/src/notification.rs",
+    "paths": [
+     "crates/viewport/src/notification.rs"
+    ],
+    "old_bundle": 23
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "slice": "05-input-focus-text",
+  "slices": [
+   "05-input-focus-text"
+  ],
+  "severity": "high",
+  "count": 3,
+  "files": [
+   "crates/viewport/src/input_capture.rs"
+  ],
+  "supersedes": [
+   17
+  ],
+  "sections": [
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/input_capture.rs",
+    "findings": [
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "05-input-focus-text",
+    "title": "Ctrl+Alt+Escape unconditionally swallowed without active capture and leaks peer Escape release",
+    "files": "crates/viewport/src/input_capture.rs:1669-1686, crates/viewport/src/input_capture.rs:1278-1281",
+    "severity": "high",
+    "why": "`intercept_input_capture` swallows `Ctrl+Alt+Escape` even with no active capture session or under a shortcut inhibitor, and when active records Escape in `captured_keys` before suspending so the peer receives an unmatched Escape release.",
+    "file": "crates/viewport/src/input_capture.rs",
+    "paths": [
+     "crates/viewport/src/input_capture.rs"
+    ],
+    "old_bundle": 17
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "input_capture_disconnected clears suppressed keys/buttons right after deactivation populates them",
+    "files": "crates/viewport/src/input_capture.rs:1093-1115, crates/viewport/src/input_capture.rs:1321-1327",
+    "severity": "high",
+    "why": "Clearing `suppressed_keys` and `suppressed_buttons` two lines after `deactivate_input_capture()` populates them causes physical releases of peer-held inputs to leak as orphan releases to local clients.",
+    "file": "crates/viewport/src/input_capture.rs",
+    "paths": [
+     "crates/viewport/src/input_capture.rs"
+    ],
+    "old_bundle": 17
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "input_capture absolute pointer uses only first output and single-bool ctrl/alt desync on dual keys",
+    "files": "crates/viewport/src/input_capture.rs:1586-1590, crates/viewport/src/input_capture.rs:1622-1626, crates/viewport/src/input_capture.rs:1736-1748, crates/viewport/src/input_capture.rs:1856-1865",
+    "severity": "medium",
+    "why": "Using `outputs().next()` breaks multi-monitor absolute capture coordinates/barriers, and tracking Left/Right Ctrl or Alt in single booleans clears the modifier when either side is released.",
+    "file": "crates/viewport/src/input_capture.rs",
+    "paths": [
+     "crates/viewport/src/input_capture.rs"
+    ],
+    "old_bundle": 17
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "slice": "06-tray-dbus-media",
+  "slices": [
+   "06-tray-dbus-media"
+  ],
+  "severity": "high",
+  "count": 2,
+  "files": [
+   "crates/viewport/src/sound.rs"
+  ],
+  "supersedes": [
+   22
+  ],
+  "sections": [
+   {
+    "slice": "06-tray-dbus-media",
+    "file": "crates/viewport/src/sound.rs",
+    "findings": [
+     1,
+     2
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Sound decoder FIFO TOCTOU hang and unbounded file read",
+    "files": "crates/viewport/src/sound.rs:62-67, crates/viewport/src/sound.rs:551-567",
+    "severity": "high",
+    "why": "`decode()` opens untrusted `sound-file` hints via blocking `File::open` without `O_NONBLOCK`, no pseudo-filesystem check, and no `.take(MAX_FILE + 1)` wrapper before `MediaSourceStream`, letting a TOCTOU FIFO swap hang the sole sound thread permanently or a `/proc`/growing file bypass `MAX_FILE`.",
+    "file": "crates/viewport/src/sound.rs",
+    "paths": [
+     "crates/viewport/src/sound.rs"
+    ],
+    "old_bundle": 22
+   },
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Missing unit test coverage for sound Cache/decode bounds and notification/tray/MPRIS edge paths",
+    "files": "crates/viewport/src/sound.rs:139-198, crates/viewport/src/sound.rs:545-626, crates/viewport/src/sound.rs:794-985",
+    "severity": "low",
+    "why": "`sound::Cache` LRU eviction/byte accounting and `sound::decode` file/sample/type caps have zero non-ignored unit tests, leaving regressions in DoS bounds and audio decoding unguarded.",
+    "file": "crates/viewport/src/sound.rs",
+    "paths": [
+     "crates/viewport/src/sound.rs"
+    ],
+    "old_bundle": 22
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "high",
+  "count": 2,
+  "files": [
+   "docs/viewport.1",
+   "packaging/aur/viewport-chromium/.SRCINFO",
+   "packaging/aur/viewport-webkitgtk/.SRCINFO",
+   "packaging/aur/viewport-wpe/.SRCINFO",
+   "scripts/check-versions.sh",
+   "scripts/vendor-shell-deps.sh"
+  ],
+  "supersedes": [
+   36,
+   58
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "packaging/aur/viewport-chromium/.SRCINFO",
+    "findings": [
+     1
+    ]
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/check-versions.sh",
+    "findings": [
+     2
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Stale AUR .SRCINFO files pin mutable #tag= instead of #commit= and escape version checks",
+    "files": "packaging/aur/viewport-chromium/.SRCINFO:42, packaging/aur/viewport-webkitgtk/.SRCINFO:44, packaging/aur/viewport-wpe/.SRCINFO:44, scripts/check-versions.sh:297-352",
+    "severity": "high",
+    "why": "All three release PKGBUILDs pin immutable #commit=$_commit while their .SRCINFO metadata still advertises mutable #tag=v0.12.0, and check-versions.sh never inspects .SRCINFO files.",
+    "file": "packaging/aur/viewport-chromium/.SRCINFO",
+    "paths": [
+     "packaging/aur/viewport-chromium/.SRCINFO",
+     "packaging/aur/viewport-webkitgtk/.SRCINFO",
+     "packaging/aur/viewport-wpe/.SRCINFO",
+     "scripts/check-versions.sh"
+    ],
+    "old_bundle": 36
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Fragile version and vendoring verification in check-versions.sh and vendor-shell-deps.sh",
+    "files": "scripts/check-versions.sh:232-239, scripts/check-versions.sh:297-352, docs/viewport.1:1, scripts/vendor-shell-deps.sh:46, scripts/vendor-shell-deps.sh:57-59",
+    "severity": "low",
+    "why": "check-versions.sh sources PKGBUILDs directly and omits docs/viewport.1:1, while vendor-shell-deps.sh greps minified GSAP variable names te.version=Gt.version=Fe.version and parses JSON with indentation-sensitive sed.",
+    "file": "scripts/check-versions.sh",
+    "paths": [
+     "scripts/check-versions.sh",
+     "docs/viewport.1",
+     "scripts/vendor-shell-deps.sh"
+    ],
+    "old_bundle": 58
+   }
+  ]
+ },
+ {
+  "id": 15,
+  "slice": "06-tray-dbus-media",
+  "slices": [
+   "06-tray-dbus-media"
+  ],
+  "severity": "high",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/dbus.rs"
+  ],
+  "supersedes": [
+   19
+  ],
+  "sections": [
+   {
+    "slice": "06-tray-dbus-media",
+    "file": "crates/viewport/src/dbus.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "Session bus guard bypassed when DBUS_SESSION_BUS_ADDRESS is unset",
+    "files": "crates/viewport/src/dbus.rs:483-504, crates/viewport/src/dbus.rs:582-601",
+    "severity": "high",
+    "why": "`session_bus_address()` omits `unix:path=` in its `XDG_RUNTIME_DIR` fallback so `is_session_bus()` returns `false`, letting nested/headless compositors claim session-wide D-Bus names, with no test covering the fallback.",
+    "file": "crates/viewport/src/dbus.rs",
+    "paths": [
+     "crates/viewport/src/dbus.rs"
+    ],
+    "old_bundle": 19
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "high",
+  "count": 1,
+  "files": [
+   "nix/vdi.nix",
+   "nix/vm.nix"
+  ],
+  "supersedes": [
+   38
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "nix/vm.nix",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "NixOS VM and VDI images drop --config and VDI overrides configured cef with unpinned remote chromium",
+    "files": "nix/vm.nix:155-156, nix/vm.nix:170, nix/vdi.nix:25-31, nix/vdi.nix:137-140",
+    "severity": "high",
+    "why": "Both loginShellInit hooks start viewport without --config so programs.viewport.terminal (foot) never reaches the compositor, and vdi.nix:138 runs unpinned remote nix run --refresh github:codebam/viewport (default chromium) instead of the configured local cef backend.",
+    "file": "nix/vm.nix",
+    "paths": [
+     "nix/vm.nix",
+     "nix/vdi.nix"
+    ],
+    "old_bundle": 38
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "high",
+  "count": 1,
+  "files": [
+   "packaging/Containerfile"
+  ],
+  "supersedes": [
+   37
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "packaging/Containerfile",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Arch Containerfile requests non-existent cargo package and obsolete C dependencies",
+    "files": "packaging/Containerfile:18-22",
+    "severity": "high",
+    "why": "pacman -Syu requests non-existent Arch package cargo (contradicting packaging/aur/viewport-chromium/PKGBUILD:77-78 and packaging/build-in-container.sh:82-84) alongside removed C-tree packages pixman, json-glib, and xcb-util-wm, breaking container builds.",
+    "file": "packaging/Containerfile",
+    "paths": [
+     "packaging/Containerfile"
+    ],
+    "old_bundle": 37
+   }
+  ]
+ },
+ {
+  "id": 19,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "high",
+  "count": 1,
+  "files": [
+   "tests/lock-delay.test.sh"
+  ],
+  "supersedes": [
+   40
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/lock-delay.test.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "lock-delay.test.sh omits both documented black-phase pixel capture and cancellation assertions",
+    "files": "tests/lock-delay.test.sh:6-11, tests/lock-delay.test.sh:109-146",
+    "severity": "high",
+    "why": "Despite promising to verify desktop visibility before delay, black output during the delay, and cancellation on input during the black phase, lines 109-146 only grep log lines during the delay and never test cancellation at all.",
+    "file": "tests/lock-delay.test.sh",
+    "paths": [
+     "tests/lock-delay.test.sh"
+    ],
+    "old_bundle": 40
+   }
+  ]
+ },
+ {
+  "id": 20,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "high",
+  "count": 1,
+  "files": [
+   "tests/screencast-restore.test.sh"
+  ],
+  "supersedes": [
+   35
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/screencast-restore.test.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Vacuous screencast-restore types consent test restarts compositor first",
+    "files": "tests/screencast-restore.test.sh:290-300",
+    "severity": "high",
+    "why": "Lines 294-295 restart the compositor before passing token.bin with --types 2, so the token is already rejected as an unknown post-restart token (lines 262-270) even if the source-type consent check is broken.",
+    "file": "tests/screencast-restore.test.sh",
+    "paths": [
+     "tests/screencast-restore.test.sh"
+    ],
+    "old_bundle": 35
+   }
+  ]
+ },
+ {
+  "id": 21,
+  "slice": "01-core-state",
+  "slices": [
+   "01-core-state"
+  ],
+  "severity": "medium",
+  "count": 3,
+  "files": [
+   "crates/viewport/src/state/config_apply.rs"
+  ],
+  "supersedes": [
+   43
+  ],
+  "sections": [
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/config_apply.rs",
+    "findings": [
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "01-core-state",
+    "title": "Config reload wipes live cursor auto-hide when hide_after_ms is absent or negative",
+    "files": "crates/viewport/src/state/config_apply.rs:410, crates/viewport/src/state/config_apply.rs:430-435, crates/viewport/src/state/config_apply.rs:925-937",
+    "severity": "medium",
+    "why": "Passing `file.cursor.hide_after_ms` directly to `cursor_hide.set_after_ms` clears `after` to `None` whenever the key is omitted or negative, disabling runtime-set cursor hiding while `self.config.cursor` still advertises the prior timeout.",
+    "file": "crates/viewport/src/state/config_apply.rs",
+    "paths": [
+     "crates/viewport/src/state/config_apply.rs"
+    ],
+    "old_bundle": 43
+   },
+   {
+    "slice": "01-core-state",
+    "title": "Removing an output entry from outputs config leaks its mirror and per-head VRR policy",
+    "files": "crates/viewport/src/state/config_apply.rs:537-561, crates/viewport/src/state/config_apply.rs:615-645, crates/viewport/src/state/config_apply.rs:758-762",
+    "severity": "medium",
+    "why": "`stale_mirrors` and `stale_vrr` use `is_some_and` before `self.output_config = file.outputs` discards omitted heads, leaving dropped heads permanently mirrored/VRR-pinned, and VRR reload paths also omit clearing `surface.vrr_retry_at`.",
+    "file": "crates/viewport/src/state/config_apply.rs",
+    "paths": [
+     "crates/viewport/src/state/config_apply.rs"
+    ],
+    "old_bundle": 43
+   },
+   {
+    "slice": "01-core-state",
+    "title": "Invalid layer_rules overwrite advertised config.layer_rules on reload",
+    "files": "crates/viewport/src/state/config_apply.rs:254-267",
+    "severity": "low",
+    "why": "`apply_config` writes `self.config.layer_rules` before `Rules::compile` validates the rules, causing the UI and `config.save` to advertise and persist rejected rules while live `self.layer_rules` keeps the old set.",
+    "file": "crates/viewport/src/state/config_apply.rs",
+    "paths": [
+     "crates/viewport/src/state/config_apply.rs"
+    ],
+    "old_bundle": 43
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "slice": "05-input-focus-text",
+  "slices": [
+   "05-input-focus-text"
+  ],
+  "severity": "medium",
+  "count": 2,
+  "files": [
+   "crates/viewport/src/input/inject.rs",
+   "crates/viewport/src/libei.rs"
+  ],
+  "supersedes": [
+   49,
+   50
+  ],
+  "sections": [
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/input/inject.rs",
+    "findings": [
+     1
+    ]
+   },
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/libei.rs",
+    "findings": [
+     2
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "05-input-focus-text",
+    "title": "Key-release sweeps omit logo_held updates and EIS modifier sync",
+    "files": "crates/viewport/src/input/inject.rs:134-212, crates/viewport/src/input/inject.rs:234-292",
+    "severity": "medium",
+    "why": "`release_injected_key` and `release_held_keys` release xkb keys on disconnect or lock without updating `logo_held` (`Event::Modifiers`) or calling `sync_eis_modifiers()`.",
+    "file": "crates/viewport/src/input/inject.rs",
+    "paths": [
+     "crates/viewport/src/input/inject.rs"
+    ],
+    "old_bundle": 50
+   },
+   {
+    "slice": "05-input-focus-text",
+    "title": "libei disconnect cleanup leaves drags/grabs stuck and eis_input skips activity and drops releases under lock",
+    "files": "crates/viewport/src/libei.rs:555-630, crates/viewport/src/libei.rs:685-701, crates/viewport/src/input/inject.rs:311-353",
+    "severity": "medium",
+    "why": "Disconnect cleanup calls `inject_button` instead of `process_input_event` bookkeeping (stranding `pointer_drag`/`shell_grabbed_buttons`), absolute pointer/touch skip idle and cursor-hide updates, and early return under lock drops releases without updating `held`.",
+    "file": "crates/viewport/src/libei.rs",
+    "paths": [
+     "crates/viewport/src/libei.rs",
+     "crates/viewport/src/input/inject.rs"
+    ],
+    "old_bundle": 49
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 2,
+  "files": [
+   "flake.nix",
+   "packaging/aur/viewport-chromium-git/PKGBUILD",
+   "packaging/aur/viewport-chromium/PKGBUILD",
+   "packaging/aur/viewport-webkitgtk-git/PKGBUILD",
+   "packaging/aur/viewport-webkitgtk/PKGBUILD"
+  ],
+  "supersedes": [
+   55
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "flake.nix",
+    "findings": [
+     1,
+     2
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "AUR wrapper scripts let inherited VIEWPORT_SHELL_BACKEND override the packaged backend",
+    "files": "packaging/aur/viewport-chromium/PKGBUILD:125, packaging/aur/viewport-webkitgtk/PKGBUILD:129, packaging/aur/viewport-chromium-git/PKGBUILD:125, packaging/aur/viewport-webkitgtk-git/PKGBUILD:129, flake.nix:831-844",
+    "severity": "medium",
+    "why": "Unlike flake.nix:844 (--set), all four AUR wrappers use ${VIEWPORT_SHELL_BACKEND:-...}, so launching a different backend package from inside an existing Viewport session inherits and runs the parent session's backend instead.",
+    "file": "flake.nix",
+    "paths": [
+     "packaging/aur/viewport-chromium/PKGBUILD",
+     "packaging/aur/viewport-webkitgtk/PKGBUILD",
+     "packaging/aur/viewport-chromium-git/PKGBUILD",
+     "packaging/aur/viewport-webkitgtk-git/PKGBUILD",
+     "flake.nix"
+    ],
+    "old_bundle": 55
+   },
+   {
+    "slice": "08-build-ci-docs",
+    "title": "flake.nix hardcodes linux64/Chromium-151 in cefDistribution and omits three ignored options in userConfig warning",
+    "files": "flake.nix:303, flake.nix:320-326, flake.nix:1699-1702, flake.nix:1854-1858",
+    "severity": "medium",
+    "why": "cefDistribution hardcodes _linux64_ and chromium-151.0.7922.109 under eachDefaultSystem (breaking aarch64-linux), cefCrateLine breaks on inline-table Cargo.toml syntax, and the userConfig warning omits urlSpan, vtSwitching, and timeoutMs despite lines 1699-1702 documenting them as ignored.",
+    "file": "flake.nix",
+    "paths": [
+     "flake.nix"
+    ],
+    "old_bundle": 55
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "slice": "03-core-handlers",
+  "slices": [
+   "03-core-handlers"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "crates/viewport-ipc/src/event.rs",
+   "crates/viewport-ipc/src/event/snapshots.rs"
+  ],
+  "supersedes": [
+   47
+  ],
+  "sections": [
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport-ipc/src/event.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "03-core-handlers",
+    "title": "Private `Event::AiUsage` and `Notification` payloads print unredacted in `Debug`",
+    "files": "crates/viewport-ipc/src/event.rs:609-671, crates/viewport-ipc/src/event/snapshots.rs:11-27, crates/viewport-ipc/src/event/snapshots.rs:37-65",
+    "severity": "medium",
+    "why": "`Event::Debug` only redacts keys in `PRIVATE_PAYLOADS`, which matches none of `Event::AiUsage`'s fields (or `AiAuth.message`), and `Notification` derives `Debug`, exposing `summary` and `body` verbatim.",
+    "file": "crates/viewport-ipc/src/event.rs",
+    "paths": [
+     "crates/viewport-ipc/src/event.rs",
+     "crates/viewport-ipc/src/event/snapshots.rs"
+    ],
+    "old_bundle": 47
+   }
+  ]
+ },
+ {
+  "id": 25,
+  "slice": "03-core-handlers",
+  "slices": [
+   "03-core-handlers"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "crates/viewport-ipc/src/lib.rs",
+   "crates/viewport-ipc/src/request.rs"
+  ],
+  "supersedes": [
+   47
+  ],
+  "sections": [
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport-ipc/src/request.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "03-core-handlers",
+    "title": "Unbounded `config.bar_widgets`/`config.bar_items` payloads and uncapped IPC parse error/header allocation",
+    "files": "crates/viewport-ipc/src/request.rs:1273-1293, crates/viewport-ipc/src/request.rs:2274-2377, crates/viewport-ipc/src/lib.rs:128-137, crates/viewport-ipc/src/lib.rs:195-200",
+    "severity": "medium",
+    "why": "`ConfigBarWidgets` and `ConfigBarItems` omit `bounded_value_opt`, `ParseError::BadBody` echoes uncapped serde error text into `Event::Error` and logs, and `TypeHeader::visit_map` allocates a full `serde_json::Value` tree for non-string `type` values before discarding it.",
+    "file": "crates/viewport-ipc/src/request.rs",
+    "paths": [
+     "crates/viewport-ipc/src/request.rs",
+     "crates/viewport-ipc/src/lib.rs"
+    ],
+    "old_bundle": 47
+   }
+  ]
+ },
+ {
+  "id": 26,
+  "slice": "03-core-handlers",
+  "slices": [
+   "03-core-handlers"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/handlers/capture.rs"
+  ],
+  "supersedes": [
+   47
+  ],
+  "sections": [
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/capture.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "03-core-handlers",
+    "title": "Image-copy capture skips DMA-BUF size validation, accepts shrunk SHM buffers, and queues unmapped views",
+    "files": "crates/viewport/src/handlers/capture.rs:263-301, crates/viewport/src/handlers/capture.rs:320-337, crates/viewport/src/handlers/capture.rs:345-361",
+    "severity": "medium",
+    "why": "`frame()` bypasses `expected_size` checks for DMA-BUF buffers, misreports non-SHM/non-DMA-BUF buffers as `BufferConstraints`, checks `>=` instead of `==` in `shm_buffer_fits`, queues frames for unmapped views, and shares one global pending cap across all clients.",
+    "file": "crates/viewport/src/handlers/capture.rs",
+    "paths": [
+     "crates/viewport/src/handlers/capture.rs"
+    ],
+    "old_bundle": 47
+   }
+  ]
+ },
+ {
+  "id": 27,
+  "slice": "03-core-handlers",
+  "slices": [
+   "03-core-handlers"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/handlers/drm_lease.rs"
+  ],
+  "supersedes": [
+   46
+  ],
+  "sections": [
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport/src/handlers/drm_lease.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "03-core-handlers",
+    "title": "Multi-GPU DRM lease teardown collides on per-device lease IDs and ignores leased CRTCs",
+    "files": "crates/viewport/src/handlers/drm_lease.rs:222-227, crates/viewport/src/handlers/drm_lease.rs:270-286",
+    "severity": "medium",
+    "why": "`new_active_lease` and `lease_destroyed` ignore `_node` and filter a flat `udev.leases` list by per-device `lease.id()`, revoking an active lease on another GPU with the same ID, while `lease_request` omits already-leased CRTCs from `taken`.",
+    "file": "crates/viewport/src/handlers/drm_lease.rs",
+    "paths": [
+     "crates/viewport/src/handlers/drm_lease.rs"
+    ],
+    "old_bundle": 46
+   }
+  ]
+ },
+ {
+  "id": 28,
+  "slice": "05-input-focus-text",
+  "slices": [
+   "05-input-focus-text"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/input/tablet_touch.rs"
+  ],
+  "supersedes": [
+   49
+  ],
+  "sections": [
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/input/tablet_touch.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "05-input-focus-text",
+    "title": "Touch focus ignores layer KeyboardInteractivity::None and X11 OR rules, and tablet tip/button skip lock check",
+    "files": "crates/viewport/src/input/tablet_touch.rs:119-178, crates/viewport/src/input/tablet_touch.rs:342-393",
+    "severity": "medium",
+    "why": "`focus_touch_target` falls back to focusing non-interactive layer surfaces and X11 override-redirect tooltips without releasing pointer capture, and tablet tip/button handlers omit `self.locked` guards.",
+    "file": "crates/viewport/src/input/tablet_touch.rs",
+    "paths": [
+     "crates/viewport/src/input/tablet_touch.rs"
+    ],
+    "old_bundle": 49
+   }
+  ]
+ },
+ {
+  "id": 29,
+  "slice": "01-core-state",
+  "slices": [
+   "01-core-state"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/state/frame_barriers.rs"
+  ],
+  "supersedes": [
+   44
+  ],
+  "sections": [
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/frame_barriers.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "01-core-state",
+    "title": "Barrier tick spins forever with zero outputs or continuous vblanks after barrier clients exit",
+    "files": "crates/viewport/src/state/frame_barriers.rs:312-314, crates/viewport/src/state/frame_barriers.rs:476-540, crates/viewport/src/state/frame_barriers.rs:588-591",
+    "severity": "medium",
+    "why": "The `walked == 0` early return in `release_barriers` re-arms `barrier_timer` without ever reaching `self.barrier_ever_armed.set(false)`, causing permanent wakeups when no outputs exist or while outputs flip after all barrier clients have gone.",
+    "file": "crates/viewport/src/state/frame_barriers.rs",
+    "paths": [
+     "crates/viewport/src/state/frame_barriers.rs"
+    ],
+    "old_bundle": 44
+   }
+  ]
+ },
+ {
+  "id": 30,
+  "slice": "05-input-focus-text",
+  "slices": [
+   "05-input-focus-text"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/udev.rs"
+  ],
+  "supersedes": [
+   50
+  ],
+  "sections": [
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/udev.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "05-input-focus-text",
+    "title": "on_session_paused fails to release held keys, drags, and hold timers on VT switch",
+    "files": "crates/viewport/src/udev.rs:786-790, crates/viewport/src/udev.rs:3228-3243",
+    "severity": "medium",
+    "why": "Suspending libinput on VT switch without calling `release_held_keys()` or clearing drags/grabs/hold timers drops physical releases and leaves modifiers, keys, and drags stuck down while timers fire off-VT.",
+    "file": "crates/viewport/src/udev.rs",
+    "paths": [
+     "crates/viewport/src/udev.rs"
+    ],
+    "old_bundle": 50
+   }
+  ]
+ },
+ {
+  "id": 31,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "scripts/arch-vm.sh"
+  ],
+  "supersedes": [
+   56
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/arch-vm.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "arch-vm.sh sets 0777 on host-mounted share, hardcodes UID 1000, and contradicts its overlay-reset comment",
+    "files": "scripts/arch-vm.sh:192-196, scripts/arch-vm.sh:273, scripts/arch-vm.sh:286",
+    "severity": "medium",
+    "why": "Cloud-init runs chmod 0777 on host-shared /mnt/xchg and hardcodes /run/user/1000, while line 196 reuses an existing dirty overlay.qcow2 across runs contrary to line 192's claim of a fresh CoW layer per run.",
+    "file": "scripts/arch-vm.sh",
+    "paths": [
+     "scripts/arch-vm.sh"
+    ],
+    "old_bundle": 56
+   }
+  ]
+ },
+ {
+  "id": 32,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "scripts/bench-backends.sh"
+  ],
+  "supersedes": [
+   54
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/bench-backends.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "bench-backends.sh merges stderr into tail -1 when capturing Nix store paths",
+    "files": "scripts/bench-backends.sh:86-88",
+    "severity": "medium",
+    "why": "Piping nix build 2>&1 | tee /dev/stderr | tail -1 captures any trailing Nix warning or stderr line instead of the built store path, breaking backend benchmark runs.",
+    "file": "scripts/bench-backends.sh",
+    "paths": [
+     "scripts/bench-backends.sh"
+    ],
+    "old_bundle": 54
+   }
+  ]
+ },
+ {
+  "id": 33,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "scripts/bench-drm.sh",
+   "scripts/bench-vkcube.sh",
+   "scripts/run-drm.sh"
+  ],
+  "supersedes": [
+   54
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/bench-vkcube.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Benchmark harness subshells orphan helpers, misparse /proc, reject non-WPE binaries, and force .#wpe builds",
+    "files": "scripts/bench-vkcube.sh:285-296, scripts/bench-vkcube.sh:351, scripts/bench-vkcube.sh:362, scripts/bench-vkcube.sh:1562-1563, scripts/bench-vkcube.sh:1800, scripts/bench-drm.sh:45, scripts/run-drm.sh:46, scripts/run-drm.sh:75-80",
+    "severity": "medium",
+    "why": "Running one_pass/one_pass_mm inside $(...) prevents helper PIDs from reaching parent cleanup traps, ticks_of/tree_of misparse comm containing ') ' and miss non-main-thread children, bench-vkcube.sh/run-drm.sh falsely reject non-WPE binaries, and bench-drm.sh/run-drm.sh force nix develop .#wpe even for prebuilt non-WPE packages.",
+    "file": "scripts/bench-vkcube.sh",
+    "paths": [
+     "scripts/bench-vkcube.sh",
+     "scripts/bench-drm.sh",
+     "scripts/run-drm.sh"
+    ],
+    "old_bundle": 54
+   }
+  ]
+ },
+ {
+  "id": 34,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "scripts/collect-report.sh"
+  ],
+  "supersedes": [
+   55
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/collect-report.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "collect-report.sh writes raw config.json with default umask and checks removed C build path",
+    "files": "scripts/collect-report.sh:54-55, scripts/collect-report.sh:81-83, scripts/collect-report.sh:113-119",
+    "severity": "medium",
+    "why": "The report dumps full ~/.config/viewport/config.json (potentially containing env secrets/tokens) into a default-umask file while checking obsolete C-tree $repo/build/viewport instead of target/.",
+    "file": "scripts/collect-report.sh",
+    "paths": [
+     "scripts/collect-report.sh"
+    ],
+    "old_bundle": 55
+   }
+  ]
+ },
+ {
+  "id": 35,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "scripts/restore-proof.sh"
+  ],
+  "supersedes": [
+   54
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/restore-proof.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "restore-proof.sh sends quit without --socket and lacks cleanup trap",
+    "files": "scripts/restore-proof.sh:37, scripts/restore-proof.sh:91, scripts/restore-proof.sh:100",
+    "severity": "medium",
+    "why": "Invoking \"$BIN\" msg -t quit without --socket \"$SOCK\" (and without exporting display) can target and terminate an unrelated live Viewport session, while lacking an EXIT trap orphans viewport and gammastep on early exit.",
+    "file": "scripts/restore-proof.sh",
+    "paths": [
+     "scripts/restore-proof.sh"
+    ],
+    "old_bundle": 54
+   }
+  ]
+ },
+ {
+  "id": 36,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "tests/clipboard.test.sh"
+  ],
+  "supersedes": [
+   52
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/clipboard.test.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "clipboard.test.sh runs global pkill -x wl-copy and lacks runtime-dir isolation",
+    "files": "tests/clipboard.test.sh:150, tests/clipboard.test.sh:223",
+    "severity": "medium",
+    "why": "Violating its own PID-only isolation comment (lines 60-61), the test kills every wl-copy process on the host (including the developer's active desktop session) and does not isolate XDG_RUNTIME_DIR.",
+    "file": "tests/clipboard.test.sh",
+    "paths": [
+     "tests/clipboard.test.sh"
+    ],
+    "old_bundle": 52
+   }
+  ]
+ },
+ {
+  "id": 37,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "tests/color-management-client.c",
+   "tests/output-management-client.c"
+  ],
+  "supersedes": [
+   52
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/color-management-client.c",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "Wayland dispatch deadlock and blocking timeout bypass in color-management and output-management test clients",
+    "files": "tests/color-management-client.c:375, tests/color-management-client.c:390, tests/color-management-client.c:433, tests/color-management-client.c:488, tests/output-management-client.c:49-66, tests/output-management-client.c:128-141",
+    "severity": "medium",
+    "why": "color-management-client.c calls bare wl_display_dispatch after wl_display_roundtrip (hanging if events arrived during the roundtrip), and output-management-client.c blocks in wl_display_dispatch without poll(), preventing its 5s deadline from firing on a hung compositor.",
+    "file": "tests/color-management-client.c",
+    "paths": [
+     "tests/color-management-client.c",
+     "tests/output-management-client.c"
+    ],
+    "old_bundle": 52
+   }
+  ]
+ },
+ {
+  "id": 38,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "medium",
+  "count": 1,
+  "files": [
+   "tests/xwayland-clipboard.test.sh"
+  ],
+  "supersedes": [
+   51
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "tests/xwayland-clipboard.test.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "xwayland-clipboard.test.sh overwrites client exit status with cat exit status",
+    "files": "tests/xwayland-clipboard.test.sh:271-275",
+    "severity": "medium",
+    "why": "Capturing x_status=$? after x_pasted=$(cat \"$workdir/x-paste.out\") records cat's exit code instead of wait \"$client_pid\", masking X11 client failures and suppressing client.err diagnostics.",
+    "file": "tests/xwayland-clipboard.test.sh",
+    "paths": [
+     "tests/xwayland-clipboard.test.sh"
+    ],
+    "old_bundle": 51
+   }
+  ]
+ },
+ {
+  "id": 39,
+  "slice": "03-core-handlers",
+  "slices": [
+   "03-core-handlers"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "crates/viewport-ipc/src/event/config.rs",
+   "crates/viewport-ipc/src/event/tests.rs"
+  ],
+  "supersedes": [
+   57
+  ],
+  "sections": [
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport-ipc/src/event/config.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "03-core-handlers",
+    "title": "`Gaps`, `Border`, and `Cursor` config structs emit JSON `null` for absent fields",
+    "files": "crates/viewport-ipc/src/event/config.rs:491-497, crates/viewport-ipc/src/event/config.rs:590-606, crates/viewport-ipc/src/event/config.rs:623-628, crates/viewport-ipc/src/event/tests.rs:328",
+    "severity": "low",
+    "why": "Several `Option` fields on `Gaps`, `Border`, and `Cursor` lack `skip_serializing_if = \"Option::is_none\"`, emitting `:null` on the wire contrary to the protocol's no-null invariant.",
+    "file": "crates/viewport-ipc/src/event/config.rs",
+    "paths": [
+     "crates/viewport-ipc/src/event/config.rs",
+     "crates/viewport-ipc/src/event/tests.rs"
+    ],
+    "old_bundle": 57
+   }
+  ]
+ },
+ {
+  "id": 40,
+  "slice": "03-core-handlers",
+  "slices": [
+   "03-core-handlers"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "crates/viewport-ipc/src/js.rs"
+  ],
+  "supersedes": [
+   57
+  ],
+  "sections": [
+   {
+    "slice": "03-core-handlers",
+    "file": "crates/viewport-ipc/src/js.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "03-core-handlers",
+    "title": "`is_local_shell_url` backslash/file-host edge cases and `BRIDGE_SHIM` crash on `undefined`",
+    "files": "crates/viewport-ipc/src/js.rs:66-87, crates/viewport-ipc/src/js.rs:120-122, crates/viewport-ipc/src/js.rs:205-207, crates/viewport-ipc/src/js.rs:360-369",
+    "severity": "low",
+    "why": "`is_local_shell_url` allows backslash UNC paths (`file:///\\\\host/share`), `file:localhost`, and ports above 65535, while `BRIDGE_SHIM.postMessage(undefined)` passes `undefined` to `message.indexOf('\\n')`, throwing a `TypeError`.",
+    "file": "crates/viewport-ipc/src/js.rs",
+    "paths": [
+     "crates/viewport-ipc/src/js.rs"
+    ],
+    "old_bundle": 57
+   }
+  ]
+ },
+ {
+  "id": 41,
+  "slice": "07-shells",
+  "slices": [
+   "07-shells"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "crates/viewport-web/src/lib.rs"
+  ],
+  "supersedes": [
+   58
+  ],
+  "sections": [
+   {
+    "slice": "07-shells",
+    "file": "crates/viewport-web/src/lib.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "07-shells",
+    "title": "viewport-web::file_url corrupts non-UTF-8 paths and produces invalid authority URLs for relative paths",
+    "files": "crates/viewport-web/src/lib.rs:138-143",
+    "severity": "low",
+    "why": "Calling `path.to_string_lossy()` replaces non-UTF-8 Unix path bytes with U+FFFD instead of percent-encoding raw bytes, and relative paths become `file://<first-segment>/...` which `shell_url_allowed` rejects as a remote host.",
+    "file": "crates/viewport-web/src/lib.rs",
+    "paths": [
+     "crates/viewport-web/src/lib.rs"
+    ],
+    "old_bundle": 58
+   }
+  ]
+ },
+ {
+  "id": 42,
+  "slice": "06-tray-dbus-media",
+  "slices": [
+   "06-tray-dbus-media"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/dbus_util.rs"
+  ],
+  "supersedes": [
+   58
+  ],
+  "sections": [
+   {
+    "slice": "06-tray-dbus-media",
+    "file": "crates/viewport/src/dbus_util.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "06-tray-dbus-media",
+    "title": "dbus_util with_deadline conflates thread spawn failure with peer timeout",
+    "files": "crates/viewport/src/dbus_util.rs:64-70",
+    "severity": "low",
+    "why": "Returning `None` when `thread::Builder::spawn` fails makes callers misclassify local thread-exhaustion errors as wedged D-Bus peers.",
+    "file": "crates/viewport/src/dbus_util.rs",
+    "paths": [
+     "crates/viewport/src/dbus_util.rs"
+    ],
+    "old_bundle": 58
+   }
+  ]
+ },
+ {
+  "id": 43,
+  "slice": "05-input-focus-text",
+  "slices": [
+   "05-input-focus-text"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/hyprcursor.rs"
+  ],
+  "supersedes": [
+   57
+  ],
+  "sections": [
+   {
+    "slice": "05-input-focus-text",
+    "file": "crates/viewport/src/hyprcursor.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "05-input-focus-text",
+    "title": "hyprcursor directory loader checks containment lexically and uses TOCTOU metadata size check",
+    "files": "crates/viewport/src/hyprcursor.rs:184-185, crates/viewport/src/hyprcursor.rs:642-662",
+    "severity": "low",
+    "why": "`contained_under` does not guard against symlink traversal and `read_image` relies on `metadata().len()` before unbounded `fs::read` instead of `Read::take(MAX_IMAGE_BYTES + 1)`.",
+    "file": "crates/viewport/src/hyprcursor.rs",
+    "paths": [
+     "crates/viewport/src/hyprcursor.rs"
+    ],
+    "old_bundle": 57
+   }
+  ]
+ },
+ {
+  "id": 44,
+  "slice": "01-core-state",
+  "slices": [
+   "01-core-state"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/state/auto_hdr.rs"
+  ],
+  "supersedes": [
+   57
+  ],
+  "sections": [
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/auto_hdr.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "01-core-state",
+    "title": "Auto-HDR keeps stale owner view ID when another fullscreen HDR view takes over an output",
+    "files": "crates/viewport/src/state/auto_hdr.rs:104-128, crates/viewport/src/state/auto_hdr.rs:265-276, crates/viewport/src/state/auto_hdr.rs:605-610",
+    "severity": "low",
+    "why": "`auto_hdr_plan` does not refresh `self.auto_hdr[output]` to the new claiming view's ID, so `auto_hdr_screen_of` misses when the new view is scaled in overview and drops HDR unnecessarily.",
+    "file": "crates/viewport/src/state/auto_hdr.rs",
+    "paths": [
+     "crates/viewport/src/state/auto_hdr.rs"
+    ],
+    "old_bundle": 57
+   }
+  ]
+ },
+ {
+  "id": 45,
+  "slice": "01-core-state",
+  "slices": [
+   "01-core-state"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "crates/viewport/src/state/render_frame.rs"
+  ],
+  "supersedes": [
+   57
+  ],
+  "sections": [
+   {
+    "slice": "01-core-state",
+    "file": "crates/viewport/src/state/render_frame.rs",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "01-core-state",
+    "title": "Popup fade state collides across Wayland clients sharing a numeric protocol_id",
+    "files": "crates/viewport/src/state/render_frame.rs:420-448",
+    "severity": "low",
+    "why": "`advance_fades` keys `live_popups` and `FadeSnapshot::popups` by per-client `wl_surface` `protocol_id()` (`u32`), allowing concurrent popups from different clients to overwrite each other's fade state.",
+    "file": "crates/viewport/src/state/render_frame.rs",
+    "paths": [
+     "crates/viewport/src/state/render_frame.rs"
+    ],
+    "old_bundle": 57
+   }
+  ]
+ },
+ {
+  "id": 46,
+  "slice": "08-build-ci-docs",
+  "slices": [
+   "08-build-ci-docs"
+  ],
+  "severity": "low",
+  "count": 1,
+  "files": [
+   "scripts/virtual-monitors.sh"
+  ],
+  "supersedes": [
+   58
+  ],
+  "sections": [
+   {
+    "slice": "08-build-ci-docs",
+    "file": "scripts/virtual-monitors.sh",
+    "findings": [
+     1
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "slice": "08-build-ci-docs",
+    "title": "virtual-monitors.sh lacks validation on VIRTUAL_MONITORS_NAME and rollback on partial setup failure",
+    "files": "scripts/virtual-monitors.sh:42-43, scripts/virtual-monitors.sh:142-145",
+    "severity": "low",
+    "why": "Unvalidated VIRTUAL_MONITORS_NAME is interpolated directly into /sys/kernel/config/vkms/$DEVICE, and partial failures in up() leave half-configured vkms configfs directories behind.",
+    "file": "scripts/virtual-monitors.sh",
+    "paths": [
+     "scripts/virtual-monitors.sh"
+    ],
+    "old_bundle": 58
+   }
+  ]
+ }
+]
