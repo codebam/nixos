@@ -64,6 +64,26 @@ let
   # it (see the `hermesBin` override at the end of this file).
   hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
+  # Enforceable batch deadline. The plan's "60 minutes then stop" could not be
+  # enforced because workers are detached `systemd-run --user --scope` units:
+  # stopping the gateway leaves them running, and the board DB is the only
+  # authority on which pids are workers. Sleep, then kill exactly those.
+  kanbanDeadline = pkgs.writeShellApplication {
+    name = "hermes-kanban-deadline";
+    runtimeInputs = with pkgs; [
+      coreutils
+      systemd
+      (python3.withPackages (ps: [ ]))
+    ];
+    text = ''
+      deadline="''${1:-3600}"
+      board="''${2:-viewport}"
+      echo "hermes-kanban-deadline: board '$board', stopping workers in ''${deadline}s"
+      sleep "$deadline"
+      exec ${pkgs.python3}/bin/python3 ${./kanban-deadline.py} "$board" ''${3:-}
+    '';
+  };
+
   declarativePlugins = [
     bubblewrapPlugin
     advancedDelegationPlugin
@@ -1407,6 +1427,7 @@ in
         [
           hermesBootstrap
           delegatorWrapper
+          kanbanDeadline
           pkgs.uv
           pkgs.bubblewrap
           pkgs.util-linux
