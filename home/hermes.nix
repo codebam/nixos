@@ -86,6 +86,15 @@ let
     pre-commit hook, whole-repo formatters, or repo-wide linters.
   '';
 
+  delegationPolicy = ''
+    Delegation routes: `quick` (Ember 1.1 free, DeepSeek fallback) is the
+    default for subagents. `intelligent` (GLM-5.3) and `local` (Qwen4 RCO
+    IQ2s on nixos-desktop) must NEVER be selected autonomously - use them
+    only when the user explicitly asks for that route in the current
+    conversation, or has approved that specific task for that route.
+    If a task seems to need one, ask first; do not route and report after.
+  '';
+
   agentGuidance =
     followThrough.guidance
     + "\n\n"
@@ -95,7 +104,8 @@ let
     + xerjGuidance
     + viewportGuidance
     + "\n\n"
-    + workerPolicy;
+    + workerPolicy
+    + delegationPolicy;
 
   # Legacy bundled and official-optional skills synced by older Hermes builds
   # that are no longer wanted. Removed via home.activation because older store
@@ -722,42 +732,26 @@ in
         { name = "sandbox"; description = "Bubblewrap-confined general session for untrusted or exploratory runs."; }
       ];
       backends.model_map.options = [
-
         {
-          name = "muse-ember-1.1-free";
-          description = "OpenCode Go Muse Ember 1.1 Free — high-throughput free coding and audit swarm worker.";
+          name = "quick";
+          description = "Fast everyday worker: Muse Ember 1.1 Free on OpenCode Go, falling back to DeepSeek V4.1 Flash on rate-limit/overload.";
           provider = "opencode-go";
           model = "muse-ember-1.1-free";
+          fallback_providers = [
+            { provider = "opencode-go"; model = "deepseek-v4.1-flash"; }
+          ];
         }
         {
-          name = "deepseek-v4.1-flash";
-          description = "OpenCode Go DeepSeek V4.1 Flash — fast coding and analysis worker.";
-          provider = "opencode-go";
-          model = "deepseek-v4.1-flash";
-        }
-        {
-          name = "glm-5.3";
-          description = "OpenCode Go GLM-5.3 — general-purpose coding worker.";
+          name = "intelligent";
+          description = "USER-APPROVAL-ONLY deep-reasoning worker: GLM-5.3 on OpenCode Go for hard coding, debugging, and architecture tasks.";
           provider = "opencode-go";
           model = "glm-5.3";
         }
         {
-          name = "qwen3.8-max";
-          description = "OpenCode Go Qwen 3.8 Max — deep reasoning coding worker.";
-          provider = "opencode-go";
-          model = "qwen3.8-max";
-        }
-        {
-          name = "gemini-4-neon";
-          description = "Google AI Ultra Gemini 4 Neon — strong reasoning and architecture worker.";
-          provider = "google-ai-ultra";
-          model = "gemini-4-neon";
-        }
-        {
-          name = "qwen4-local";
-          description = "Local llama.cpp Qwen4 35B-A3B on nixos-desktop — private, zero cloud cost.";
+          name = "local";
+          description = "USER-APPROVAL-ONLY private local worker: Qwen4 35B GSQ-RCO-IQ2S via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
           provider = "llama-cpp";
-          model = "qwen4-35b-a3b-rocmfp3";
+          model = "qwen4-35b-a3b-gsq-rco-iq2s";
         }
       ];
     };
