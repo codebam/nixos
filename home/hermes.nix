@@ -82,6 +82,15 @@ let
     `cargo test -p <crate> <module>` or `node tests/<file>.test.js <module>`.
     Never run whole-suite sweeps (`cargo test --workspace`, `npm test`,
     `cargo clippy --all-targets`) and never loop over every shell module.
+    Cargo target dir: ALWAYS use the shared CARGO_TARGET_DIR already in
+    your environment. NEVER run scripts/cargo-worktree, NEVER unset
+    CARGO_TARGET_DIR, NEVER create per-worktree target/ directories -
+    even if the repo AGENTS.md/docs recommend the wrapper, and even
+    when cargo waits on the shared build-dir lock. On lock contention
+    wait and retry the same shared-target command. Per-worktree
+    targets refilled the disk to 98% once already; the merge train
+    re-gates on main anyway, so a shared-target worker gate is
+    advisory only.
     Commit gates: commit with `git commit --no-verify`. Do not run the repo's
     pre-commit hook, whole-repo formatters, or repo-wide linters.
   '';
