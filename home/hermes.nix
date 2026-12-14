@@ -651,6 +651,9 @@ in
       environment_hint = agentGuidance;
       coding_instructions = agentGuidance;
       reasoning_effort = "max";
+      # Skills self-improvement re-enabled (2026-12-13): skill_manage toolset
+      # live + creation nudges every 5 tool-iters; curator consolidates
+      # daily with no idle gate. Built-in MEMORY.md stays OFF (XERJ-only).
       disabled_toolsets = [
         "file"
         "web"
@@ -661,10 +664,18 @@ in
         "tts"
         "memory"
         "session_search"
-        "skills"
         "skills_hub"
         "delegation"
       ];
+    };
+    skills = {
+      creation_nudge_interval = 5;
+      curator = {
+        enabled = true;
+        interval_hours = 24;
+        min_idle_hours = 0;
+        consolidate = true;
+      };
     };
     platform_toolsets = {
       cli = [
@@ -905,6 +916,10 @@ in
       specialistBaseConfig = {
         agent.reasoning_effort = "high";
         agent.coding_instructions = workerPolicy;
+        agent.skills.creation_nudge_interval = 5;
+        skills.curator.consolidate = true;
+        skills.curator.interval_hours = 24;
+        skills.curator.min_idle_hours = 0;
         memory = {
           memory_enabled = false;
           user_profile_enabled = false;
