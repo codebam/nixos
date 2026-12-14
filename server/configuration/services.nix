@@ -115,28 +115,6 @@
     # before the server's age key is enrolled in `.sops.yaml`.
     userborn.enable = true;
 
-    tailscale = {
-      enable = true;
-      # Open UDP 41641 on a public VPS so Tailscale establishes direct WireGuard
-      # tunnels instead of relaying through DERP.
-      openFirewall = true;
-      # "both", not "client": this host relays for the tailnet as a subnet
-      # router/exit node, and only "server"/"both" make the module enable
-      # IPv4 and IPv6 forwarding (net.*.conf.all.forwarding) at boot. It is
-      # still a tailnet client too -- MagicDNS, Serve -- hence "both" rather
-      # than bare "server".
-      useRoutingFeatures = "both";
-      # Forwarding alone does not make the host serve: the advertisement is a
-      # tailscaled pref that otherwise lives only in /var/lib/tailscale, so a
-      # reprovision from the Netcup image would silently drop it. Declaring it
-      # here makes the module run `tailscale set` in a oneshot after tailscaled
-      # starts. --operator lets user codebam drive the CLI without root.
-      extraSetFlags = [
-        "--operator=codebam"
-        "--advertise-exit-node"
-      ];
-    };
-
     networkd-dispatcher = {
       enable = true;
       rules."50-tailscale" = {

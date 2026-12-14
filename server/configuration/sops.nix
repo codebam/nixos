@@ -1,15 +1,23 @@
-{ config, ... }:
+{ config, lib, ... }:
 let
   agentSecret = {
     owner = "codebam";
     mode = "0400";
   };
+
+  # Top-level keys of the encrypted secrets file. sops encrypts the values but
+  # leaves the structure in the clear, so this is enough to know whether a key
+  # has been added yet without decrypting anything.
+  sopsKeyNames = map builtins.head (
+    builtins.filter builtins.isList (
+      builtins.split "\n([A-Za-z0-9_.-]+):" (builtins.readFile ../../secrets/secrets.yaml)
+    )
+  );
 in
 {
-  # Mount the coding-agent and MCP secrets from secrets/secrets.yaml.
-  # Derive directly from /etc/ssh/ssh_host_ed25519_key (generated on first boot
-  # by sshd-keygen, never baked into the store image) without setting keyFile,
-  # which sops-install-secrets requires to exist when generateKey is false.
+  # Mount the coding-agent and MCP secrets from secrets/secrets.yaml. The age
+  # identity lives in /var/lib/sops-nix (never in the store or the image), and
+  # on this ephemeral host sops-nix creates it itself on first boot.
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
     defaultSopsFormat = "yaml";
@@ -17,7 +25,12 @@ in
     age = {
       sshKeyPaths = [ ];
       keyFile = "/var/lib/sops-nix/key.txt";
-      generateKey = false;
+      # This host is reprovisioned from a snapshot onto fresh Hetzner hardware,
+      # so it must be able to mint its own age identity on first boot: enroll
+      # the printed public key in .sops.yaml (docs/hetzner-ephemeral-server.md)
+      # and the secrets below decrypt on the next boot. A pre-existing key file
+      # is left untouched, so the persistent Netcup host is unaffected.
+      generateKey = true;
     };
 
     secrets = {
@@ -50,7 +63,28 @@ in
       # Server cloudflared tunnel credentials (server/configuration/cloudflared.nix),
       # a separate locally-managed tunnel from the desktop hermes-telegram tunnel.
       cloudflared-tunnel-credentials-server = { };
-    };
+
+      # Ephemeral provisioning (server/configuration/tailscale.nix and
+      # docs/hetzner-ephemeral-server.md):
+      #   hcloud-token                  hcloud CLI credential
+      #   tailscale-oauth-client-id     OAuth client (auth_keys scope, tag:server
+      #   tailscale-oauth-client-secret   selected) used to mint single-use keys
+      #   tailscale-authkey             fallback: one hand-minted auth key
+      #
+      # sops-install-secrets validates the manifest at build time, so a
+      # declaration for a key that is not in secrets/secrets.yaml fails the
+      # whole toplevel. Declare each one only once its key is there: add the
+      # value with `sops secrets/secrets.yaml` and the declaration below picks
+      # it up on the next evaluation, no edit needed.
+      hcloud-token = agentSecret;
+    }
+    // lib.mergeAttrsList (
+      map (name: lib.optionalAttrs (builtins.elem name sopsKeyNames) { ${name} = agentSecret; }) [
+        "tailscale-oauth-client-id"
+        "tailscale-oauth-client-secret"
+        "tailscale-authkey"
+      ]
+    );
 
     # Assembled .env for Hermes (home/hermes.nix's environmentFiles): pulls
     # from the individual sops keys above so no separate blob needs to be

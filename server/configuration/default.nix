@@ -15,6 +15,7 @@
 
     ./boot.nix
     ./networking.nix
+    ./tailscale.nix
     ./nix.nix
     ./nix-serve.nix
     ./services.nix
