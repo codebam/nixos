@@ -664,6 +664,7 @@ let
         # (users.users.codebam.linger = true in server/modules users.nix).
         pkgs.systemd
       ]
+      ++ lib.optional isServer hermesPkg
       ++ botScreenPackages
       ++ lib.attrValues config.services.hermes.profileWrappers
     );
@@ -1066,11 +1067,55 @@ in
     '';
   };
 
-  # Ensure `~/.config/systemd/user/hermes-gateway.service` is a regular
-  # writable unit owned by Hermes (not a read-only symlink to the retired
-  # Nix-managed `hermes-agent.service`) so `hermes gateway restart` and
-  # `hermes update` can refresh it in place without EROFS.
-  home.activation.hermesGatewayUnit = lib.mkIf hasHermes (
+  # On the ephemeral compute host (`nixos-server`), Hermes comes from the
+  # read-only Nix package (`hermesPkg`) rather than a self-updating checkout.
+  # Declare `hermes-gateway.service` directly via Home Manager instead of
+  # calling `hermes gateway install` during activation:
+  # - `home-manager-codebam.service` runs before `systemd-user-sessions.service`
+  #   with no user D-Bus session, so `hermes gateway install` fails on
+  #   `systemctl --user daemon-reload` before reaching `systemctl --user enable`
+  #   (leaving the unit un-enabled, silently swallowed by `|| true`).
+  # - `hermes gateway install` for the packaged build emits a raw `python3 -I`
+  #   ExecStart that never matches `hermesBin` and omits wrapper env vars like
+  #   `HERMES_WEBAPP_DIST`.
+  # A Home Manager user unit writes both the unit file and its
+  # `default.target.wants` symlink during `linkGeneration` with no user bus
+  # needed, so `user@1000.service` (via `linger = true`) starts the gateway
+  # reliably on first boot and every snapshot restore. `90-nix.conf` layers the
+  # shared resource caps and environment on top.
+  systemd.user.services.hermes-gateway = lib.mkIf isServer {
+    Unit = {
+      Description = "Hermes Agent Gateway";
+      After = [ "network-online.target" ];
+      Wants = [ "network-online.target" ];
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = "${hermesBin} gateway run";
+      Environment = [
+        "HERMES_HOME=${hermesHome}"
+        "HERMES_SUPERVISED_CHILD=1"
+      ];
+      Restart = "always";
+      RestartSec = 5;
+      RestartForceExitStatus = 75;
+      SuccessExitStatus = 75;
+      RestartPreventExitStatus = 78;
+      KillMode = "mixed";
+      KillSignal = "SIGTERM";
+      ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
+      StandardOutput = "journal";
+      StandardError = "journal";
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
+  # On desktop, ensure `~/.config/systemd/user/hermes-gateway.service` is a
+  # regular writable unit owned by Hermes (not a read-only symlink to the
+  # retired Nix-managed `hermes-agent.service`) so `hermes gateway restart` and
+  # `hermes update` can refresh it in place without EROFS. The server uses the
+  # declarative Home Manager unit above instead.
+  home.activation.hermesGatewayUnit = lib.mkIf isDesktop (
     let
       serviceName = "hermes-" + "gateway.service";
     in
