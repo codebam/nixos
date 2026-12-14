@@ -7,7 +7,7 @@ Delete the server when you are done; the snapshot is the thing worth keeping.
 
 | piece | where |
 | --- | --- |
-| image (BIOS/GRUB qcow2) | `image.modules.hetzner` in `server/configuration/boot.nix` |
+| image (hybrid GPT qcow2, GRUB for SeaBIOS and UEFI) | `image.modules.hetzner` in `server/configuration/boot.nix` |
 | tailnet join unit | `server/configuration/tailscale.nix` (`tailscale-join.service`) |
 | secrets | `server/configuration/sops.nix`, `desktop/configuration/sops.nix` |
 | `hcloud` CLI | `hcloudWithToken` wrapper in `desktop/home.nix` |
@@ -275,7 +275,8 @@ ls -lh result/nixos-server.qcow2
 The artifact is `result/nixos-server.qcow2`: qcow2, **9.7 GiB** on disk
 (13.6 GiB virtual; `virtualisation.diskSize = "auto"` sizes it to the 8.9 GiB
 closure plus slack, and the root filesystem grows to the real volume on first
-boot). It is BIOS/GRUB on purpose — see [boot mode](#boot-mode).
+boot). It is a hybrid GPT disk with GRUB for both SeaBIOS and UEFI on
+purpose — see [boot mode](#boot-mode).
 
 **Uploading this file is not currently possible.** `hcloud` has no
 `image upload` command (only list/describe/update/delete/add-label), the public
@@ -308,8 +309,8 @@ that snapshot.
 
 | piece | where |
 | --- | --- |
-| disk layout (MBR, GRUB, single ext4 `/`) | `server/configuration/disko.nix` |
-| boot layout that layout needs | `image.bootMode = "bios"` default in `server/configuration/boot.nix` |
+| disk layout (GPT: `bios_grub` + ESP at `/boot` + ext4 `/`) | `server/configuration/disko.nix` |
+| boot layout that layout needs | `image.bootMode = "bios"` default in `server/configuration/boot.nix` (GRUB for SeaBIOS and UEFI) |
 | the age identity first boot decrypts with | `~/.config/sops/age/hetzner-server.txt`, enrolled as `hetzner-server-pq` in `.sops.yaml` |
 
 Everything below was checked against `nixos-anywhere` 1.14.0 (`--help` and its
@@ -398,11 +399,16 @@ default phases are `kexec,disko,install,reboot`:
 
 - `kexec` kexecs into nixos-anywhere's own NixOS installer (Debian is only the
   trampoline).
-- `disko` runs the layout from `server/configuration/disko.nix`: `parted
-  mklabel msdos`, one primary partition from 1 MiB to 100 % of `/dev/sda`,
-  `mkfs.ext4 -L nixos`, mounted at `/mnt`.
-- `install` copies the closure and runs `nixos-install`; GRUB is installed into
-  the MBR of `/dev/sda` (`boot.loader.grub.device`, `efiSupport = false`).
+- `disko` runs the layout from `server/configuration/disko.nix`: GPT on
+  `/dev/sda` — a 1 MiB `bios_grub` partition (EF02), a 512 MiB ESP (EF00,
+  `mkfs.vfat -n ESP`, mounted at `/mnt/boot`), and an ext4 root
+  (`mkfs.ext4 -L nixos`, mounted at `/mnt`) filling the rest of the disk.
+- `install` copies the closure and runs `nixos-install`; GRUB is installed
+  for both firmwares (`boot.loader.grub.device = "/dev/sda"`,
+  `efiSupport = true`, `efiInstallAsRemovable = true`): the i386-pc core
+  image goes into the `bios_grub` partition for SeaBIOS, and the
+  x86_64-efi removable binary (`\EFI\BOOT\BOOTX64.EFI`) goes onto the ESP
+  for UEFI, with no NVRAM entry needed.
 - `reboot` unmounts and boots the installed system.
 
 Add `--phases kexec,disko,install` to stop before the reboot and snapshot a
@@ -471,7 +477,8 @@ hcloud server create --name nixos-server --type ccx53 --image "$IMAGE" \
   tailnet is the only way in.
 - The snapshot carries a 40 GB minimum disk size, so it restores onto any type
   with ≥ 40 GB (`cpx11`, `ccx23`, `ccx53`, …).
-- First boot grows the disk: `growpart /dev/sda 1` (msdos-capable) then
+- First boot grows the disk: `growpart /dev/sda 3` (the root partition on
+  this GPT layout; `growpart` handles GPT) then
   `x-systemd.growfs` on `/` — that is what `boot.growPartition` and
   `fileSystems."/".autoResize` are for. Check `df -h /` shows ~600 GB on a
   `ccx53`.
@@ -839,24 +846,41 @@ priced here.
 
 ## Boot mode
 
-`image.modules.hetzner` builds an MBR disk with GRUB on `/dev/sda`
-(`image.bootMode = "bios"`), not the GPT/ESP/systemd-boot layout the Netcup
-image uses. Hetzner Cloud custom images are booted by SeaBIOS, and the API's
-`CreateServerRequest` has no UEFI/BIOS switch at all (checked in
-`docs.hetzner.cloud/cloud.spec.json`: `automount, firewalls, image, labels,
-location, name, networks, placement_group, public_net, server_type, ssh_keys,
-start_after_create, user_data, volumes`), so the image has to carry a boot
-layout that works without firmware help. BIOS/GRUB also still boots behind CSM
-if Hetzner ever defaults to OVMF.
+`image.modules.hetzner` builds a hybrid GPT disk
+(`partitionTableType = "hybrid"`, `image.bootMode = "bios"`) with GRUB
+installed for both firmwares. The layout is the same one
+`server/configuration/disko.nix` writes and the one `boot.nix` mounts by
+label in every variant: a 1 MiB `bios_grub` partition holding GRUB's
+i386-pc core image for SeaBIOS, an ESP at `/boot`
+(`/dev/disk/by-label/ESP`) holding the removable x86_64-efi binary, and
+ext4 on `/` (`/dev/disk/by-label/nixos`, partition 3). The Netcup image
+still differs in bootloader — GPT/ESP with systemd-boot instead of
+GRUB — but the ESP no longer differentiates them: both provisioning
+paths here (the qcow2 and the Plan B disko install) carry an ESP and
+boot GRUB. Hetzner's API still has no UEFI/BIOS switch at all (checked
+in `docs.hetzner.cloud/cloud.spec.json`: `CreateServerRequest` fields
+are `automount, firewalls, image, labels, location, name, networks,
+placement_group, public_net, server_type, ssh_keys,
+start_after_create, user_data, volumes`), and which firmware a server
+gets depends on its type (shared `cpx*` start under SeaBIOS, dedicated
+`ccx*` under UEFI — see the comments in `disko.nix`), so the one
+snapshot has to boot either way. An MBR-only disk would drop a `ccx*` box
+into the UEFI shell; that cost a ccx43 build on 2026-12-14 (per
+`disko.nix`).
 
 Consequences worth knowing:
 
-- `/boot` does not exist in this image; the root filesystem is the whole disk
-  (`/dev/disk/by-label/nixos`, ext4) and grows to the full volume on first boot
-  via `boot.growPartition` + `autoResize`.
+- `/boot` exists in this image: the ESP (`/dev/disk/by-label/ESP`, vfat,
+  labelled `ESP`) is mounted there in both provisioning paths, and the
+  root filesystem is partition 3 (`/dev/disk/by-label/nixos`, ext4) and
+  grows to the full volume on first boot via `boot.growPartition` +
+  `autoResize`.
 - `boot.loader.grub.device = "/dev/sda"`: Hetzner attaches the root disk as
-  `/dev/sda` on a Cloud server (the image builder symlinks it to the loop disk
-  when installing).
+  `/dev/sda` on a Cloud server (the image builder symlinks it to the loop
+  disk when installing). With `efiSupport = true` and
+  `efiInstallAsRemovable = true`, GRUB writes its BIOS core image into the
+  `bios_grub` partition and its UEFI binary to the removable path on the
+  ESP, so no NVRAM entry is needed under UEFI either.
 - If a server ever comes up straight into the boot menu or a GRUB prompt, open
   the server's **Console** in the web UI: that is the only out-of-band path for
   a machine whose sops key and tailnet identity are both missing.
@@ -864,15 +888,31 @@ Consequences worth knowing:
 ## What was verified here
 
 - **The image builds** (`nix build --builders '' .#nixos-server-hetzner`, ~9 min
-  locally) and is a qcow2 with an MBR (`dos`) partition table, a single ext4
-  partition, `0x55aa` boot signature and GRUB stage1 — not a GPT/ESP layout.
-- **It boots under SeaBIOS**, the firmware Hetzner Cloud gives a custom image:
-  the same qcow2 was booted in QEMU/KVM (`-machine q35`, virtio-scsi so the disk
-  is `/dev/sda`) and went SeaBIOS → "Booting from Hard Disk" → GRUB → Linux
-  6.18.67 → multi-user, with `/dev/sda1` mounted on `/`.
-- **sshd is reachable with the keys baked into `users.nix`** — the boot test
-  logged in over the network with the fleet's `ssh-mldsa44-ed25519` key.
-- **`tailscale-join` runs and exits 0 with no credentials.** On that boot the
+  locally) and is a qcow2 with a hybrid GPT partition table: partition 2
+  `bios_grub` (1 MiB), partition 1 ESP (249 MiB, `boot,esp`), partition 3
+  ext4 root. `blkid` reads `LABEL="ESP"`/`vfat` on the ESP and
+  `LABEL="nixos"`/`ext4` on the root — the two labels `boot.nix` mounts.
+  The ESP holds `EFI/BOOT/BOOTX64.EFI`, GRUB's `x86_64-efi` modules and the
+  kernels/initrds; the `bios_grub` partition holds the i386-pc core image
+  (60,556 non-zero bytes). The build log shows both GRUB installs finishing
+  without error (`Installing for i386-pc platform.` /
+  `Installing for x86_64-efi platform.`, each followed by
+  `Installation finished. No error reported.`).
+- **It boots under SeaBIOS and under OVMF (UEFI)** in QEMU/KVM
+  (`-machine q35`, virtio-scsi so the disk is `/dev/sda`): SeaBIOS → GRUB →
+  Linux 6.18.67 → `EXT4-fs (sda3)` mounted → systemd through
+  `Started Journal Service`; and the same qcow2 under OVMF → `BdsDxe`
+  hard-disk boot → GRUB → the same kernel and `sda3` mount. Observed on a
+  test copy with GRUB serial output and `loglevel=7` enabled, because the
+  stock image prints neither (VGA-only GRUB, `loglevel=4`). The serial log
+  ends where systemd takes over logging into the journal, so "boots" here
+  means firmware → GRUB → kernel → root mount → early systemd, not a
+  verified login on the hybrid image.
+- **sshd is reachable with the keys baked into `users.nix`** — the earlier
+  boot test of the pre-hybrid image (not re-run on the hybrid one) logged in
+  over the network with the fleet's `ssh-mldsa44-ed25519` key.
+- **`tailscale-join` runs and exits 0 with no credentials** (same earlier
+  pre-hybrid test). On that boot the
   node stayed unjoined, `tailscaled` was active, and the only failed units were
   the three that genuinely need secrets or a tailnet identity
   (`sops-install-secrets`, `cloudflared-tunnel-hermes-telegram-server`,
@@ -885,14 +925,18 @@ Consequences worth knowing:
 - **The `hcloud` wrapper** injects the sops token at run time (Hetzner answered
   `401 the token you have provided is invalid` for a fake one, which is the
   proof the header arrived).
-- **The Plan B disk layout** (section 4b): `nixos-server` evaluates to BIOS —
-  `image.bootMode = "bios"`, `boot.loader.grub.device = "/dev/sda"`,
-  `efiSupport = false`, systemd-boot off, no `/boot` — and
-  `system.build.diskoScript` was built and read: `parted mklabel msdos`,
-  `parted mkpart primary 1M 100%`, `parted set 1 boot on`,
-  `mkfs.ext4 -L nixos /dev/sda1`, mounted at `/`. That is the same shape as the
-  qcow2 above, which was booted under SeaBIOS; `disko.enableConfig = false`
-  keeps `/` on `/dev/disk/by-label/nixos`, so both paths mount identically.
+- **The Plan B disk layout** (section 4b): `nixos-server` evaluates with
+  `image.bootMode = "bios"`, which now means GRUB for both firmwares:
+  `boot.loader.grub.device = "/dev/sda"`, `efiSupport = true`,
+  `efiInstallAsRemovable = true`, systemd-boot off, and `/boot` mounted
+  from `/dev/disk/by-label/ESP`. `system.build.diskoScript` was built and
+  read: GPT via `sgdisk` on `/dev/sda` — partition 1 EF02 `bios` (1 MiB),
+  partition 2 EF00 `esp` (512 MiB, `mkfs.vfat -n ESP`, mounted at `/boot`),
+  partition 3 `root` (8300, `mkfs.ext4 -L nixos`, mounted at `/`). That is
+  the same shape as the qcow2 above, which was booted under SeaBIOS and
+  OVMF; `disko.enableConfig = false` keeps `/` on
+  `/dev/disk/by-label/nixos` and `/boot` on `/dev/disk/by-label/ESP`, so
+  both paths mount identically.
 - **The enrolled age key**, with `SOPS_AGE_KEY_FILE` pointed at it and nothing
   else: `sops -d --extract '["hcloud-token"]' secrets/secrets.yaml` exits 0, so
   the snapshot's identity can decrypt the whole file on its own.
@@ -926,10 +970,8 @@ Consequences worth knowing:
 - **A live `nixos-anywhere` install.** No Hetzner resource was created (it costs
   money and is your call), so section 4b's commands are checked against
   `nixos-anywhere --help`, its `--extra-files` implementation and the `hcloud`
-  help output — not against a running box. `nixos-anywhere --vm-test` cannot
-  stand in for it: disko's test framework fails to evaluate for the MS-DOS
-  `table` type (`disko.devices…content._pkgs is read-only, but it's set
-  multiple times`), which is the limitation the legacy-table deprecation warning
-  warns about.
-- **A real Hetzner boot.** SeaBIOS + virtio-scsi in QEMU is as close as it gets
-  without an account; Hetzner's own hardware is the last step.
+  help output — not against a running box. `nixos-anywhere --vm-test` was
+  not used to stand in for a live install.
+- **A real Hetzner boot.** The QEMU SeaBIOS and OVMF boots above are as
+  close as it gets without an account; Hetzner's own hardware is the last
+  step.
