@@ -365,6 +365,34 @@
       };
     };
 
+    # GitHub on this host has exactly one identity: the repo-scoped deploy key
+    # sops mounts at /run/secrets/viewport-deploy-key (sops.nix). GitHub binds
+    # a deploy key to one repository, so pushing anywhere else is refused at
+    # the server -- unlike an account-wide operator key, which is what a
+    # snapshot copied from a personal machine would carry.
+    #
+    # `IdentitiesOnly` is the load-bearing line: without it ssh also offers
+    # ~/.ssh/id_* and the forwarded agent, so an operator key that leaks onto
+    # this box (or into a snapshot) would still authenticate. With it, the
+    # deploy key is the only credential git and gh can present for github.com.
+    # `accept-new` pins the host key on first contact because a fresh ephemeral
+    # image has no known_hosts and the alternative -- accepting anything --
+    # would make the first fetch MITM-able.
+    ssh = {
+      enable = true;
+      # The legacy `Host *` defaults would only restate OpenSSH's own, and the
+      # module warns on every rebuild while they are on. This client has one
+      # outbound identity and no old config to preserve.
+      enableDefaultConfig = false;
+      settings."github.com" = {
+        HostName = "github.com";
+        User = "git";
+        IdentityFile = "/run/secrets/viewport-deploy-key";
+        IdentitiesOnly = true;
+        StrictHostKeyChecking = "accept-new";
+      };
+    };
+
     helix = {
       enable = true;
       defaultEditor = true;

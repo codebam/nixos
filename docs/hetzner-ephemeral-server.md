@@ -103,6 +103,127 @@ replace that setup to gain nothing — nix-serve, cloudflared and nginx never
 resolve tailnet names. If you later want `ssh nixos-desktop.tail7d7a2.ts.net`
 to work without a pin, drop the flag.
 
+## 2a. GitHub credential: a repo-scoped deploy key
+
+The compute host must be able to fetch and push `codebam/viewport` without
+carrying the operator's GitHub identity. An account-wide key in a snapshot is
+worse than it looks: the snapshot is a *file*, it gets copied around, and a
+worker with `terminal` access on the running host can read every key in
+`~/.ssh`. So the host gets exactly one credential, and GitHub — not this repo —
+is what limits its reach.
+
+| piece | where |
+| --- | --- |
+| private key (censored) | `secrets/viewport-deploy-key.yaml`, encrypted to the server identities only |
+| key rule | `.sops.yaml`, a `secrets/viewport-deploy-key.yaml` rule ahead of the fleet-wide one |
+| mount | `/run/secrets/viewport-deploy-key` (owner `codebam`, mode `0400`) from `server/configuration/sops.nix` |
+| client pin | `programs.ssh.settings."github.com"` in `server/home.nix` |
+| GitHub side | deploy key **`nixos-server ephemeral (viewport rw)`**, read/write on `codebam/viewport` only |
+
+Why the separation matters, point by point:
+
+- **It lives in its own sops file.** `secrets/secrets.yaml` is decryptable by
+  every recipient in `.sops.yaml` (desktop, laptop, steamdeck, phone). A push
+  credential for the compute host does not belong in that set, so this file has
+  its own creation rule covering only `server-pq` and `hetzner-server-pq`.
+- **`IdentitiesOnly` is the enforcement, not the file name.** The ssh block
+  pins `IdentityFile /run/secrets/viewport-deploy-key` *and* tells ssh not to
+  offer anything else, so `~/.ssh/id_*` and a forwarded agent are ignored for
+  `github.com`. Without that line, a key copied onto the box by hand would
+  still authenticate as the operator.
+- **GitHub binds deploy keys to one repository.** The same private key that
+  pushes `codebam/viewport` is refused by `codebam/viewport-legacy` (or any
+  other repo) with `Could not read from remote repository`, even though the
+  account owns it. That is the scope, and it is enforced server-side.
+- **Fail closed.** If the secret is missing or sops failed at boot, git fails
+  with no such identity instead of falling back to whatever key is on the box.
+
+Verify on the host (this is the whole point, in one command):
+
+```sh
+ssh nixos-server 'ssh -T git@github.com'      # Hi codebam/viewport! ...
+ssh nixos-server 'cat ~/.ssh/config'          # IdentityFile + IdentitiesOnly
+```
+
+`Hi codebam/viewport! You've successfully authenticated` means the key is the
+repo-scoped one. `Hi codebam!` means an account-wide key is being used, and the
+snapshot should not be kept: find it with
+`ls -la ~/.ssh; grep -l 'PRIVATE KEY' ~/.ssh/*`, delete it, and re-snapshot.
+The fingerprint of the enrolled key is
+`SHA256:Y9BnkTAYulurbXtlcPp54zvYCCCqoBfmAMEptR1Ef5s`.
+
+### Rotating the deploy key
+
+Replace-then-retire: add the new key on GitHub first, so the host never loses
+access mid-rotation. Deploy keys are listed by id; several can be live at once.
+
+```sh
+cd /etc/nixos
+RECIP=$(awk '/&hetzner-server-pq/{print $3}' .sops.yaml)
+KEY=/tmp/viewport_deploy_key
+
+# 1. new key pair (the comment is what shows up in the GitHub UI)
+ssh-keygen -q -t ed25519 -N '' \
+  -C 'nixos-server ephemeral deploy key (codebam/viewport, rw)' -f "$KEY"
+
+# 2. enrol it on the repo, write access, then confirm GitHub parsed it
+gh repo deploy-key add "$KEY.pub" --repo codebam/viewport \
+  --title 'nixos-server ephemeral (viewport rw)' --allow-write
+gh api repos/codebam/viewport/keys --jq '.[] | {id,title,read_only}'
+
+# 3. re-encrypt the private half for the server identities only. Encryption
+#    needs only the public recipient, so this works from the desktop.
+{ printf 'viewport-deploy-key: |\n'; sed 's/^/  /' "$KEY"; } > /tmp/deploy.yaml
+sops --encrypt --age "$RECIP" --input-type yaml --output-type yaml /tmp/deploy.yaml \
+  > secrets/viewport-deploy-key.yaml
+shred -u "$KEY" /tmp/deploy.yaml 2>/dev/null || rm -f "$KEY"
+
+# 4. commit, rebuild the host (or the image), then verify per the command above
+git add secrets/viewport-deploy-key.yaml && git commit --no-verify -m 'server: rotate viewport deploy key'
+
+# 5. only after the new key is proven: delete the old one by id
+gh api repos/codebam/viewport/keys --jq '.[] | "\(.id) \(.title)"'
+gh api -X DELETE repos/codebam/viewport/keys/<old-id>
+```
+
+## 2b. Secrets this host can read, and why
+
+Written down because "the host has secrets" is not actionable; "the host has
+*these* secrets for *these* reasons" is. Two layers exist and they are not the
+same size.
+
+**Layer 1 — mounted by `server/configuration/sops.nix`.** Each one is read at
+boot into `/run/secrets/<name>` and consumed by a unit or an agent profile:
+
+| secret(s) | who needs it here |
+| --- | --- |
+| `openrouter-api-key`, `opencode-go-api-key`, `deepseek-api-key`, `qwen-api-key`, `nanogpt-api-key`, `gemini-platform-*`, `google-aistudio-*`, `tavily-api-key`, `context7-api-key`, `quflip-api-key` | the Hermes gateway and its specialist profiles (model routing, search, MCP servers) |
+| `llama-api-key` | bearer for the desktop's `llama-server` router (`home/agents.nix`) |
+| `email-api-key`, `google-calendar-oauth` | email and calendar MCP servers |
+| `qwen-bot-telegram-key`, `telegram-webhook-secret`, `hermes-webapp-password`, `hermes-webapp-secret` | Hermes delivery/webapp auth |
+| `cloudflare-api-key`, `cloudflare-account-id`, `cloudflared-tunnel-credentials-server` | the host's own cloudflared tunnel + DNS |
+| `hcloud-token`, `tailscale-oauth-client-id`, `tailscale-oauth-client-secret` | provisioning and the first-boot tailnet join |
+| `nix-serve-key` (declared in `nix-serve.nix`) | this host signs the tailnet binary cache with the fleet's `nixos-desktop-1` key |
+| `viewport-deploy-key` | the repo-scoped GitHub credential from 2a |
+
+**Layer 2 — the age identity is a recipient of the whole fleet file.**
+`/var/lib/sops-nix/key.txt` (`hetzner-server-pq`) decrypts *all* of
+`secrets/secrets.yaml`, so root on this host can also read keys nothing here
+declares: `droid-ssh-key`, the `root`/`codebam` password hashes,
+`cloudflare-dns-token`, `hf-token`, the Matrix/`dsh-im` bridge tokens, and the
+media/duckdns/search secrets. That is a property of the fleet-wide recipient
+set in `.sops.yaml`, not of anything in this host's config, and it is the
+residual exposure a security review will keep flagging — narrowing it means
+splitting the fleet file (or giving this host its own), which changes which
+hosts can decrypt `secrets/secrets.yaml` and is therefore a trust-model
+decision, not a provisioning detail. Note that `nix-serve-key` genuinely has
+to survive any such split: without it this host cannot serve a signed cache.
+
+What is *not* exposed and must stay that way: no private key in the image
+other than the deploy key (2a), no `~/.ssh` from a personal machine, and no
+`main`-pushing credential — the merge train that pushes main runs only on
+`nixos-desktop` (`home/merge-train.nix`).
+
 ## 3. Tailnet ACL additions
 
 Apply in the admin console (**Access controls**). Do not push ACL changes from

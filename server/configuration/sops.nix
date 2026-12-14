@@ -77,6 +77,19 @@ in
       # value with `sops secrets/secrets.yaml` and the declaration below picks
       # it up on the next evaluation, no edit needed.
       hcloud-token = agentSecret;
+
+      # The only GitHub credential this host is given: an SSH deploy key that
+      # GitHub scopes to codebam/viewport (write) and refuses for every other
+      # repository, so a worker here can fetch and push that project without
+      # holding an account-wide operator key. It lives in its own sops file
+      # because that file is encrypted to the server identities alone
+      # (.sops.yaml) -- declaring it in the fleet file would hand a compute
+      # host's push credential to every device. server/home.nix pins it as
+      # github.com's only identity; rotation is in
+      # docs/hetzner-ephemeral-server.md ("GitHub credential").
+      viewport-deploy-key = agentSecret // {
+        sopsFile = ../../secrets/viewport-deploy-key.yaml;
+      };
     }
     // lib.mergeAttrsList (
       map (name: lib.optionalAttrs (builtins.elem name sopsKeyNames) { ${name} = agentSecret; }) [
