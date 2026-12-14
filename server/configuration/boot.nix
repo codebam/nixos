@@ -8,15 +8,18 @@
 let
   # qemu guest images do not share one boot layout: the Netcup/Proxmox
   # variants come up under UEFI and boot systemd-boot from a GPT ESP, while
-  # Hetzner's custom-image VMs start under SeaBIOS and need GRUB in the MBR of
-  # the first disk (/dev/sda on a Cloud server). Modules in `image.modules` are
-  # evaluated as an extension of this configuration, so an image selects its
-  # layout for itself, while the host's own evaluation keeps the default.
+  # Hetzner's custom-image VMs need GRUB installed for both firmware paths --
+  # shared (cpx*) instances start under SeaBIOS, dedicated (ccx*) instances
+  # start under UEFI and an MBR-only disk drops them to the UEFI shell. Modules
+  # in `image.modules` are evaluated as an extension of this configuration, so
+  # an image selects its layout for itself, while the host's own evaluation
+  # keeps the default.
   #
   # The default is `bios` because this host's own evaluation is what
   # nixos-anywhere installs onto a Hetzner Cloud server (Server/grid: SeaBIOS,
-  # no UEFI option in the API). server/configuration/disko.nix writes the MBR
-  # the matching layout expects.
+  # no UEFI option in the API). server/configuration/disko.nix writes the
+  # matching layout: GPT with a `bios_grub` partition, an ESP at /boot, and
+  # ext4 on `/`.
   biosBoot = config.image.bootMode == "bios";
 in
 {
@@ -28,9 +31,10 @@ in
     default = "bios";
     description = ''
       Boot layout of this host and of the disk images built from it: `uefi`
-      writes a GPT ESP and boots systemd-boot; `bios` writes an MBR root
-      partition and installs GRUB on /dev/sda for hypervisors that only provide
-      SeaBIOS.
+      writes a GPT ESP and boots systemd-boot; `bios` writes a hybrid GPT disk
+      (bios_grub partition plus an ESP at /boot) and installs GRUB on /dev/sda
+      for hypervisors that only provide SeaBIOS, while the same disk still
+      boots under UEFI.
     '';
   };
 
@@ -82,11 +86,12 @@ in
     # Keep console=ttyS0 for kernel logs; mask only the login getty.
     systemd.services."serial-getty@ttyS0".enable = false;
 
-    # Match the GPT labels created by nixpkgs' disk-image builder so both the
-    # uploaded image and subsequent `nixos-rebuild switch` runs mount the same
-    # partitions, and grow `/` to the full disk on first boot. The MBR layout
-    # has a single labelled root partition and no ESP, so `/boot` only exists
-    # in the UEFI variants.
+    # Match the GPT labels created by nixpkgs' disk-image builder and by
+    # server/configuration/disko.nix so the uploaded image, a nixos-anywhere
+    # install and subsequent `nixos-rebuild switch` runs all mount the same
+    # partitions, and grow `/` to the full disk on first boot. Every layout this
+    # file produces now carries an ESP: the hybrid GPT disk (bios and efi
+    # images alike) and the disko layout both label it `ESP`.
     fileSystems = {
       "/" = {
         device = lib.mkDefault "/dev/disk/by-label/nixos";
@@ -95,10 +100,10 @@ in
       };
     }
     // {
-      # Present in both layouts: the hybrid GPT disk (server/configuration/
-      # disko.nix) always carries an ESP, and the UEFI qcow2 variants did
-      # already. BIOS boots do not need it mounted, but GRUB's UEFI install
-      # does, and mounting it is harmless under SeaBIOS.
+      # Present in every layout: the hybrid GPT disk built below and by
+      # server/configuration/disko.nix both carry an ESP, and the UEFI qcow2
+      # variants already did. BIOS boots do not need it mounted, but GRUB's
+      # UEFI install does, and mounting it is harmless under SeaBIOS.
       "/boot" = {
         device = lib.mkDefault "/dev/disk/by-label/ESP";
         fsType = lib.mkDefault "vfat";
@@ -144,9 +149,18 @@ in
           };
         };
 
-      # Hetzner Cloud snapshot: BIOS/GRUB qcow2 that the Cloud Console accepts
-      # as a custom image upload. Uncompressed qcow2 on purpose -- Hetzner
-      # converts the upload itself, and a compressed variant buys nothing.
+      # Hetzner Cloud snapshot: hybrid GPT qcow2 that the Cloud Console accepts
+      # as a custom image upload. "hybrid" (not "legacy") because the mount
+      # contract above always wants /dev/disk/by-label/ESP at /boot and GRUB
+      # needs a bios_grub partition to install its BIOS core image -- an MBR
+      # disk has neither, which left the image mounting an ESP that did not
+      # exist. nixpkgs' hybrid layout is exactly the disko layout: GPT, a 1 MiB
+      # bios_grub partition, a FAT32 ESP labelled ESP, ext4 root labelled
+      # nixos. With image.bootMode = "bios", GRUB is installed for SeaBIOS
+      # (core image into bios_grub) and for UEFI (removable BOOTX64.EFI on the
+      # ESP), so cpx* and ccx* instances boot the same snapshot.
+      # Uncompressed qcow2 on purpose -- Hetzner converts the upload itself,
+      # and a compressed variant buys nothing.
       hetzner =
         { config, ... }:
         {
@@ -166,7 +180,7 @@ in
             inherit (config.virtualisation) diskSize;
             baseName = config.image.baseName;
             format = "qcow2";
-            partitionTableType = "legacy";
+            partitionTableType = "hybrid";
             copyChannel = false;
           };
 

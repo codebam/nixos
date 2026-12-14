@@ -192,8 +192,9 @@
         pkgs:
         import ./pkgs { inherit pkgs; }
         // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
-          # Hetzner-ready image of the `server` host: BIOS/GRUB qcow2, built
-          # through `image.modules.hetzner` (server/configuration/boot.nix).
+          # Hetzner-ready image of the `server` host: hybrid GPT qcow2 with GRUB
+          # installed for both SeaBIOS and UEFI, built through
+          # `image.modules.hetzner` (server/configuration/boot.nix).
           # No nixos-generators input: nixpkgs' own image.modules machinery
           # already produces this shape, and the netcup image in the same file
           # proves it. Hetzner has no image-upload API or console page, so this
