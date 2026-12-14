@@ -302,6 +302,19 @@
         mode = "0400";
       };
 
+      # Fix cards run with edit rights in their own worktree; they need the
+      # same two provider credentials as every other specialist and nothing
+      # else. Separate file so rotating this profile cannot disturb steward's.
+      "hermes-profile-fixer-env" = {
+        content = ''
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
       "hermes-profile-watcher-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}

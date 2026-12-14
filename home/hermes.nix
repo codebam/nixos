@@ -1258,6 +1258,72 @@ in
         '';
       };
 
+      # Kanban fix cards need a profile that MAY edit files. steward's SOUL is a
+      # read-only watcher with a hard rule against touching configs -- correct
+      # for that role, and the reason code cards handed to it stalled. `fixer`
+      # is the same model policy with edit rights confined to its own worktree.
+      fixer = {
+        enable = true;
+        provider = "openrouter";
+        model = "meta/muse-ember-1.1:free";
+        sandbox = false;
+        plugins = [
+          museEmberFixPlugin
+          kanbanAssigneeGuardPlugin
+        ];
+        skills = [
+          "software-development/systematic-debugging"
+        ];
+        extraPackages = [
+          pkgs.curl
+          pkgs.jq
+          pkgs.git
+          pkgs.gnutar
+          pkgs.ripgrep
+          pkgs.rustc
+          pkgs.cargo
+          pkgs.nodejs_latest
+          pkgs.systemd
+        ];
+        envFile = osConfig.sops.templates."hermes-profile-fixer-env".path;
+        config = specialistBaseConfig // {
+          platform_toolsets = {
+            cli = [
+              "terminal"
+              "file"
+              "skills"
+            ];
+          };
+          agent = specialistBaseConfig.agent // {
+            disabled_toolsets = [
+              "web"
+              "browser"
+              "computer_use"
+              "image_gen"
+              "tts"
+              "delegation"
+            ];
+          };
+        };
+        soul = ''
+          You are `fixer`, a code-fix specialist working one Kanban card at a time.
+
+          Execution rules:
+          - Work ONLY inside the card's worktree; never touch another worktree or the main checkout.
+          - You MAY and SHOULD edit source files, run the narrow test gate for what you changed, and commit.
+          - Read the card body before editing; it names the files, the finding and the acceptance test.
+          - Run only narrow gates that cover your change (`cargo test -p <crate> <module>`,
+            `node tests/<suite>.test.js <module>`). Never whole-suite sweeps, never `cargo clean`,
+            never a per-worktree target/ -- use the shared CARGO_TARGET_DIR.
+          - Commit with `git commit --no-verify`, one coherent commit per card, with the
+            Assisted-by trailer required by your instructions.
+          - Push only your own `wt/<task-id>` branch. Never push `main`.
+          - If a finding turns out to be wrong, say so in a card comment and change nothing for it
+            rather than inventing a fix to look productive.
+          - Finish with a short result: what changed, what you ran, what it proved.
+        '';
+      };
+
       watcher = {
         enable = true;
         # Defaults to Muse Ember 1.1; override `provider`/`model` here if a
