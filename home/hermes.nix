@@ -635,6 +635,15 @@ let
       ++ botScreenPackages
       ++ lib.attrValues config.services.hermes.profileWrappers
     );
+
+  # The host profiles, not store pins: `nix` exists only in
+  # /run/current-system/sw/bin, and `python3` plus this host's own wrappers
+  # exist only in the home-manager per-user profile (useUserPackages = true on
+  # every host). Neither is in `gatewayPath`, so a worker shell built from that
+  # alone got command-not-found for `nix develop` and `python3` (t_feef6a45).
+  # Appended *after* it on purpose: a host `git`/`curl` must never shadow the
+  # pinned versions the gateway ships with, and a missing dir in PATH is inert.
+  hostProfilePath = "/run/current-system/sw/bin:/etc/profiles/per-user/${config.home.username}/bin";
 in
 {
   imports = [ ./hermes-profiles.nix ];
@@ -953,7 +962,7 @@ in
       # shared by every worker cargo invocation on this host.
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
-      Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
+      Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}:${hostProfilePath}
       MemoryMax=${if isServer then "14G" else "48G"}
       TasksMax=32768
       TimeoutStopSec=90s
