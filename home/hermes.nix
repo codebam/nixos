@@ -83,10 +83,6 @@ let
     "disk-guard.py"
     "worker-fallback.py"
     "model-policy.py"
-    # Not a script: the worker branch contract. It is symlinked here so both
-    # card emitters (fix-balancer.py, merge-train.sh) read the publish rule
-    # from one path on every host instead of carrying a copy each.
-    "worker-contract.md"
   ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
@@ -1017,17 +1013,35 @@ in
   # Nix-managed `hermes-agent.service`) so `hermes gateway restart` and
   # `hermes update` can refresh it in place without EROFS.
   home.activation.hermesGatewayUnit = lib.mkIf hasHermes (
+    let
+      serviceName = "hermes-" + "gateway.service";
+    in
     lib.hm.dag.entryAfter [ "linkGeneration" "hermesAgentSetup" ] ''
       unit="$HOME/.config/systemd/user/hermes-gateway.service"
+      want=${lib.escapeShellArg hermesBin}
       if [ -L "$unit" ]; then
         run ${pkgs.coreutils}/bin/rm -f "$unit"
       fi
-      if [ ! -e "$unit" ] && [ -x ${lib.escapeShellArg hermesBin} ]; then
+      # A unit that exists but names a different binary is stale: hermesBin can
+      # move (checkout -> packaged build, or a new store path after a flake
+      # bump) while the unit file keeps the old ExecStart, so every
+      # `nixos-rebuild switch` would silently keep running the previous build.
+      stale=0
+      if [ -e "$unit" ] && ! ${pkgs.gnugrep}/bin/grep -qF -- "$want" "$unit"; then
+        stale=1
+        run ${pkgs.coreutils}/bin/rm -f "$unit"
+      fi
+      if [ ! -e "$unit" ] && [ -x "$want" ]; then
         HERMES_HOME=${lib.escapeShellArg hermesHome} \
         SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt \
           run ${lib.escapeShellArg hermesBin} gateway install --if-missing --start-on-login --no-start-now || true
       fi
       ${pkgs.systemd}/bin/systemctl --user daemon-reload 2>/dev/null || true
+      # Only when the unit was rebuilt: drop the old process so the new store
+      # path is what actually runs. try-restart is a no-op if it is not up.
+      if [ "$stale" = 1 ]; then
+        ${pkgs.systemd}/bin/systemctl --user try-restart ''${serviceName} 2>/dev/null || true
+      fi
     ''
   );
 
