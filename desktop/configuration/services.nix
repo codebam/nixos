@@ -526,23 +526,12 @@ in
                 proxy_read_timeout 3600s;
               '';
             };
-            # Local Hermes Webapp gateway (home/hermes.nix), served under
-            # /hermes/ with webapp.public_url + basic_auth (hermes-env).
-            "= /hermes".return = "301 /hermes/";
-            "/hermes/" = {
-              proxyPass = "http://127.0.0.1:9119/";
-              proxyWebsockets = true;
-              extraConfig = ''
-                proxy_set_header Host $host;
-                proxy_set_header X-Forwarded-Prefix /hermes;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-                proxy_buffering off;
-                proxy_cache off;
-                proxy_read_timeout 3600s;
-              '';
-            };
+            # Hermes Webapp on desktop declares webapp.public_url =
+            # https://hermes.codebam.ca (served via cloudflared in
+            # desktop/configuration/cloudflared.nix); redirect the legacy
+            # tailnet /hermes path there so Host/Origin validation matches.
+            "= /hermes".return = "302 https://hermes.codebam.ca/";
+            "/hermes/".return = "302 https://hermes.codebam.ca/";
             # PI Dashboard (home/agents.nix). Its client bundle addresses the
             # API and assets from the origin root (/api/..., /assets/...), so
             # it cannot be proxied under a path: /pi sends the browser to the

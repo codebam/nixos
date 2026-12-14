@@ -713,7 +713,14 @@ in
         enabled = true;
         host = "127.0.0.1";
         port = 9119;
-        public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
+        # Desktop's always-on webapp is fronted at https://hermes.codebam.ca via
+        # cloudflared (desktop/configuration/cloudflared.nix); ephemeral compute
+        # servers are tailnet-only at https://nixos-server.tail7d7a2.ts.net/hermes.
+        public_url =
+          if isDesktop then
+            "https://hermes.codebam.ca"
+          else
+            "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
       };
       model = {
         base_url = "";
