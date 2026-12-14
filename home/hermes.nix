@@ -933,7 +933,7 @@ in
   services.hermes.profiles = lib.mkIf hasHermes (
     let
       specialistBaseConfig = {
-        agent.reasoning_effort = "high";
+        agent.reasoning_effort = "max";
         agent.coding_instructions = workerPolicy + delegationPolicy;
         skills.creation_nudge_interval = 5;
         curator.consolidate = true;
