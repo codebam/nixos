@@ -32,7 +32,15 @@ in
       IOSchedulingClass = "idle";
       Environment = [
         "PATH=/run/current-system/sw/bin:/etc/profiles/per-user/${config.home.username}/bin:${config.home.homeDirectory}/.local/bin:/usr/bin:/bin"
-        "MERGE_TRAIN_REPO=${config.home.homeDirectory}/git/viewport"
+        "MERGE_TRAIN_REPO=${
+          lib.optionalString (osConfig.networking.hostName == "nixos-desktop")
+            "${config.home.homeDirectory}/Documents/git/Viewport"
+        }${
+          lib.optionalString (osConfig.networking.hostName != "nixos-desktop")
+            "${config.home.homeDirectory}/git/viewport"
+        }"
+        # Only the on-demand compute host (nixos-server) syncs from the
+        # always-on merge host; desktop has no peer to pull from.
         "MERGE_TRAIN_PEER=${
           lib.optionalString (
             osConfig.networking.hostName == "nixos-server"
@@ -43,10 +51,10 @@ in
     };
   };
 
-  # Only the server merges and pushes main. A second train on the desktop
-  # would race it and diverge history, so the timer is server-only; the
-  # desktop still ships the packages for manual use.
-  systemd.user.timers.hermes-merge-train = lib.mkIf (osConfig.networking.hostName == "nixos-server") {
+  # Exactly ONE host merges and pushes main. That is the always-on desktop:
+  # nixos-server is on-demand compute now (Hetzner CCX53, run when in use)
+  # and only syncs its finished branches to the desktop, never pushes main.
+  systemd.user.timers.hermes-merge-train = lib.mkIf (osConfig.networking.hostName == "nixos-desktop") {
     Unit.Description = "Every 10 minutes: merge finished viewport Kanban branches";
     Timer = {
       OnCalendar = "*:0/10";
