@@ -11,6 +11,9 @@ let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = osConfig.networking.hostName == "nixos-server";
   hasHermes = isDesktop || isServer;
+  # See `kanban.max_in_progress`: the lowest of the memory, provider and
+  # cargo-lock ceilings on one ephemeral compute host.
+  computeHostWorkerCeiling = 24;
   # Official Hermes plugins pinned declaratively for features not bundled in
   # core. The `google` provider plugin is intentionally NOT symlinked here:
   # Hermes manages/updates its own writable copy under `~/.hermes/plugins/google`
@@ -872,7 +875,17 @@ in
       # (worker peak 4GiB + 5.3GiB swap, load 16.99, global OOM killing
       # rustc) that took the gateway down with it. The per-tick
       # memory-pressure guard still throttles under pressure.
-      kanban.max_in_progress = if isServer then 24 else 18;
+      # Concurrency ceiling for the ephemeral compute host, stated once so the
+      # number is derived rather than copied around. Three ceilings apply:
+      #   - memory: 64 GiB / 4 GiB per-command cap (TERMINAL_LOCAL_MEMORY_MAX_MB)
+      #     allows 24 workers with the gateway's own cgroup left alone;
+      #   - provider: one credential sustains roughly 16 concurrent streams
+      #     before 429s, which worker-fallback absorbs by stepping a stuck card
+      #     down and tripping the exhaustion flag at 3 hits / 30 min;
+      #   - cargo: the shared CARGO_TARGET_DIR file lock serialises builds, so
+      #     past ~24 the extra workers mostly queue behind one rustc.
+      # 24 is the lowest of those. Raising it means a bigger box first.
+      kanban.max_in_progress = if isServer then computeHostWorkerCeiling else 18;
       # Pinned true: the dispatcher gate is read once at boot, so a transient
       # false would leave the embedded dispatcher dormant for the whole
       # process lifetime. Pause work by scheduling ready tasks instead.
