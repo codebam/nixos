@@ -508,7 +508,7 @@ rsync -av ~/.hermes/skills/ \
 **Sharp edge: the repo path.** The canonical checkout path on *every* host
 is `~/Documents/git/Viewport` — that is where the compute host's checkout
 lands. The scripts have not all caught up: several still hardcode
-`/home/codebam/git/viewport` (e.g. `REPO` in `nightly-cycle.py`,
+`/home/codebam/Documents/git/Viewport` (e.g. `REPO` in `nightly-cycle.py`,
 `nightly-merge-watch.py`, `disk-guard.py`, and `worktree:` arguments in
 `fix-balancer.py`), so on the ephemeral host the compatibility symlink is
 load-bearing, not cosmetic:
@@ -520,7 +520,7 @@ ln -s ~/Documents/git/Viewport ~/git/viewport
 ```
 
 With the symlink in place, the declarative gateway unit's
-`CARGO_TARGET_DIR=/home/codebam/git/viewport/target` resolves to the shared
+`CARGO_TARGET_DIR=/home/codebam/Documents/git/Viewport/target` resolves to the shared
 target at `/home/codebam/Documents/git/Viewport/target`, as intended. The
 Kanban board slug is likewise `viewport` on every host — scripts must not
 branch on a per-host board name. Until t_4ce6da45 standardizes the scripts,

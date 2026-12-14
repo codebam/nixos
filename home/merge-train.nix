@@ -39,7 +39,7 @@ in
         }${
           lib.optionalString (
             osConfig.networking.hostName != "nixos-desktop"
-          ) "${config.home.homeDirectory}/git/viewport"
+          ) "${config.home.homeDirectory}/Documents/git/Viewport"
         }"
         # Only the on-demand compute host (nixos-server) syncs from the
         # always-on merge host; desktop has no peer to pull from.

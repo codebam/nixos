@@ -7,7 +7,7 @@ let
 in
 {
   # Periodic sweep of stale cargo target/ dirs under
-  # ~/git/viewport/.worktrees/t_*/ (2026-12-12: 101 worktrees held 55G
+  # ~/Documents/git/Viewport/.worktrees/t_*/ (2026-12-12: 101 worktrees held 55G
   # of target/ from dead Kanban tasks and filled the disk to 99%).
   # Only running tasks and live builds are protected; ready tasks keep
   # their checkout but lose the rebuildable target/ cache (workers

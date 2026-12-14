@@ -4,7 +4,7 @@ per-profile worker scratch caches.
 
 Two roots are swept:
 
-1. ~/git/viewport/.worktrees/t_<id>/target -- deleted only when the task
+1. ~/Documents/git/Viewport/.worktrees/t_<id>/target -- deleted only when the task
    is not `running` on the viewport board, no cargo/rustc/clippy process
    has its cwd inside that worktree, and the dir is untouched for more
    than MIN_AGE_DAYS.
@@ -31,7 +31,7 @@ import sys
 import time
 
 HOME = pathlib.Path.home()
-WORKTREES = HOME / "git" / "viewport" / ".worktrees"
+WORKTREES = HOME / "Documents" / "git" / "Viewport" / ".worktrees"
 PROFILES = HOME / ".hermes" / "profiles"
 LOG = HOME / ".hermes" / "logs" / "sweep-targets.log"
 MIN_AGE_DAYS = 2

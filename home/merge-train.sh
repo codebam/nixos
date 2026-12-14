@@ -24,7 +24,7 @@
 #    nobody has rebased yet. See refs/escalated/<id> below.
 set -uo pipefail
 
-REPO="${MERGE_TRAIN_REPO:-$HOME/git/viewport}"
+REPO="${MERGE_TRAIN_REPO:-$HOME/Documents/git/Viewport}"
 LOG_DIR="${HOME}/.hermes/logs"
 LOG="${LOG_DIR}/merge-train.log"
 LOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/merge-train.lock"

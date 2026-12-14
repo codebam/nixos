@@ -21,7 +21,7 @@ set -uo pipefail
 PEER="${MERGE_TRAIN_PEER:-}"
 [ -z "$PEER" ] && { echo "sync: MERGE_TRAIN_PEER unset; skipping"; exit 0; }
 
-REPO="${MERGE_TRAIN_REPO:-$HOME/git/viewport}"
+REPO="${MERGE_TRAIN_REPO:-$HOME/Documents/git/Viewport}"
 LOG="${HOME}/.hermes/logs/merge-train.log"
 STAGE="${HOME}/.hermes/cache/desktop-branches"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new)
@@ -34,7 +34,7 @@ rm -f "$STAGE"/*.bundle "$STAGE"/sync-out.tar.gz 2>/dev/null
 remote_script=$(cat <<'REMOTE'
 set -u
 export PATH="/run/current-system/sw/bin:/etc/profiles/per-user/$USER/bin:$HOME/.local/bin:$PATH"
-cd "$HOME/git/viewport" || exit 1
+cd "$HOME/Documents/git/Viewport" || exit 1
 git fetch origin --quiet 2>/dev/null || true
 ids=$(hermes kanban --board viewport-desktop list --status done --json 2>/dev/null \
   | python3 -c 'import sys,json
