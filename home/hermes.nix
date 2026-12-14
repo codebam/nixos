@@ -73,7 +73,7 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       systemd
-      (python3.withPackages (ps: [ ]))
+      python3
     ];
     text = ''
       deadline="''${1:-3600}"
@@ -1060,7 +1060,7 @@ in
       # Only when the unit was rebuilt: drop the old process so the new store
       # path is what actually runs. try-restart is a no-op if it is not up.
       if [ "$stale" = 1 ]; then
-        ${pkgs.systemd}/bin/systemctl --user try-restart ''${serviceName} 2>/dev/null || true
+        ${pkgs.systemd}/bin/systemctl --user try-restart ${serviceName} 2>/dev/null || true
       fi
     ''
   );
