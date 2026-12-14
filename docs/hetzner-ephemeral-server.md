@@ -9,6 +9,7 @@ Delete the server when you are done; the snapshot is the thing worth keeping.
 | --- | --- |
 | image (hybrid GPT qcow2, GRUB for SeaBIOS and UEFI) | `image.modules.hetzner` in `server/configuration/boot.nix` |
 | tailnet join unit | `server/configuration/tailscale.nix` (`tailscale-join.service`) |
+| stale-device prune | `tailscale-prune-nixos-server` in `desktop/home.nix` (see [4b.5](#4b5-recreate-from-the-snapshot)) |
 | secrets | `server/configuration/sops.nix`, `desktop/configuration/sops.nix` |
 | `hcloud` CLI | `hcloudWithToken` wrapper in `desktop/home.nix` |
 
@@ -62,6 +63,28 @@ Admin console → **Settings** → **OAuth clients** → **Credential** → **OA
   reference calls this one `auth_keys`)
 - tags: **`tag:server`** (required — a client with `auth_keys` must select the
   tags it may grant, and the join request must ask for one of them)
+
+The same client_credentials token the join script mints at boot is also what
+`tailscale-prune-nixos-server` uses at create time to remove the *stale*
+registration a deleted instance leaves behind (see [4b.5](#4b5-recreate-from-the-snapshot)).
+The calls involved, exactly:
+
+1. `POST https://api.tailscale.com/api/v2/oauth/token`
+   (`grant_type=client_credentials`) — the same exchange the join unit does.
+2. `GET https://api.tailscale.com/api/v2/tailnet/-/devices` — list devices;
+   the prune matches on `hostname == "nixos-server"` (or the FQDN `name`
+   starting `nixos-server.`) and only ever deletes entries with
+   `isEphemeral == true`.
+3. `DELETE https://api.tailscale.com/api/v2/device/<id>` — one call per
+   stale device, then a re-list proves the name is free before any server
+   is created.
+
+Verified against this fleet's existing client (no extra scope was minted
+for the prune): the token exchange and the device list returned 200, and a
+`DELETE /api/v2/device/<id>` returned 200 (2026-12-14). If a future client
+is recreated, confirm the prune works with `--dry-run` before relying on it
+at create time; a 403 fails the script closed, before anything is deleted
+or created.
 
 Copy the client ID and secret (the secret is shown once) into sops:
 
@@ -431,18 +454,35 @@ server's **Console** in the Hetzner web UI — log in as `root` with the
 declarative password from `server/configuration/users.nix`.
 
 Then remove the two pieces of per-instance state Hetzner would otherwise
-snapshot with the disk. `sudo` is disabled on this host; `run0` is the
-escalation path. Both commands go through `bash -lc` because the login shell is
-Nushell (section 6b), and neither needs a password: the server's polkit rule
-answers YES for `wheel` from any session, so `ssh -t` is only there to keep the
-prompts and output on your terminal.
+snapshot with the disk. This scrub is a **hard provisioning checkpoint, not
+housekeeping**: `tailscale-join` mints *ephemeral* keys, and an ephemeral
+registration is gone once the host has been off past its expiry. A snapshot
+taken with the old identity baked in therefore boots to a node that can
+never re-authenticate — sshd is tailnet-only, so the only way in is the
+Hetzner console. Leaving the state out of the snapshot is what makes every
+restore join afresh with a new key, no matter how long the snapshot sat
+powered off. `sudo` is disabled on this host; `run0` is the escalation path.
+Both commands go through `bash -lc` because the login shell is Nushell
+(section 6b), and neither needs a password: the server's polkit rule answers
+YES for `wheel` from any session, so `ssh -t` is only there to keep the
+prompts and output on your terminal. Stop first, delete second, verify
+third, and shut down immediately after — a `tailscaled` that restarts
+between the delete and the snapshot would recreate `/var/lib/tailscale`
+and silently undo the scrub:
 
 ```sh
-ssh -t nixos-server bash -lc 'run0 systemctl stop tailscaled tailscale-join; run0 rm -rf /var/lib/tailscale /var/lib/tailscale-join'
+ssh -t nixos-server bash -lc 'run0 systemctl stop tailscaled tailscale-join; run0 rm -rf /var/lib/tailscale /var/lib/tailscale-join; sync'
+ssh nixos-server bash -lc 'test ! -e /var/lib/tailscale && test ! -e /var/lib/tailscale-join && echo scrubbed'
 ```
 
-- `/var/lib/tailscale` is this instance's node identity — snapshotted, the next
-  server would claim the same node (and collide with a still-registered one).
+Do not run `create-image` until that second command prints `scrubbed`. If
+either path exists again, tailscaled is alive: stop it, re-scrub, re-check.
+
+- `/var/lib/tailscale` (including `tailscaled.state`) is this instance's
+  node identity — snapshotted, the next server would claim the same node
+  (and collide with a still-registered one), and once that registration
+  expires offline the snapshotted identity is a brick: the join marker
+  below suppresses re-join, so nothing ever mints a replacement key.
 - `/var/lib/tailscale-join/done` is the "already joined" marker — snapshotted,
   the next server would never run the join at all.
 - `/var/lib/sops-nix/key.txt` stays: it is the enrolled identity every server
@@ -464,7 +504,31 @@ at the cost of not having verified the tailnet join until the real server boots.
 
 ### 4b.5 Recreate from the snapshot
 
-Section 5's command works as written; the differences worth knowing:
+First, prune the stale tailnet device. Deleting a Hetzner instance does not
+delete its tailnet registration: the ephemeral node `nixos-server` stays
+registered (offline) after the server is gone, and a fresh boot joining
+with `--hostname=nixos-server` would collide with that leftover and come
+up as `nixos-server-1` — breaking every `ssh nixos-server` pin and the
+desktop's hosts entry. The prune runs on the desktop (it has `hcloud` and,
+since the sops mounts in `desktop/configuration/sops.nix`, the OAuth
+client), *after* the old server is deleted and *before* the replacement is
+created. It refuses to run while a Hetzner server named `nixos-server`
+still exists, refuses non-ephemeral matches, and re-lists afterwards to
+prove the name is free:
+
+```sh
+# on the desktop, after `hcloud server delete nixos-server` (previous instance)
+tailscale-prune-nixos-server --dry-run   # read-only: shows what would be deleted
+tailscale-prune-nixos-server             # deletes the stale ephemeral device, verifies, exits 0
+tailscale status | grep nixos-server     # expect: no match
+```
+
+Only when that prints "no device named nixos-server remains" is the name
+guaranteed free for the boot-time join. (`--force` bypasses only the
+Hetzner-exists guard, for the known-dead case; there is no mode in which
+the script deletes a non-ephemeral device or a suffixed `nixos-server-1`.)
+
+Section 5's command then works as written; the differences worth knowing:
 
 ```sh
 IMAGE=$(hcloud image list -t snapshot -l role=server -o noheader -o columns=id | head -n1)
@@ -482,10 +546,11 @@ hcloud server create --name nixos-server --type ccx53 --image "$IMAGE" \
   `x-systemd.growfs` on `/` — that is what `boot.growPartition` and
   `fileSystems."/".autoResize` are for. Check `df -h /` shows ~600 GB on a
   `ccx53`.
-- Delete the bootstrap server *before* creating the replacement: the ephemeral
-  node from the bootstrap leaves the tailnet when the server goes, and a
-  second node claiming `nixos-server` while the first is still registered is
-  how you end up talking to the wrong box.
+- Delete the bootstrap server *before* creating the replacement — and then
+  prune its tailnet device (above): the ephemeral node from the bootstrap
+  registration lingers offline after the instance is deleted, and a second
+  node claiming `nixos-server` while the first is still registered is how
+  you end up talking to the wrong box, or to `nixos-server-1`.
 
 ### 4b.6 No public :22 anywhere
 
@@ -504,7 +569,11 @@ hcloud server create --name nixos-server --type ccx53 --image "$IMAGE" \
 ## 5. Create the server
 
 Both `--type` and `--location` are price drivers; keep them as variables.
-Ashburn (`ash`) is the default here.
+Ashburn (`ash`) is the default here. Precondition, from
+[4b.5](#4b5-recreate-from-the-snapshot): the previous instance (if any) is
+deleted **and** `tailscale-prune-nixos-server` has run, so no stale device
+holds the `nixos-server` name. Creating first and pruning later cannot
+un-collide a boot that already joined.
 
 ```sh
 TYPE=${TYPE:-ccx53}       # ccx53 = 32 vCPU / 128 GiB; cpx51 or ccx33 for light work
@@ -547,7 +616,13 @@ tailscale status
 ```
 
 Expected on a good run: `tailscale-join` active (exited) and the node listed as
-`nixos-server` with `tag:server`. If instead you see
+`nixos-server` with `tag:server` — the exact name, no `-1` suffix. A
+`nixos-server-1` in `tailscale status` means the create raced a stale
+registration: the prune in [4b.5](#4b5-recreate-from-the-snapshot) did not
+run (or the old Hetzner server still existed when it did). Recovery is
+delete-and-recreate — `hcloud server delete nixos-server`, prune, create
+again — because a node already joined under the suffixed name keeps it
+for that instance's life. If instead you see
 `no Tailscale credentials configured`, the sops secrets never decrypted. With a
 snapshot from [4b](#4b-plan-b-install-with-nixos-anywhere-snapshot-with-the-api)
 that should not happen — the enrolled identity is on the disk before the first
@@ -957,6 +1032,20 @@ Consequences worth knowing:
   `nu -c` (exactly how sshd invokes the login shell): the `/bin/sh -c` wrapper
   delivered the activation command unchanged. Not exercised: a `switch`
   against a live `nixos-server` — no server is provisioned.
+- **The pre-create prune** (`tailscale-prune-nixos-server`), against a local
+  mock of the Tailscale API: client-credentials exchange, `Authorization:
+  Bearer` on list and delete, only the exact-name ephemeral device deleted
+  (a `nixos-server-1` decoy and an unrelated device untouched), `--dry-run`
+  deleting nothing, a second run a no-op, refusal while a stubbed `hcloud`
+  reports a live `nixos-server`, and refusal (deleting nothing) when the
+  same-named device is not ephemeral. Against the live tailnet, read-only:
+  the token exchange and `GET /api/v2/tailnet/-/devices` returned 200 for
+  this fleet's existing OAuth client, and the list contained exactly the
+  stale leftover this guards against — an ephemeral `tag:server` device
+  named `nixos-server`, last seen an hour earlier, with no Hetzner server
+  in the project (the registration has since dropped off the list on its
+  own; the script's live `--dry-run` then correctly reported nothing to
+  prune). No live device was deleted to prove this.
 
 ## What was not verified
 
@@ -975,3 +1064,13 @@ Consequences worth knowing:
 - **A real Hetzner boot.** The QEMU SeaBIOS and OVMF boots above are as
   close as it gets without an account; Hetzner's own hardware is the last
   step.
+- **The full live prune-and-recreate cycle** (create → join as exactly
+  `nixos-server` → snapshot with the 4b.4 scrub → delete device → recreate
+  → join as `nixos-server` again, and the offline-past-ephemeral-expiry
+  variant). The pieces are verified separately above — mock-tested prune,
+  live read-only device list — and the `DELETE` call returned 200 for this
+  client on 2026-12-14, but no Hetzner server was created or deleted and no
+  live tailnet device was removed for this change: that cycle spends real
+  Hetzner money and is an operator-run step (exact commands in 4b.5), not a
+  build-time check. The first real run should be watched with
+  `tailscale status` on the desktop.
