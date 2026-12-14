@@ -288,13 +288,17 @@ desktop." >/dev/null 2>&1 \
     || log "ESCALATE could not create task for ${tid}"
 }
 
-run_gate() {  # $1=branch ; returns 0 pass, 1 fail, 2 no gate defined
-  local branch="$1" files module rc
+run_gate() {  # $1=branch, $2=base ref ; returns 0 pass, 1 fail, 2 no gate defined
+  # $2 is the tip BEFORE this branch (or before the whole batch) was merged.
+  # Diffing that against HEAD is what makes a batch gate cover every branch in
+  # it; `main~1..main` saw only the most recently merged branch, so a broken
+  # middle branch passed (finding: gate skipped all but the last of a batch).
+  local branch="$1" base="${2:-main~1}" files module rc
   if [ "${MERGE_TRAIN_GATE:-full}" = "none" ]; then
     log "  gate: skipped (MERGE_TRAIN_GATE=none; CI is the gate)"
     return 2
   fi
-  files=$(git diff --name-only "main~1..main" 2>/dev/null)
+  files=$(git diff --name-only "$base..HEAD" 2>/dev/null)
 
   # Shell suites: any data/shell or tests/ change runs the whole JS suite —
   # the suite names (tiling|scrolling|solar|matrix|canvas) are not derivable
@@ -405,7 +409,7 @@ declare -a BATCH_BRANCHES=() BATCH_TIDS=() BATCH_HEADS=()
 flush_batch() {
   [ "${#BATCH_BRANCHES[@]}" -eq 0 ] && return 0
   log "  gate(batch): ${#BATCH_BRANCHES[@]} merge(s) since ${batch_base:0:8}"
-  run_gate "${BATCH_BRANCHES[-1]}"
+  run_gate "${BATCH_BRANCHES[-1]}" "$batch_base"
   local brc=$?
   case "$brc" in
     0|2)
@@ -433,7 +437,7 @@ flush_batch() {
           escalate "$bb" "conflict merging into main (bisect)"
           j=$((j + 1)); continue
         fi
-        run_gate "$bb"; local grc=$?
+        run_gate "$bb" "$bbase"; local grc=$?
         case "$grc" in
           0|2)
             cleanup_landed "$bb" "$tt" "$(git rev-parse HEAD)"
