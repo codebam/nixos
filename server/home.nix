@@ -9,17 +9,61 @@
   osConfig,
   ...
 }:
+let
+  kanbanBoardBootstrap = pkgs.writeShellScript "kanban-board-bootstrap" ''
+    hermes_bin=$1
+    workdir=$2
+    rc=0
+    output=$("$hermes_bin" kanban boards create viewport --name Viewport --default-workdir "$workdir" 2>&1) || rc=$?
+    printf '%s\n' "$output"
+    if [[ $rc -eq 0 ]]; then
+      if [[ $output == *"already exists"* ]]; then
+        echo "kanban-board-bootstrap: viewport board already exists"
+      else
+        echo "kanban-board-bootstrap: viewport board ensured"
+      fi
+      exit 0
+    fi
+    if [[ $output == *"already exists"* ]]; then
+      echo "kanban-board-bootstrap: viewport board already exists (create exited $rc; benign)" >&2
+      exit 0
+    fi
+    echo "kanban-board-bootstrap: FAILED to ensure the viewport board (hermes exited $rc)" >&2
+    exit "$rc"
+  '';
+in
 {
   # Boards are not declarative: Hermes keeps them in its own DB, so a fresh
   # ephemeral host has no `viewport` board and nothing can be sent to it.
-  # Create it on first boot; `|| true` keeps the unit idempotent, since the
-  # board exists on every boot after the one that created it.
+  # Create it on boot. `boards create` on an existing board prints "already
+  # exists" and exits 0, and the script also treats a duplicate-create error
+  # carrying that phrase as benign -- that detection replaces the old blanket
+  # `|| true`, which swallowed real failures (missing binary, unwritable DB)
+  # under RemainAfterExit and left the board permanently absent. Any other
+  # failure exits non-zero with the marker above, so the unit lands in
+  # `systemctl --user --failed` instead; RemainAfterExit only holds on
+  # success.
+  #
+  # Ordering: this is a user unit, so it can only order against other user
+  # units. After=/Wants=hermes-gateway.service keeps it behind the agent
+  # service that consumes the board (the gateway re-lists boards on every
+  # dispatcher tick, so a board created just after it starts is picked up),
+  # and that service only exists once home-manager activation has run
+  # hermesAgentSetup and installed the gateway unit. The system-manager
+  # side needs no edge from here: sops-install-secrets runs before
+  # sysinit.target and home-manager-codebam.service runs before
+  # systemd-user-sessions.service, while an After= naming those system
+  # units from a user unit would silently no-op.
   systemd.user.services.kanban-board-bootstrap = {
-    Unit.Description = "Create the viewport Kanban board if missing";
+    Unit = {
+      Description = "Create the viewport Kanban board if missing";
+      After = [ "hermes-gateway.service" ];
+      Wants = [ "hermes-gateway.service" ];
+    };
     Service = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${pkgs.bash}/bin/bash -lc '${config.services.hermes.hermesBin} kanban boards create viewport --name Viewport --default-workdir ${config.home.homeDirectory}/Documents/git/Viewport || true'";
+      ExecStart = "${kanbanBoardBootstrap} ${config.services.hermes.hermesBin} ${config.home.homeDirectory}/Documents/git/Viewport";
     };
     Install.WantedBy = [ "default.target" ];
   };
