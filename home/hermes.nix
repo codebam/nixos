@@ -70,6 +70,10 @@ let
     (kanban / delegate_task) to the right profiles/hosts, dispatch, and
     follow through to verified completion without waiting to be asked
     again at each step. Assign work BEFORE reporting status; never return
+    When creating Kanban cards, ALWAYS set an explicit specialist
+    assignee (steward/scout/archiver/watcher/sandbox). NEVER assign
+    to `default`: that is the interactive manager profile, not a
+    worker pool, and omitting assignee silently defaults to it.
     a plan or a list of what could be done when you have the tools to
     start it. Keep at least one productive workstream moving at all
     times: if workers are idle and queued work exists, dispatch or
