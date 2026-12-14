@@ -752,9 +752,13 @@ in
         environment_hint = agentGuidance;
         coding_instructions = agentGuidance;
         reasoning_effort = "max";
-        # Skills self-improvement re-enabled (2026-12-13): skill_manage toolset
-        # live + creation nudges every 5 tool-iters; curator consolidates
-        # daily with no idle gate. Built-in MEMORY.md stays OFF (XERJ-only).
+        # Skills self-improvement re-enabled (2026-12-13): creation nudges every
+        # 5 tool-iters; curator consolidates daily with no idle gate. The
+        # `skills` toolset is enabled via the platform_toolsets allowlist below
+        # (cli/gui/telegram) -- `disabled_toolsets` alone cannot enable it,
+        # because a set allowlist excludes every unlisted toolset, skill_manage
+        # included. Built-in MEMORY.md stays OFF (XERJ-only); `skills_hub`
+        # (the remote hub) stays disabled too.
         disabled_toolsets = [
           "file"
           "web"
@@ -779,18 +783,38 @@ in
         min_idle_hours = 0;
         consolidate = true;
       };
+      # Self-improvement forks (curator consolidation + background skill/memory
+      # review) run on an auxiliary model, not the main chat model. Unset, they
+      # inherit model.provider/model -- here openrouter/meta-muse-ember-1.1:free,
+      # which resolves as provider "custom" and 429s on every attempt, while the
+      # curator fork does not inherit fallback_providers, so consolidation never
+      # completed. Pin both slots to the fleet's reliable chain (the same
+      # opencode-go DeepSeek entry as fallback_providers above; no new credential).
+      auxiliary = {
+        curator = {
+          provider = "opencode-go";
+          model = "deepseek-v4.1-flash";
+        };
+        background_review = {
+          provider = "opencode-go";
+          model = "deepseek-v4.1-flash";
+        };
+      };
       platform_toolsets = {
         cli = [
           "terminal"
           "kanban"
+          "skills"
         ];
         gui = [
           "terminal"
           "kanban"
+          "skills"
         ];
         telegram = [
           "terminal"
           "kanban"
+          "skills"
         ];
       };
       web = {
@@ -1106,6 +1130,20 @@ in
           consolidate = true;
           interval_hours = 24;
           min_idle_hours = 0;
+        };
+        # Same self-improvement aux pin as the manager profile (see there):
+        # specialists already list "skills" in their platform_toolsets cli
+        # allowlists, so their skill_manage/curator forks only need a model
+        # that does not 429 -- the fleet's opencode-go DeepSeek fallback entry.
+        auxiliary = {
+          curator = {
+            provider = "opencode-go";
+            model = "deepseek-v4.1-flash";
+          };
+          background_review = {
+            provider = "opencode-go";
+            model = "deepseek-v4.1-flash";
+          };
         };
         # Kanban workers are non-interactive: protected-instruction approval
         # prompts have no reachable surface (webapp Chats excludes kanban
