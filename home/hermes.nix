@@ -691,8 +691,8 @@ in
     # learn automatically again. XERJ shared memory remains available via
     # tools for facts worth keeping across harnesses.
     memory = {
-      memory_enabled = true;
-      user_profile_enabled = true;
+      memory_enabled = false;
+      user_profile_enabled = false;
     };
     openrouter.min_coding_score = 0.65;
     # Account 1 first: fill_first keeps the primary OpenCode Go subscription
@@ -906,8 +906,8 @@ in
         agent.reasoning_effort = "high";
         agent.coding_instructions = workerPolicy;
         memory = {
-          memory_enabled = true;
-          user_profile_enabled = true;
+          memory_enabled = false;
+          user_profile_enabled = false;
         };
         approvals.mode = "off";
         credential_pool_strategies."opencode-go" = "fill_first";
