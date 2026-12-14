@@ -327,16 +327,21 @@
             { home-manager.users.codebam.imports = [ ./steamdeck/home.nix ]; }
           ];
         };
-        # Minimal headless server variant for Netcup KVM (UEFI). Composed
-        # directly rather than via mkNixosSystem so disko, lanzaboote,
-        # preservation, stylix, chaotic, voxtype, and the desktop ./home tree
-        # stay out of the closure while home/agents.nix and home/rewrite.nix
-        # stay single-sourced. Build the uploadable UEFI qcow2 image with:
-        #   nix build .#nixosConfigurations.nixos-server.config.system.build.images.netcup
+        # Minimal headless server variant for a Hetzner Cloud server (and,
+        # historically, Netcup KVM). Composed directly rather than via
+        # mkNixosSystem so lanzaboote, preservation, stylix, chaotic, voxtype,
+        # and the desktop ./home tree stay out of the closure while
+        # home/agents.nix and home/rewrite.nix stay single-sourced.
+        #
+        # disko is imported (its devices are defined in
+        # server/configuration/disko.nix) because this host is installed
+        # straight onto a Hetzner Cloud server with nixos-anywhere rather than
+        # booted from an uploaded image; see docs/hetzner-ephemeral-server.md.
         nixos-server = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [
             { nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux"; }
+            inputs.disko.nixosModules.disko
             inputs.sops-nix.nixosModules.sops
             inputs.home-manager.nixosModules.home-manager
             inputs.nix-index-database.nixosModules.nix-index

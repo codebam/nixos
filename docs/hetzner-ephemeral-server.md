@@ -160,9 +160,10 @@ boot). It is BIOS/GRUB on purpose — see [boot mode](#boot-mode).
 API is read-only for `/images` (no `POST /images` in
 `docs.hetzner.cloud/cloud.spec.json`), and this account's console has no
 **Images** page and no **Upload** button in the Snapshots tab. So this qcow2 is
-a fallback artifact, not the provisioning path: provisioning is `t_54fadc6a`
-(disko disk layout + `nixos-anywhere` into rescue mode + `hcloud server
-create-image` for a later snapshot), documented in the Plan B section below.
+a fallback artifact, not the provisioning path: provisioning is [section
+4b](#4b-plan-b-install-with-nixos-anywhere-snapshot-with-the-api) (disko disk
+layout + `nixos-anywhere` install + `hcloud server create-image` for the
+snapshot).
 
 Once a snapshot *does* exist in the project (created by `hcloud server
 create-image ... --type snapshot` or restored from an existing server), label it
@@ -172,6 +173,202 @@ so the prune commands in section 7 can find it:
 hcloud image list -t snapshot -o columns=id,description,disk_size,created
 hcloud image add-label <image-id> role=server
 ```
+
+## 4b. Plan B: install with nixos-anywhere, snapshot with the API
+
+The qcow2 in section 4 cannot be uploaded to this account, so this is the
+provisioning path that actually works: boot a throwaway Debian server, have
+`nixos-anywhere` partition `/dev/sda` with disko and install this host onto it
+over SSH, then let Hetzner's own API snapshot the result
+(`hcloud server create-image`). The snapshot is what you keep; the bootstrap
+server is deleted. Sections 5–8 then apply unchanged to the server created from
+that snapshot.
+
+| piece | where |
+| --- | --- |
+| disk layout (MBR, GRUB, single ext4 `/`) | `server/configuration/disko.nix` |
+| boot layout that layout needs | `image.bootMode = "bios"` default in `server/configuration/boot.nix` |
+| the age identity first boot decrypts with | `~/.config/sops/age/hetzner-server.txt`, enrolled as `hetzner-server-pq` in `.sops.yaml` |
+
+Everything below was checked against `nixos-anywhere` 1.14.0 (`--help` and its
+`--extra-files` implementation), `hcloud` 1.70.0 (`--help`) and this flake's
+evaluated `nixos-server` config. Nothing here needs a Hetzner resource until
+step 4b.2, and no step creates one behind your back.
+
+### 4b.1 The age key must already exist on first boot
+
+The host sets `sops.age.generateKey = true`, but that is a safety net, **not the
+plan**: a generated key is not enrolled in `.sops.yaml`, so `sops-install-secrets`
+fails, `tailscale-join` finds no credentials, and the server comes up with
+neither secrets nor a tailnet — reachable only through the Hetzner console,
+which is exactly the failure mode this design removes. The enrolled identity has
+to be on the disk *before the first boot*.
+
+It already exists and is enrolled (commit `11f808c`). To check it is readable
+with only that key — it is, on this repo:
+
+```sh
+SOPS_AGE_KEY_FILE=~/.config/sops/age/hetzner-server.txt \
+  sops -d --extract '["hcloud-token"]' secrets/secrets.yaml >/dev/null && echo ok
+```
+
+If it is ever lost, regenerate (never commit it — it lives outside the repo):
+
+```sh
+age-keygen -o ~/.config/sops/age/hetzner-server.txt   # prints the public key
+# put that age1… into .sops.yaml as - &hetzner-server-pq age1… and add
+# *hetzner-server-pq to creation_rules, then re-wrap the data keys:
+sops updatekeys secrets/secrets.yaml
+```
+
+Build the tree `nixos-anywhere` copies in. Its `--extra-files` takes a directory
+whose contents mirror absolute paths on the new system, and copies it with
+`tar -cp | tar -xp --no-same-owner`, i.e. **modes are preserved and ownership is
+forced to root** — so `0600` is what lands on `/var/lib/sops-nix/key.txt`,
+which is what `sops.age.keyFile` points at:
+
+```sh
+extra=$(mktemp -d)
+install -d -m 0700 "$extra/var/lib/sops-nix"
+install -m 0600 ~/.config/sops/age/hetzner-server.txt "$extra/var/lib/sops-nix/key.txt"
+```
+
+### 4b.2 The bootstrap server
+
+A Debian box exists only to be installed over and deleted. `cpx11`
+(2 vCPU / 4 GB / 40 GB) is enough: disko sizes the partition to whatever disk
+the install runs on and `nixos-anywhere` copies the already-built closure, so
+the install is I/O-bound, not RAM-bound. The install window is 10–20 minutes,
+which is cents at a `cpx11` rate — installing straight onto a `ccx53` instead
+would bill €1.02/h for the same minutes.
+
+```sh
+hcloud ssh-key create --name codebam-desktop \
+  --public-key-from-file ~/.ssh/id_ed25519.pub          # plain ed25519; Hetzner rejects the fleet's ml-dsa keys
+
+hcloud server create --name nixos-server-bootstrap --type cpx11 \
+  --image debian-12 --location ash --ssh-key codebam-desktop
+
+hcloud server describe nixos-server-bootstrap -o columns=name,status,ipv4
+```
+
+Hetzner's Debian image injects that key for `root`, which is the SSH access
+`nixos-anywhere` needs. This public port 22 is the **only** public SSH in the
+whole flow, it belongs to the throwaway Debian box, and it ends when the
+install reboots into NixOS (see [4b.6](#4b6-no-public-22-anywhere)).
+
+### 4b.3 Install
+
+The flake has to be committed (or at least `git add`-ed): nix builds from the
+git tree, and an untracked `disko.nix` is invisible to the build.
+
+```sh
+cd /etc/nixos
+nix run nixpkgs#nixos-anywhere -- \
+  --flake /etc/nixos#nixos-server \
+  --extra-files "$extra" \
+  -i ~/.ssh/id_ed25519 \
+  root@<ipv4>
+```
+
+Flag order is `[options] [<ssh-host>]`, and 1.14.0 has no `--no-reboot` — the
+default phases are `kexec,disko,install,reboot`:
+
+- `kexec` kexecs into nixos-anywhere's own NixOS installer (Debian is only the
+  trampoline).
+- `disko` runs the layout from `server/configuration/disko.nix`: `parted
+  mklabel msdos`, one primary partition from 1 MiB to 100 % of `/dev/sda`,
+  `mkfs.ext4 -L nixos`, mounted at `/mnt`.
+- `install` copies the closure and runs `nixos-install`; GRUB is installed into
+  the MBR of `/dev/sda` (`boot.loader.grub.device`, `efiSupport = false`).
+- `reboot` unmounts and boots the installed system.
+
+Add `--phases kexec,disko,install` to stop before the reboot and snapshot a
+never-booted disk instead (see the shortcut at the end of 4b.4).
+
+### 4b.4 Verify the first boot, scrub, snapshot
+
+The installed system has no public SSH, so the check happens over the tailnet:
+
+```sh
+# on the desktop
+tailscale status | grep nixos-server
+ssh nixos-server 'systemctl status tailscale-join --no-pager; df -h /'
+```
+
+A good first boot: `tailscale-join` active (exited), the node listed as
+`nixos-server` with `tag:server`, and `/` still at 40 GB (the grow happens on
+the 600 GB restore, not here). If the node never appears, the only way in is the
+server's **Console** in the Hetzner web UI — log in as `root` with the
+declarative password from `server/configuration/users.nix`.
+
+Then remove the two pieces of per-instance state Hetzner would otherwise
+snapshot with the disk. `sudo` is disabled on this host; `run0` is the
+escalation path (`ssh -t` gives it a TTY, and polkit auto-approves `wheel`):
+
+```sh
+ssh -t nixos-server 'run0 systemctl stop tailscaled tailscale-join; \
+  run0 rm -rf /var/lib/tailscale /var/lib/tailscale-join'
+```
+
+- `/var/lib/tailscale` is this instance's node identity — snapshotted, the next
+  server would claim the same node (and collide with a still-registered one).
+- `/var/lib/tailscale-join/done` is the "already joined" marker — snapshotted,
+  the next server would never run the join at all.
+- `/var/lib/sops-nix/key.txt` stays: it is the enrolled identity every server
+  from this snapshot decrypts with.
+
+```sh
+hcloud server shutdown nixos-server-bootstrap
+hcloud server create-image --type snapshot \
+  --description "nixos-server-$(date +%Y%m%d)" --label role=server \
+  nixos-server-bootstrap
+hcloud server delete nixos-server-bootstrap
+hcloud image list -t snapshot -l role=server -o columns=id,description,disk_size,created
+```
+
+**Shortcut, if you would rather not boot the bootstrap at all:** run the install
+as `--phases kexec,disko,install`, then `ssh -i ~/.ssh/id_ed25519 root@<ipv4>
+'sync; poweroff'`, snapshot, and delete — the disk is pristine by construction,
+at the cost of not having verified the tailnet join until the real server boots.
+
+### 4b.5 Recreate from the snapshot
+
+Section 5's command works as written; the differences worth knowing:
+
+```sh
+IMAGE=$(hcloud image list -t snapshot -l role=server -o noheader -o columns=id | head -n1)
+hcloud server create --name nixos-server --type ccx53 --image "$IMAGE" \
+  --location ash --label role=server --label ephemeral=true
+```
+
+- **No `--ssh-key`.** Hetzner's cloud-init does not run on a NixOS snapshot;
+  login keys are the ones baked into `server/configuration/users.nix`, and the
+  tailnet is the only way in.
+- The snapshot carries a 40 GB minimum disk size, so it restores onto any type
+  with ≥ 40 GB (`cpx11`, `ccx23`, `ccx53`, …).
+- First boot grows the disk: `growpart /dev/sda 1` (msdos-capable) then
+  `x-systemd.growfs` on `/` — that is what `boot.growPartition` and
+  `fileSystems."/".autoResize` are for. Check `df -h /` shows ~600 GB on a
+  `ccx53`.
+- Delete the bootstrap server *before* creating the replacement: the ephemeral
+  node from the bootstrap leaves the tailnet when the server goes, and a
+  second node claiming `nixos-server` while the first is still registered is
+  how you end up talking to the wrong box.
+
+### 4b.6 No public :22 anywhere
+
+- **Host:** `services.openssh.openFirewall = false` and
+  `networking.firewall.allowedTCPPorts = []` (`server/configuration/
+  networking.nix`); sshd listens on `tailscale0` only, which is trusted in the
+  firewall.
+- **Image variant:** the `allowedTCPPorts = [ 22 ]` carve-out in
+  `image.modules.hetzner` is gone. Its whole rationale was "a fresh provision
+  has no sops key yet, so the join sits out" — with the identity pre-enrolled
+  in the snapshot, that is no longer true, and the image path is dead anyway.
+- **Bootstrap:** public `:22` on Hetzner's Debian image with our key, for the
+  minutes the install runs. That is the expected exception, not a hole in the
+  NixOS host, and it disappears at the reboot.
 
 ## 5. Create the server
 
@@ -220,8 +417,12 @@ tailscale status
 
 Expected on a good run: `tailscale-join` active (exited) and the node listed as
 `nixos-server` with `tag:server`. If instead you see
-`no Tailscale credentials configured`, the sops secrets never decrypted — on a
-fresh instance the age key does not exist yet:
+`no Tailscale credentials configured`, the sops secrets never decrypted. With a
+snapshot from [4b](#4b-plan-b-install-with-nixos-anywhere-snapshot-with-the-api)
+that should not happen — the enrolled identity is on the disk before the first
+boot — so it means the key was missing (an install without `--extra-files`, or a
+snapshot taken before 4b.1). sops-nix then generated a fresh, unenrolled key;
+enroll it and re-run:
 
 ```sh
 # on nixos-server
@@ -334,6 +535,17 @@ Consequences worth knowing:
 - **The `hcloud` wrapper** injects the sops token at run time (Hetzner answered
   `401 the token you have provided is invalid` for a fake one, which is the
   proof the header arrived).
+- **The Plan B disk layout** (section 4b): `nixos-server` evaluates to BIOS —
+  `image.bootMode = "bios"`, `boot.loader.grub.device = "/dev/sda"`,
+  `efiSupport = false`, systemd-boot off, no `/boot` — and
+  `system.build.diskoScript` was built and read: `parted mklabel msdos`,
+  `parted mkpart primary 1M 100%`, `parted set 1 boot on`,
+  `mkfs.ext4 -L nixos /dev/sda1`, mounted at `/`. That is the same shape as the
+  qcow2 above, which was booted under SeaBIOS; `disko.enableConfig = false`
+  keeps `/` on `/dev/disk/by-label/nixos`, so both paths mount identically.
+- **The enrolled age key**, with `SOPS_AGE_KEY_FILE` pointed at it and nothing
+  else: `sops -d --extract '["hcloud-token"]' secrets/secrets.yaml` exits 0, so
+  the snapshot's identity can decrypt the whole file on its own.
 
 ## What was not verified
 
@@ -344,5 +556,13 @@ Consequences worth knowing:
 - **No live Tailscale call.** The OAuth client existed only as a mock while
   this was written; the first real mint happens on the first boot with real
   secrets.
+- **A live `nixos-anywhere` install.** No Hetzner resource was created (it costs
+  money and is your call), so section 4b's commands are checked against
+  `nixos-anywhere --help`, its `--extra-files` implementation and the `hcloud`
+  help output — not against a running box. `nixos-anywhere --vm-test` cannot
+  stand in for it: disko's test framework fails to evaluate for the MS-DOS
+  `table` type (`disko.devices…content._pkgs is read-only, but it's set
+  multiple times`), which is the limitation the legacy-table deprecation warning
+  warns about.
 - **A real Hetzner boot.** SeaBIOS + virtio-scsi in QEMU is as close as it gets
   without an account; Hetzner's own hardware is the last step.

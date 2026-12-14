@@ -11,7 +11,12 @@ let
   # Hetzner's custom-image VMs start under SeaBIOS and need GRUB in the MBR of
   # the first disk (/dev/sda on a Cloud server). Modules in `image.modules` are
   # evaluated as an extension of this configuration, so an image selects its
-  # layout for itself and the host's own evaluation keeps the default.
+  # layout for itself, while the host's own evaluation keeps the default.
+  #
+  # The default is `bios` because this host's own evaluation is what
+  # nixos-anywhere installs onto a Hetzner Cloud server (Server/grid: SeaBIOS,
+  # no UEFI option in the API). server/configuration/disko.nix writes the MBR
+  # the matching layout expects.
   biosBoot = config.image.bootMode == "bios";
 in
 {
@@ -20,11 +25,12 @@ in
       "uefi"
       "bios"
     ];
-    default = "uefi";
+    default = "bios";
     description = ''
-      Boot layout baked into this configuration's disk images. `uefi` writes a
-      GPT ESP and systemd-boot; `bios` writes an MBR root partition and installs
-      GRUB on /dev/sda for hypervisors that only provide SeaBIOS.
+      Boot layout of this host and of the disk images built from it: `uefi`
+      writes a GPT ESP and boots systemd-boot; `bios` writes an MBR root
+      partition and installs GRUB on /dev/sda for hypervisors that only provide
+      SeaBIOS.
     '';
   };
 
@@ -111,6 +117,10 @@ in
           ];
 
           image = {
+            # Pinned, not inherited: the host's own default is now `bios`, and
+            # this qcow2 is the GPT/systemd-boot layout (partitionTableType
+            # "efi" below) meant for Netcup's UEFI firmware.
+            bootMode = "uefi";
             baseName = lib.mkForce "nixos-server";
             extension = "qcow2";
           };
@@ -151,13 +161,14 @@ in
             copyChannel = false;
           };
 
-          # Key-only sshd (users.nix authorized keys, PasswordAuthentication
-          # off) that stays reachable before the tailnet
-          # join succeeds. On a fresh provision the sops age key does not exist
-          # yet, so tailscale-join deliberately sits out until it is enrolled
-          # (docs/hetzner-ephemeral-server.md); without this port the only way
-          # back in would be the Hetzner web console.
-          networking.firewall.allowedTCPPorts = [ 22 ];
+          # No public :22 on any provisioning path, this image included. The
+          # carve-out that used to live here assumed a fresh provision had no
+          # sops age key, so tailscale-join sat out and a closed sshd would
+          # have meant "Hetzner web console or nothing". That assumption is
+          # gone: the install ships a pre-enrolled age identity at
+          # /var/lib/sops-nix/key.txt (docs/hetzner-ephemeral-server.md), the
+          # join succeeds on the first boot, and the tailnet is deliberately
+          # the only way in -- networking.nix already leaves :22 closed.
         };
     };
   };

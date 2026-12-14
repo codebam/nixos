@@ -14,6 +14,7 @@
     ../../modules/users/subids.nix
 
     ./boot.nix
+    ./disko.nix
     ./networking.nix
     ./tailscale.nix
     ./nix.nix
