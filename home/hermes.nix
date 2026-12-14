@@ -861,7 +861,7 @@ in
     # (worker peak 4GiB + 5.3GiB swap, load 16.99, global OOM killing
     # rustc) that took the gateway down with it. The per-tick
     # memory-pressure guard still throttles under pressure.
-    kanban.max_in_progress = if isServer then 32 else 18;
+    kanban.max_in_progress = if isServer then 24 else 18;
     # Pinned true: the dispatcher gate is read once at boot, so a transient
     # false would leave the embedded dispatcher dormant for the whole
     # process lifetime. Pause work by scheduling ready tasks instead.

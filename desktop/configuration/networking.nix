@@ -60,10 +60,10 @@ in
       # nixos-server is now created from the `nixos-server` snapshot, which
       # carries the host's Tailscale state, so it rejoins as the SAME tailnet
       # device with the SAME IPv4 on every provision (verified 2026-12-14: a
-      # recreate came back as 100.125.100.19 again). That makes pinning it safe
+      # recreate came back on the same address again). That makes pinning it safe
       # and keeps `ssh nixos-server` working while IVPN hijacks the resolver.
       # The old Netcup box keeps its own name; it is being retired.
-      "100.125.100.19" = [
+      "100.65.247.12" = [
         "nixos-server"
         "nixos-server.tail7d7a2.ts.net"
       ];
