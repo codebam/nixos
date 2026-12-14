@@ -743,6 +743,44 @@ inside the remote command — put that in a script on the host and run
 
 ## 7. Destroy, and what it costs to forget
 
+**Before destroying anything, rescue the unfinished Kanban cards.** The
+ephemeral host's `viewport` board DB (`~/.hermes/kanban/boards/viewport/kanban.db`)
+is local to a host that is about to vanish; `ready`/`running`/`blocked`/
+`scheduled`/`todo`/`triage`/`review` cards exist nowhere else. `kanban-survival.py`
+(deployed to `~/.hermes/scripts/` on both hosts by the flake, like the other
+cron scripts) exports them to JSON on the server, the file comes back over
+the tailnet, and the desktop imports it into its long-lived `viewport`
+board. This is an explicit runbook step — deliberately not a systemd
+`ExecStop` hook that could fail silently at teardown. Never carry the
+export through git (it contains full card bodies), and do not use
+`hermes kanban boards export|import` for this: that pair is whole-board
+only and always lands as a *new* board, so it cannot merge back into the
+desktop `viewport` (see `home/hermes-scripts/README.md`, "Kanban survival").
+
+```sh
+# 1. On the ephemeral host (still running; bash -lc per §6b for remote shells):
+ssh nixos-server bash -lc 'python3 ~/.hermes/scripts/kanban-survival.py export --board viewport -o ~/viewport-unfinished.json'
+#    -> prints how many unfinished tasks were exported, by status.
+
+# 2. Pull the export to the desktop over the tailnet:
+scp nixos-server:~/viewport-unfinished.json ~/.hermes/kanban/viewport-unfinished.json
+
+# 3. On nixos-desktop: dry-run, then import into the existing board.
+python3 ~/.hermes/scripts/kanban-survival.py import --dry-run --board viewport ~/.hermes/kanban/viewport-unfinished.json
+python3 ~/.hermes/scripts/kanban-survival.py import --board viewport ~/.hermes/kanban/viewport-unfinished.json
+```
+
+Import semantics (full rationale in the README section above): keyed by
+task id, existing cards are skipped and never overwritten, a card already
+`done`/`archived` on the desktop is never reopened, and re-running the
+import is a no-op. `running` becomes `ready` (the worker died with the
+host); `dir`/`worktree` cards that would be dispatchable are parked in
+`triage` with their workspace cleared until a human repoints them. Only
+destroy the host after step 3 reports the expected counts — if the export
+step fails or the script is missing on a host provisioned from an older
+image, copy `home/hermes-scripts/kanban-survival.py` over alone and re-run
+step 1; do not fall back to copying `kanban.db`.
+
 ```sh
 hcloud server delete nixos-server
 hcloud server list -l role=server          # should be empty
@@ -846,6 +884,14 @@ Consequences worth knowing:
 - **The enrolled age key**, with `SOPS_AGE_KEY_FILE` pointed at it and nothing
   else: `sops -d --extract '["hcloud-token"]' secrets/secrets.yaml` exits 0, so
   the snapshot's identity can decrypt the whole file on its own.
+- **Unfinished-card survival** (`kanban-survival.py`, §7):
+  `test-kanban-survival.py` builds synthetic done/ready/blocked/scheduled/
+  running/worktree cards plus a parent edge, exports, imports into a scratch
+  board, and shows the unfinished cards landing with the right
+  assignee/parents (`running`→`ready`, worktree→`triage`, child held in
+  `todo`), a second import creating nothing, and a done card on the target
+  left untouched. Also exercised against a snapshot of the real board
+  schema (all 42 unfinished cards imported, second import a no-op).
 - **The deploy string against a Nushell login shell** (section 6b): sshd on
   this host runs `codebam`'s `nu` for every remote command — `ssh <host> 'echo
   one && echo two'` fails with `nu::parser::shell_andand` and

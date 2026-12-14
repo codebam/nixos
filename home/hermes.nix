@@ -106,6 +106,11 @@ let
     "disk-guard.py"
     "worker-fallback.py"
     "model-policy.py"
+    # Not a cron entry: the runbook-driven unfinished-card export/import
+    # that carries the compute host's board back to the desktop before
+    # teardown (docs/hetzner-ephemeral-server.md §7). Deployed to both
+    # hosts like the rest; the /etc/hermes-role check keeps direction.
+    "kanban-survival.py"
   ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
