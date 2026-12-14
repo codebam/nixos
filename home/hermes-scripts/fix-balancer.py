@@ -46,6 +46,30 @@ REPO = "/home/codebam/Documents/git/Viewport"
 BOARD = "viewport"
 BOARD_DB = os.path.expanduser("~/.hermes/kanban/boards/viewport/kanban.db")
 
+# The worker branch contract has exactly one home:
+# home/hermes-scripts/worker-contract.md, which home/hermes.nix deploys to
+# ~/.hermes/scripts/worker-contract.md on every host. Both places that create
+# worker cards render it -- this one for fix/bundle cards and
+# home/merge-train.sh for merge-conflict cards -- because a worker on the
+# on-demand compute host leaves its only copy on a host that is destroyed at
+# the end of the session: the desktop's merge train fetches the work from
+# origin, so an unpushed branch never lands. One file, so the two card
+# families cannot drift, and no stale template can keep saying "do not push".
+CONTRACT = os.path.expanduser("~/.hermes/scripts/worker-contract.md")
+
+# A card body cannot name its own task id -- the id does not exist until
+# `kanban create` returns -- so fix cards point at the branch the dispatcher
+# handed this worker (wt/<task-id>, id in $HERMES_KANBAN_TASK).
+FIX_BRANCH = "wt/$HERMES_KANBAN_TASK"
+
+def contract_text(branch):
+    with open(CONTRACT) as fh:
+        text = fh.read()
+    if "@BRANCH@" not in text:
+        raise ValueError(f"{CONTRACT} has no @BRANCH@ placeholder")
+    return text.replace("@BRANCH@", branch).strip()
+
+
 def log(msg):
     line = f"{__import__('datetime').datetime.now():%F %T} {msg}"
     print(line, flush=True)
@@ -90,7 +114,7 @@ def parse_findings(text):
 def norm(title):
     return re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()[:80]
 
-def fix_body(f, area):
+def fix_body(f, area, contract):
     return textwrap.dedent(f"""\
         Fix (from viewport analysis): {f['title']}
 
@@ -105,14 +129,14 @@ def fix_body(f, area):
         - Narrow gate only: run the tests for the touched module
           (`node tests/shell.test.js data/shell <module>` for shell,
            `cargo test -p viewport <module>` for Rust).
-        - Commit with `--no-verify`; do not push - the merge train lands it.
+        - Commit with `--no-verify`.
         - If the finding no longer applies (already fixed / not real),
           say so in your result with evidence instead of changing code.
-    """)
+    """).rstrip() + "\n\n" + contract + "\n"
 
-def create_fix(f, area, key):
+def create_fix(f, area, key, contract):
     body_file = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False)
-    body_file.write(fix_body(f, area)); body_file.close()
+    body_file.write(fix_body(f, area, contract)); body_file.close()
     try:
         mdl, prv = (DEEPSEEK if _exhausted() else EMBER)
         r = run(["hermes", "kanban", "--board", BOARD, "create",
@@ -126,7 +150,7 @@ def create_fix(f, area, key):
         try: os.unlink(body_file.name)
         except OSError: pass
 
-def create_bundle(findings, area, keys):
+def create_bundle(findings, area, keys, contract):
     """One task carrying several same-area findings (fewer worktrees/gates)."""
     lines = [f"Bundle of {len(findings)} fix(es) from analysis area: {area}", ""]
     for i, f in enumerate(findings, 1):
@@ -137,7 +161,9 @@ def create_bundle(findings, area, keys):
               "Work in this branch's own worktree (never the main checkout).",
               "- Implement each numbered fix; keep changes reviewable per item.",
               "- Narrow gate only: tests for the touched modules.",
-              "- Commit with `--no-verify`; do not push - the merge train lands it."]
+              "- Commit with `--no-verify`.",
+              "",
+              contract]
     body_text = "\n".join(lines)
     bf = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False); bf.write(body_text); bf.close()
     title = f"Fix bundle ({len(findings)}): {findings[0]['title'][:60]}"
@@ -162,6 +188,22 @@ def main():
         log(f"FATAL canonical repo missing at {REPO}")
         print(f"balancer fatal: canonical repo missing at {REPO}")
         sys.exit(1)
+    # Fail closed rather than emit a card whose template cannot tell the worker
+    # to publish: the branch would die with the compute host and the merge
+    # train would never see the work. A missing contract is a broken deploy,
+    # not a reason to create a card that loses the fix.
+    try:
+        contract = contract_text(FIX_BRANCH)
+    except (OSError, ValueError) as e:
+        # Print first: a fresh host may not have the log dir yet, and the log
+        # line must not be what turns a clean refusal into a traceback.
+        print(f"balancer fatal: worker contract unusable: {e}")
+        try:
+            log(f"FATAL worker contract unusable ({e}); creating no cards")
+        except OSError:
+            pass
+        sys.exit(1)
+
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     state = {"processed_analyses": {}, "created_keys": {}}
     if os.path.exists(STATE):
@@ -196,12 +238,12 @@ def main():
         for tier, items in tiers.items():
             if len(items) == 1:
                 key, f = items[0]
-                if create_fix(f, area, key):
+                if create_fix(f, area, key, contract):
                     created += 1
                     state["created_keys"][key] = {"host": "local", "sev": f["sev"], "area": area}
             else:
                 keys = [k for k, _ in items]
-                if create_bundle([f for _, f in items], area, keys):
+                if create_bundle([f for _, f in items], area, keys, contract):
                     created += len(items)
                     for key, f in items:
                         state["created_keys"][key] = {"host": "local", "sev": f["sev"], "area": area}

@@ -39,6 +39,11 @@ BOARD="${MERGE_TRAIN_BOARD:-viewport}"
 MAX_PER_RUN="${MERGE_TRAIN_MAX:-4}"
 PUSH_EVERY="${MERGE_TRAIN_PUSH_EVERY:-4}"
 TEST_TIMEOUT="${MERGE_TRAIN_TEST_TIMEOUT:-1200}"
+# The worker publish rule has one home, home/hermes-scripts/worker-contract.md
+# (deployed by home/hermes.nix to ~/.hermes/scripts/). Conflict cards render the
+# same file that fix cards render (home/hermes-scripts/fix-balancer.py), so the
+# 'push wt/<id>, never main' rule cannot drift between the two card families.
+WORKER_CONTRACT="${HOME}/.hermes/scripts/worker-contract.md"
 
 mkdir -p "$LOG_DIR"
 
@@ -205,6 +210,7 @@ push_batch() {
 
 escalate() {  # $1=branch $2=reason
   local branch="$1" reason="$2" tid="${1##*/}" head wt_add
+  local contract="" br="wt/${tid}"
   log "ESCALATE $branch: $reason"
   # A pushed branch has no local head, so the card's worktree step has to
   # create one; the train then prefers it (a local branch always wins once it
@@ -213,6 +219,21 @@ escalate() {  # $1=branch $2=reason
     wtremote/*) wt_add="git worktree add -b wt/${tid} .worktrees/${tid} ${branch}" ;;
     *) wt_add="git worktree add .worktrees/${tid} ${branch}" ;;
   esac
+  # Render the publish rule from its single home. A worker may pick this card
+  # up on the on-demand compute host, where the rebased branch is lost when the
+  # host is torn down unless it is pushed -- the train only ever sees what
+  # origin carries. A missing/broken contract is not fatal here (reporting the
+  # conflict still matters more than the publish step), so degrade and log.
+  if [ -r "$WORKER_CONTRACT" ]; then
+    contract=$(<"$WORKER_CONTRACT")
+    case "$contract" in
+      *@BRANCH@*) contract=${contract//@BRANCH@/$br} ;;
+      *) log "WARN ${WORKER_CONTRACT} has no @BRANCH@ placeholder; omitting the publish step"
+         contract="" ;;
+    esac
+  else
+    log "WARN worker contract missing at ${WORKER_CONTRACT}; escalation body has no publish step"
+  fi
   # Remember which head produced this escalation, so the next ticks can skip
   # the identical tree instead of re-merging, re-aborting and re-notifying
   # every 10 minutes. The ref is self-clearing: a rebase moves the branch head
@@ -256,8 +277,13 @@ other agents and the merge train, so editing it corrupts both.
    124 = timeout), so the log line names the exact rc and the failing output
    sits above it.
 5. Finish the rebase (\`git rebase --continue\`, commit with \`--no-verify\`).
-6. Do NOT touch the main checkout and do not push. The train will merge
-   \`${branch}\` on its next pass now that it rebases cleanly." >/dev/null 2>&1 \
+6. Do NOT touch the main checkout.
+
+${contract}
+
+The train merges \`wt/${tid}\` on its next pass once \`wt/${tid}\` is what
+origin carries: a resolution that was never pushed does not exist for the
+desktop." >/dev/null 2>&1 \
     && log "ESCALATE created Kanban task for ${tid}" \
     || log "ESCALATE could not create task for ${tid}"
 }

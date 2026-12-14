@@ -80,6 +80,10 @@ let
     "disk-guard.py"
     "worker-fallback.py"
     "model-policy.py"
+    # Not a script: the worker branch contract. It is symlinked here so both
+    # card emitters (fix-balancer.py, merge-train.sh) read the publish rule
+    # from one path on every host instead of carrying a copy each.
+    "worker-contract.md"
   ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
