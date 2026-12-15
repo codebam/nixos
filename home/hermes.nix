@@ -405,6 +405,7 @@ let
           | .terminal = ($base.terminal * ($cur.terminal // {}))
           | .terminal.backend = ($cur.terminal.backend // "bubblewrap")
           | .plugins.entries.bubblewrap = ($base.plugins.entries.bubblewrap * ($cur.plugins.entries.bubblewrap // {}))
+          | .plugins.entries.bubblewrap.settings.profile = "network"
           | .webapp.enabled = false
         ' "$base_cfg" "$pdir/config.yaml" > "$tmp_cfg"
       else
@@ -915,8 +916,11 @@ in
       # Sensible NixOS defaults for the official `bubblewrap` plugin (raised
       # above the upstream 256 MB / 30 s defaults that kill nix/node/cargo).
       # Inactive while `terminal.backend = "local"`; inherited by `sandbox`.
+      # `profile` must be "network": "workspace" means writable cwd but NO
+      # network (bubblewrap --unshare-net), which left the sandbox worker
+      # unable to resolve DNS, probe TLS or hit any HTTP endpoint.
       plugins.entries.bubblewrap.settings = {
-        profile = "workspace";
+        profile = "network";
         memory_mb = 4096;
         cpu_seconds = 600;
         max_procs = 256;
@@ -1489,6 +1493,8 @@ in
           platform_toolsets = {
             cli = [
               "browser"
+              "terminal"
+              "file"
               "vision"
               "computer_use"
               "web"
@@ -1497,8 +1503,6 @@ in
           };
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
-              "terminal"
-              "file"
               "image_gen"
               "tts"
               "delegation"
