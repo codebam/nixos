@@ -165,12 +165,13 @@ let
   '';
 
   delegationPolicy = ''
-    Delegation routes: `quick` (Ember 1.1 free, DeepSeek fallback) is the
-    default for subagents. `intelligent` (GLM-5.3) and `local` (Qwen4 RCO
-    IQ2s on nixos-desktop) must NEVER be selected autonomously - use them
-    only when the user explicitly asks for that route in the current
-    conversation, or has approved that specific task for that route.
-    If a task seems to need one, ask first; do not route and report after.
+    Delegation routes: `quick` (opencode-go DeepSeek V4.1 Flash, falling back
+    to NanoGPT DeepSeek V4 Flash Latest) is the default for subagents.
+    `intelligent` (GLM-5.3) and `local` (Qwen4 RCO IQ2s on nixos-desktop)
+    must NEVER be selected autonomously - use them only when the user
+    explicitly asks for that route in the current conversation, or has
+    approved that specific task for that route. If a task seems to need
+    one, ask first; do not route and report after.
   '';
 
   agentGuidance =
@@ -726,17 +727,17 @@ in
       model = {
         base_url = "";
         # DeepSeek-first policy (2026-12-14): manager + specialists default to
-        # DeepSeek V4.1 Flash (1214) on opencode-go -- it beats Muse Ember 1.1
-        # on benchmarks and is on the subscription gateway. Muse Ember 1.1
-        # free on OpenRouter stays as the only chain entry on
-        # rate-limit/overload/connection errors. Per-task pins win.
+        # DeepSeek V4.1 Flash (1214) on opencode-go. On rate-limit/overload/
+        # connection errors the chain falls back to NanoGPT's DeepSeek V4
+        # Flash Latest (Ember is no longer free and left the chain 2026-12-16).
+        # Per-task pins win.
         default = "deepseek-v4.1-flash";
         provider = "opencode-go";
       };
       fallback_providers = [
         {
-          provider = "openrouter";
-          model = "meta/muse-ember-1.1:free";
+          provider = "nano-gpt";
+          model = "deepseek/deepseek-v4-flash-latest";
         }
       ];
       # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
@@ -796,11 +797,10 @@ in
       };
       # Self-improvement forks (curator consolidation + background skill/memory
       # review) run on an auxiliary model, not the main chat model. Unset, they
-      # inherit model.provider/model -- here openrouter/meta-muse-ember-1.1:free,
-      # which resolves as provider "custom" and 429s on every attempt, while the
-      # curator fork does not inherit fallback_providers, so consolidation never
-      # completed. Pin both slots to the fleet's reliable chain (the same
-      # opencode-go DeepSeek entry as fallback_providers above; no new credential).
+      # inherit model.provider/model, and the curator fork does not inherit
+      # fallback_providers, so consolidation never completed. Pin both slots to
+      # the fleet's reliable opencode-go DeepSeek entry (same as the default
+      # above; no new credential).
       auxiliary = {
         curator = {
           provider = "opencode-go";
@@ -877,13 +877,13 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) on opencode-go, falling back to Muse Ember 1.1 Free on OpenRouter.";
+            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) on opencode-go, falling back to DeepSeek V4 Flash Latest on NanoGPT.";
             provider = "opencode-go";
             model = "deepseek-v4.1-flash";
             fallback_providers = [
               {
-                provider = "openrouter";
-                model = "meta/muse-ember-1.1:free";
+                provider = "nano-gpt";
+                model = "deepseek/deepseek-v4-flash-latest";
               }
             ];
           }
@@ -1470,8 +1470,9 @@ in
 
       watcher = {
         enable = true;
-        # Defaults to Muse Ember 1.1; override `provider`/`model` here if a
-        # specific vision or computer-use workflow requires a different route
+        # Defaults to DeepSeek V4.1 Flash on opencode-go; override
+        # `provider`/`model` here if a specific vision or computer-use
+        # workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
         provider = "opencode-go";
         model = "deepseek-v4.1-flash";

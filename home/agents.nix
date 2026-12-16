@@ -553,6 +553,25 @@ let
       };
     }
     {
+      id = "deepseek/deepseek-v4-flash-latest";
+      name = "DeepSeek Flash Latest";
+      context = 1048576;
+      output = 393216;
+      vision = true;
+      tool_call = true;
+      efforts = [
+        "none"
+        "low"
+        "high"
+        "max"
+      ];
+      cost = {
+        input = 0.15;
+        output = 0.6;
+        cacheRead = 0.003;
+      };
+    }
+    {
       id = "xiaomi/mimo-v2.6-flash";
       name = "MiMo V2.6 Flash";
       context = 1048576;
@@ -3167,9 +3186,9 @@ let
       key_env = "OPENROUTER_API_KEY";
       transport = "chat_completions";
       discover_models = true;
-      # Pin Ember free to Google (Vertex) first; allow_fallbacks lets
-      # OpenRouter fall through to other providers (Meta) instead of
-      # hard-429ing when the shared Vertex free pool is saturated.
+      # Pin OpenRouter traffic to Google (Vertex) first; allow_fallbacks lets
+      # OpenRouter fall through to other providers instead of hard-429ing when
+      # the shared Vertex pool is saturated.
       extra_body.provider = {
         order = [ "Google" ];
         allow_fallbacks = true;
