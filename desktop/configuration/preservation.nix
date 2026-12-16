@@ -33,11 +33,6 @@ in
           group = "navidrome";
         }
         "/var/lib/private/prowlarr"
-        {
-          directory = "/var/lib/private/ollama";
-          user = "ollama";
-          group = "ollama";
-        }
         # llama-cpp runs as the static llama-cpp user; LLAMA_CACHE holds the
         # downloaded ~34 GiB GGUF weights under /var/cache/llama-server.
         {

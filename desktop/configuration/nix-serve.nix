@@ -44,9 +44,8 @@
     # it, while tailscale0 is in firewall.trustedInterfaces and accepts
     # everything. That is the intent -- the tailnet is who this serves.
     #
-    # Note what that means, since the same reasoning went the other way for
-    # ollama: every device on the tailnet can read any path in this store,
-    # unauthenticated. For a binary cache that is the feature. It is safe here
+    # Note what that means: every device on the tailnet can read any path in
+    # this store, unauthenticated. For a binary cache that is the feature. It is safe here
     # only because sops secrets are decrypted to /run, never into the store --
     # anything that does land in the store is world-readable to the tailnet
     # from now on.

@@ -42,32 +42,6 @@
             inherit prev;
           })
           // {
-            # nixpkgs ships 0.40.16, while 0.40.17 moves its pinned llama.cpp
-            # from b12177 to b12257. postPatch asserts that pin, so src,
-            # vendorHash and both passthru llama.cpp attributes have to move
-            # together. The desktop serves Ollama through the Vulkan/RADV
-            # backend rather than the ROCm backend.
-            ollama-vulkan = prev.ollama-vulkan.overrideAttrs (old: {
-              version = "0.40.17";
-              src = prev.fetchFromGitHub {
-                owner = "ollama";
-                repo = "ollama";
-                tag = "v0.40.17";
-                hash = "sha256-PyZVSRttWuHG8zrEuKo3Q1r6O1SI8whj1IJV32cHmcU=";
-              };
-              vendorHash = "sha256-1mzJrZUHH2ouP6I+LVojHbft7No5AumqKZVq0I/Ubsg=";
-              passthru = old.passthru // {
-                llamaCppVersion = "b12257";
-                llamaCppSrc = prev.fetchFromGitHub {
-                  owner = "ggml-org";
-                  repo = "llama.cpp";
-                  tag = "b12257";
-                  hash = "sha256-lOtgL6pGoDaf5wK2y37AyycU0J4BoYvxfVl1h28HbUU=";
-                };
-              };
-              __intentionallyOverridingVersion = true;
-            });
-
             # Forked from HarshaVardhan3002/ROCmFPX (qwen4 / b12843) on branch
             # qwen4-amd-perf: adds Vulkan ggml_get_src_scale support & SCALE0_BYID
             # folding for ROCmFP4_FAST / Q6_0_ROCMFPX, Q6_0_ROCMFPX / Q3_0_ROCMFPX

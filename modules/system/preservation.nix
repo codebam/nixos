@@ -32,7 +32,7 @@ _: {
           directory = "/etc/opt/ivpn";
         }
         # Media stack (/var/lib/transmission|lidarr|navidrome,
-        # /var/lib/private/prowlarr), OpenRGB, ollama and acme are
+        # /var/lib/private/prowlarr), OpenRGB and acme are
         # Desktop-only and live in desktop/configuration/preservation.nix.
         "/var/lib/bluetooth"
         "/var/lib/iwd"

@@ -2047,62 +2047,7 @@ let
   #     models.json cannot remove built-in models, so it stays listed and
   #     simply errors if selected.
   piModels = {
-    # Local Ollama. apiKey is the documented placeholder — Ollama ignores it,
-    # but pi keeps the model listed (auth-required) until a dummy value is set.
-    # _launch is not a pi models.json field (docs/models.md); kept as-is in case
-    # another host consumes this entry.
     providers = {
-      ollama = {
-        api = "openai-completions";
-        apiKey = "ollama";
-        baseUrl = "http://127.0.0.1:11434/v1";
-        models = [
-          {
-            _launch = true;
-            contextWindow = 153600; # ~150k; qwen3.8:160k's max context is 160k, leave headroom
-            id = "qwen3.8:160k";
-            input = [
-              "text"
-              "image"
-            ];
-            reasoning = true;
-          }
-          {
-            _launch = true;
-            contextWindow = 153600; # same 160k tag, same headroom
-            id = "orcarouter/Qwen3.8-27B-Uncensored:160k";
-            input = [
-              "text"
-              "image"
-            ];
-            name = "Qwen3.8 27B Uncensored (160k)";
-            reasoning = true;
-          }
-          {
-            _launch = true;
-            contextWindow = 251904; # 262k tag less 10k, same headroom rule as :160k
-            id = "qwen3.8-cyber-iq4xs:262k";
-            input = [
-              "text"
-              "image"
-            ];
-            name = "Qwen3.8 27B Cyber IQ4_XS (262k)";
-            reasoning = true;
-            # This tag's chat template takes low/medium/xhigh only (xhigh is
-            # its default) and 500s on off/minimal/high, unlike the base
-            # qwen3.8 tags' off/high/max, so clamp pi's top levels onto xhigh.
-            thinkingLevelMap = {
-              off = null;
-              minimal = null;
-              low = "low";
-              medium = "medium";
-              high = "xhigh";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-        ];
-      };
       # llama-server router (desktop/configuration/services.nix); the endpoint
       # comes from llamaBaseUrl (loopback on the desktop, tailnet elsewhere).
       # Qwen4 accepts reasoning_effort in {off, low, high, xhigh}.
@@ -2237,7 +2182,7 @@ let
         ];
       };
 
-      # NanoGPT (OpenAI-compatible gateway). Like Ollama this is a provider
+      # NanoGPT (OpenAI-compatible gateway). Like llama.cpp this is a provider
       # pi does not ship, so endpoint, protocol, auth, and the curated
       # catalog live here; model metadata is projected from nanogptModels
       # above.
@@ -2581,79 +2526,6 @@ let
           # Follows the `dsh-subscription` choice (default: first
           # subscription); OPENCODE_API_KEY_2 always names the second.
           apiKeyEnv: OPENCODE_API_KEY
-        # Local Ollama. pi-ai ships no catalog for it, so this route is the
-        # whole declaration: protocol, endpoint, and model list. There is no
-        # apiKeyEnv on purpose -- Ollama ignores auth, and the Authorization
-        # header is the documented placeholder that keeps pi-ai's
-        # OpenAI-compatible client from refusing a keyless local route (the
-        # credential store stays out of it, and Models-page discovery sends the
-        # same header). Metadata mirrors pi's ~/.pi/agent/models.json entries:
-        # each tag's max less 10k headroom (160k -> 153600, 262k -> 251904),
-        # pi's 16K default output cap, and vision input. Thinking levels follow
-        # each tag's own chat template: the base qwen3.8 tags expose off/high/
-        # max (`off: none` is how Ollama spells "no thinking" there -- omitting
-        # the field means think), while the cyber tag exposes low/medium/xhigh.
-        # The MiMo entry below is a local Ollama GGUF import, not a pi mirror.
-        ollama:
-          displayName: Ollama
-          api: openai-completions
-          baseURL: http://127.0.0.1:11434/v1
-          headers:
-            Authorization: Bearer ollama
-          reasoning: high
-          models:
-            - id: qwen3.8:160k
-              name: Qwen3.8 27B (160k)
-              contextWindow: 153600
-              maxTokens: 16384
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: none
-                high: high
-                max: max
-            - id: orcarouter/Qwen3.8-27B-Uncensored:160k
-              name: Qwen3.8 27B Uncensored (160k)
-              contextWindow: 153600
-              maxTokens: 16384
-              input:
-                - text
-                - image
-              reasoningEfforts:
-                off: none
-                high: high
-                max: max
-            - id: qwen3.8-cyber-iq4xs:262k
-              name: Qwen3.8 27B Cyber IQ4_XS (262k)
-              contextWindow: 251904
-              maxTokens: 16384
-              input:
-                - text
-                - image
-              # This tag's template takes low/medium/xhigh only (xhigh is its
-              # default) and 500s on the base tags' off/high/max, so declare
-              # the three it accepts rather than reusing their map.
-              reasoningEfforts:
-                low: low
-                medium: medium
-                xhigh: xhigh
-            # MiMo V2.6 Distill is an SFT of Qwen3.5-9B on MiMo agentic data.
-            # This Q4_K_M import is text-only (no mmproj projector), so it
-            # does not advertise image input the way the qwen3.8 entries do.
-            - id: mimo-v2.6-distill-qwen-9b:q4_k_m-262k
-              name: MiMo V2.6 Distill Qwen 9B (Q4_K_M, 262k)
-              contextWindow: 251904
-              maxTokens: 16384
-              input:
-                - text
-              # The template only toggles a boolean `enable_thinking`, not
-              # tiered levels: `none` disables it, every enabled label below
-              # turns it on, so Ollama accepts all three values.
-              reasoningEfforts:
-                off: none
-                high: high
-                max: max
         # llama-server router (desktop/configuration/services.nix); endpoint
         # from llamaBaseUrl (loopback on the desktop, tailnet elsewhere).
         llama-cpp:
@@ -3254,7 +3126,6 @@ let
     );
 
     llama-cpp = projectPiProviderModels piModels.providers.llama-cpp.models;
-    ollama = projectPiProviderModels piModels.providers.ollama.models;
   };
 
   hermesProviders = {
@@ -3322,18 +3193,6 @@ let
       key_env = "GOOGLE_CLOUD_API_KEY";
       transport = "chat_completions";
       discover_models = true;
-    };
-  }
-  // lib.optionalAttrs isDesktop {
-    ollama = {
-      name = "Ollama (Local)";
-      api = piModels.providers.ollama.baseUrl;
-      api_key = "ollama";
-      transport = "chat_completions";
-      discover_models = false;
-      request_timeout_seconds = 900;
-      stale_timeout_seconds = 900;
-      models = hermesProviderModels.ollama;
     };
   };
 in
@@ -3956,54 +3815,6 @@ in
         # comes from models.dev, and the endpoint is built from
         # CLOUDFLARE_ACCOUNT_ID with CLOUDFLARE_API_KEY as the token.
         provider = {
-          # Local Ollama. models.dev carries `ollama-cloud`, not a discoverable
-          # local `ollama`, so the endpoint and the local tag are declared here.
-          # The served windows mirror the pi/dsh entries: 153600 of the 160k
-          # tag's 163840 and 251904 of the 262k tag's 262144, leaving room for
-          # output and the 20k compaction reserve.
-          # opencode reads this config directory.
-          ollama = {
-            npm = "@ai-sdk/openai-compatible";
-            name = "Ollama (local)";
-            options = {
-              baseURL = "http://127.0.0.1:11434/v1";
-              apiKey = "ollama"; # Ollama ignores it; the SDK wants a value
-            };
-            models."orcarouter/Qwen3.8-27B-Uncensored:160k" = {
-              name = "Qwen3.8 27B Uncensored (160k)";
-              attachment = true;
-              reasoning = true;
-              tool_call = true;
-              limit = {
-                context = 153600;
-                output = 16384;
-              };
-              modalities = {
-                input = [
-                  "text"
-                  "image"
-                ];
-                output = [ "text" ];
-              };
-            };
-            models."qwen3.8-cyber-iq4xs:262k" = {
-              name = "Qwen3.8 27B Cyber IQ4_XS (262k)";
-              attachment = true;
-              reasoning = true;
-              tool_call = true;
-              limit = {
-                context = 251904;
-                output = 16384;
-              };
-              modalities = {
-                input = [
-                  "text"
-                  "image"
-                ];
-                output = [ "text" ];
-              };
-            };
-          };
           llama-cpp = {
             npm = "@ai-sdk/openai-compatible";
             name = "llama.cpp";
