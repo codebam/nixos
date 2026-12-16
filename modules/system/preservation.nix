@@ -147,8 +147,6 @@ _: {
             # is desktop-only and a root wipe otherwise loses every draft
             # and the window layout.
             ".config/ai.opencode.desktop"
-            # Pi agent settings and plugins
-            ".pi"
             # deepseek harness settings and plugins
             ".dsh"
             # Qwen Code settings, sessions, and Telegram channel state

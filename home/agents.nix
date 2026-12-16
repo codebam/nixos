@@ -1538,46 +1538,7 @@ let
     '';
   };
 
-  # qwen and qwen-code-desktop are gone; pi is back. Its wrapper sits below,
-  # rebuilt from pkgs/pi-coding-agent.nix (the v1.8.0 release rather than the
-  # nixpkgs pin's 1.7.0). Everything declared around the harnesses stays --
-  # the catalogs, the ~/.qwen/settings.json and ~/.pi settings merges, the MCP
-  # rows, the secrets -- so dropping or re-adding one is a wrapper here plus a
-  # home.packages line below.
-
-  # Pi ships its own updater and an install/version ping, neither of which
-  # applies to a /nix/store copy it cannot write to. loadKey exports the same
-  # provider secrets the other harnesses get, which is how the qwen, NanoGPT
-  # and OpenCode Go routes in ~/.pi/agent/models.json authenticate.
-  pi = pkgs.symlinkJoin {
-    name = "pi-coding-agent-wrapped-${pkgs.pi-coding-agent.version}";
-    paths = [ pkgs.pi-coding-agent ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram $out/bin/pi \
-        --run '. ${loadKey}' \
-        --set PI_SKIP_VERSION_CHECK 1 \
-        --set PI_TELEMETRY 0
-    '';
-  };
-
-  # The dashboard run with the same provider environment a terminal pi has.
-  # It is not cosmetic: the registry lists a model only when its provider has
-  # a credential -- a resolvable `apiKey` in the block, or a stored entry in
-  # ~/.pi/agent/auth.json -- and never falls back to ambient env keys on its
-  # own. Without loadKey here, every env-keyed route in ~/.pi/agent/models.json
-  # (nano-gpt, llama-cpp, exl3) resolves to an empty key and the dashboard
-  # lists only the providers whose key is a literal. Sessions it spawns
-  # inherit the same environment, which the pi wrapper would have supplied
-  # anyway.
-  piDashboard = pkgs.symlinkJoin {
-    name = "pi-agent-dashboard-wrapped-${pkgs.pi-agent-dashboard.version}";
-    paths = [ pkgs.pi-agent-dashboard ];
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram $out/bin/pi-dashboard --run '. ${loadKey}'
-    '';
-  };
+  # pi-coding-agent and pi-agent-dashboard were removed from the harness set at the user's request.
 
   # DeepSeek Harness (`dsh`), packaged in pkgs/dsh.nix. Wrapped with loadDshKey
   # for the same reason as opencode and pi: its llm-pi-ai `opencode-go` routes
@@ -1603,37 +1564,6 @@ let
   # nixos-server, via nginx on nixos-desktop) owns the tailnet-facing TLS
   # endpoint under /dsh/.
   dshWebBackendPort = 3080;
-
-  # PI Dashboard's loopback port (pkgs/pi-agent-dashboard.nix). Its own
-  # default is 8000; nothing else on the desktop claims it.
-  piDashboardPort = 8000;
-
-  # The tailnet origin the dashboard is served on (Tailscale Serve :8444,
-  # desktop/configuration/systemd.nix). It refuses a Host it has not been told
-  # about -- 403 "This address is not allowed" -- and the Serve proxy forwards
-  # this MagicDNS name, so the name and its URL are merged into the
-  # dashboard's own config at activation. Same static name as the nginx vhost.
-  piDashboardHost = "nixos-desktop.tail7d7a2.ts.net";
-  piDashboardBaseUrl = "https://${piDashboardHost}:8444";
-
-  # The dashboard owns ~/.pi/dashboard/config.json: it writes tokens, the
-  # resolved Node runtime and every settings-UI change into it, so a
-  # home-manager symlink would make the file read-only and break the app.
-  # Merge the admission keys instead, leaving everything else alone.
-  piDashboardConfigMerge = pkgs.writeShellScript "pi-dashboard-config-merge" ''
-    cfg="$HOME/.pi/dashboard/config.json"
-    mkdir -p "$(dirname "$cfg")"
-    if [ ! -f "$cfg" ]; then
-      printf '{\n  "allowedHosts": ["%s"],\n  "publicBaseUrls": ["%s"]\n}\n' \
-        "${piDashboardHost}" "${piDashboardBaseUrl}" > "$cfg"
-      exit 0
-    fi
-    tmp=$(mktemp)
-    ${pkgs.jq}/bin/jq --arg host "${piDashboardHost}" --arg url "${piDashboardBaseUrl}" '
-      .allowedHosts = (((.allowedHosts // []) + [$host]) | unique)
-      | .publicBaseUrls = (((.publicBaseUrls // []) + [$url]) | unique)
-    ' "$cfg" > "$tmp" && mv "$tmp" "$cfg"
-  '';
 
   # dsh-web runs persistently on both desktop and nixos-server (autostarted on
   # boot via default.target + user linger), exposed at
@@ -2090,27 +2020,6 @@ let
 
       printf 'https://%s/dsh/?token=%s\n' "$authority" "$token"
     '';
-  };
-
-  piSettings = {
-    # The local llama-server router (llama-cpp below), not a hosted plan: the
-    # desktop runs the Qwen4 35B-A3B preset for daily work, so the default
-    # starts there instead of on a metered provider.
-    defaultProvider = "llama-cpp";
-    defaultModel = "qwen4-35b-a3b-rocmfp3";
-    enableInstallTelemetry = false;
-    # Adjust per session with the thinking-level picker when a task wants
-    # more or less.
-    defaultThinkingLevel = "medium";
-    # qwen4's thinking map is complete (unlike qwen3.8-flash's high/max-only
-    # one), but pin the level so a preset swap cannot leave startup clamping
-    # an unsupported value.
-    modelThinkingLevels."llama-cpp/qwen4-35b-a3b-rocmfp3" = "high";
-    modelThinkingLevels."llama-cpp/qwen4-35b-a3b-rocmfp4-fast" = "high";
-    # Pi has no permission system, so this is the one guardrail it offers:
-    # never load a project's own settings, resources, or extensions without an
-    # explicit `/trust`.
-    defaultProjectTrust = "never";
   };
 
   # pi 0.84.2 bundled an OpenRouter catalog that predates the Pareto router
@@ -2649,20 +2558,6 @@ let
     `mcp({ search: "playwright" })`. Prefer it for multi-step interaction when
     an MCP tool is simpler than the shell loop above; the empty in-memory
     profile means it cannot reuse the CLI session's logins.
-  '';
-
-  # Nix keys win over whatever pi last wrote, and a settings.json that pi (or a
-  # half-finished edit) left unparseable is rebuilt rather than aborting
-  # activation.
-  piSettingsMerge = pkgs.writeShellScript "pi-settings-merge" ''
-    set -eu
-    settings="$HOME/.pi/agent/settings.json"
-    mkdir -p "$(dirname "$settings")"
-    current=$(${pkgs.jq}/bin/jq . "$settings" 2>/dev/null || echo '{}')
-    printf '%s' "$current" \
-      | ${pkgs.jq}/bin/jq --argjson managed ${lib.escapeShellArg (builtins.toJSON piSettings)} '. * $managed' \
-      > "$settings.tmp"
-    mv "$settings.tmp" "$settings"
   '';
 
   # The user-settings routes for dsh's llm-pi-ai adapter. pi-ai ships the
@@ -3450,19 +3345,11 @@ in
       # read-only profile so `agy update` and Remote Control updates work in
       # place via `programs.nix-ld.enable = true`.
       opencode
-      pi
       dshInstalled
       dshSubscription
     ]
     ++ lib.optionals (!isHeadless) [
       opencode-desktop-beta
-    ]
-    ++ lib.optionals isDesktop [
-      # The dashboard's own CLI (`pi-dashboard status|open|pair|api`). The
-      # service below execs it from its store path, so the unit works without
-      # this entry -- but pairing a device and reading status are user-facing
-      # commands and need it on PATH.
-      piDashboard
     ]
     ++ lib.optionals hasDshWeb [
       dshWebUrl
@@ -3503,20 +3390,6 @@ in
           ${pkgs.systemd}/bin/systemctl --user daemon-reload 2>/dev/null || true
         ''
       );
-
-      # Pi's settings.json is mutable state — `/settings` and the model picker
-      # write to it — so it cannot be a read-only store symlink like opencode's
-      # config. Merge instead, nix keys winning.
-      piSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${piSettingsMerge}
-      '';
-
-      # The dashboard's config.json is the same kind of live document (the
-      # settings UI writes ports, spawn strategy, auth). Admission of the
-      # tailnet origin is the only thing Nix owns in it.
-      piDashboardHosts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${piDashboardConfigMerge}
-      '';
 
       # opencode's cli.json is the same kind of live document (see the
       # opencodeCliSettings comment above): the TUI writes it, so the managed
@@ -3669,15 +3542,10 @@ in
       );
     };
 
-    # models.json, unlike settings.json, is user-authored config that pi only
-    # reads, so it can be a plain store symlink.
-    #
     # Nested rather than repeated top-level `file.` keys: statix's
     # repeated-keys lint flags the flat form once the third entry lands, the
     # same reason the opencode config below sits under one `xdg.configFile`.
     file = {
-      ".pi/agent/models.json".text = builtins.toJSON piModels;
-
       # agy's MCP fleet, rendered above. Read-only on purpose: `agy mcp add`
       # rewrites this file in place, so a store symlink makes the declaration
       # the single source of truth. A file left by the installer (the CLI's
@@ -3705,10 +3573,8 @@ in
       # keeps working).
       ".claude/rules/follow-through.md".text = followThrough.guidance;
 
-      # The same version-matched discovery stub for the two non-opencode roots:
-      # pi scans `~/.pi/agent/skills` and dsh scans `~/.dsh/skills`. opencode's
+      # Version-matched discovery stub for dsh (`~/.dsh/skills`); opencode's
       # copy lives under xdg.configFile below.
-      ".pi/agent/skills/agent-browser/SKILL.md".text = agentBrowserSkill;
       ".dsh/skills/agent-browser/SKILL.md".text = agentBrowserSkill;
 
       # Cloudflare's security-audit bundle in dsh's user skill root
@@ -3735,74 +3601,6 @@ in
           }
         ];
       };
-
-      # pi's global context file (docs/usage.md: "Context Files"). pi is one
-      # of `zg --install`'s targets since 0.3.0, but its installer writes a
-      # direct MCP entry, not this adapter's lazy proxy -- so this is the
-      # shared guidance above plus a hand-written
-      # header for the one thing that differs: under the adapter the tools are
-      # behind the `mcp` proxy and lazy, so they are NOT in pi's tool list when a
-      # session starts, and the verbatim "when it is listed by the current host"
-      # would otherwise send pi straight to native rg.
-      #
-      # `directTools = true` on the server entry would register them as ordinary
-      # pi tools and make this header unnecessary, at the cost of their schemas
-      # sitting in context every session -- the thing the adapter exists to avoid.
-      #
-      # Like models.json this is a file pi only reads, so a plain store symlink is
-      # right. If a hand-written ~/.pi/agent/AGENTS.md ever appears first,
-      # activation fails loudly rather than clobbering it: merge it in, or set
-      # `force = true`.
-      #
-      # Caveat: the adapter itself is ambient, not declared here -- it came from
-      # `pi install npm:pi-mcp-adapter` into ~/.pi/agent/npm, alongside the other
-      # extensions. Point a fresh machine at this config without installing it and
-      # pi is handed instructions for a tool it does not have.
-      ".pi/agent/AGENTS.md".text = ''
-        ${followThrough.guidance}
-
-        <!-- XERJ_START -->
-        ## XERJ is an MCP server here, not a tool list
-
-        pi reaches XERJ through pi-mcp-adapter's single `mcp` proxy tool, and that server is lazy: none of its tools appear in the tool list at session start.
-
-        - Discover: `mcp({ search: "xerj" })` — "search", "memory", "recall", "facts", and "brain" find it too.
-        - Parameters: `mcp({ describe: "mcp__xerj__xerj_search" })` (or `mcp__xerj__xerj_memory_recall`).
-        - Call: `mcp({ tool: "mcp__xerj__xerj_search", args: { query: "…" } })`.
-        - The first call connects and starts the stdio wrapper against the local `xerj` daemon, so judge availability after it rather than from the empty initial tool list.
-
-        ${xerjMcp.guidanceMcp}
-        <!-- XERJ_END -->
-        <!-- RIPWIRE_START -->
-        ## ripwire is a CLI first, MCP server second here
-
-        ripwire is on PATH. Prefer the CLI forms in the block below via Bash —
-        they cost no context until invoked.
-
-        The MCP server (`ripwire --mcp`, registered in ~/.config/mcp/mcp.json)
-        is the warm-index alternative, reached through pi-mcp-adapter's single
-        `mcp` proxy tool exactly like XERJ above: `mcp({ search: "ripwire" })`
-        to discover, then `mcp({ tool: "ripwire_<verb>", args: { path: "/absolute/path", ... } })`
-        (verbs include `for`, `explore`, `impact`, `find_symbol`, `quality_delta`).
-        The first call connects and starts the stdio bootstrap, so judge
-        availability after it rather than from the empty initial tool list.
-
-        ${ripwireGuidance}
-        <!-- RIPWIRE_END -->
-        <!-- AGENT_BROWSER_START -->
-        ${agentBrowserGuidance}
-        <!-- AGENT_BROWSER_END -->
-        ${lib.optionalString hasViewportMcp ''
-          <!-- VIEWPORT_START -->
-          ${viewportMcp.guidance}
-          <!-- VIEWPORT_END -->
-        ''}<!-- CF_START -->
-        ${cfCli.guidance}
-        <!-- CF_END -->
-        <!-- ASSISTED_BY_START -->
-        ${commitTrailer.guidance}
-        <!-- ASSISTED_BY_END -->
-      '';
 
       # Qwen Code reads ~/.qwen/QWEN.md as its user-global context file, ahead
       # of the project QWEN.md/AGENTS.md chain -- the Qwen counterpart of pi's
@@ -4715,67 +4513,6 @@ in
         Restart = "always";
         RestartSec = 2;
         TimeoutStopSec = 10;
-        StandardOutput = "journal";
-        StandardError = "journal";
-      };
-      Install.WantedBy = [ "default.target" ];
-    };
-
-    # PI Dashboard (pkgs/pi-agent-dashboard.nix): the browser front end that
-    # mirrors pi sessions. Desktop-only -- that is where interactive pi runs
-    # and where the bridge extensions register from. Loopback-only: the
-    # tailnet reaches it through Tailscale Serve on :8444
-    # (desktop/configuration/systemd.nix), which strips nothing, so the client
-    # bundle's root-absolute /api and /assets URLs keep resolving.
-    #
-    # The zrok tunnel is off deliberately: the tailnet is the transport here,
-    # and a public share would expose a control plane that can spawn agents.
-    # The dashboard writes its own config on first start
-    # (~/.pi/dashboard/config.json), so port and host are passed as flags --
-    # flags win over the config file, which keeps the file editable from its
-    # own settings UI without fighting this unit.
-    #
-    # Non-loopback callers need device pairing by design
-    # (`pi-dashboard pair approve` on this host); the tailnet proxy is
-    # forwarded loopback, so the first tab from another machine parks a
-    # pairing request rather than signing itself in.
-    pi-dashboard = lib.mkIf isDesktop {
-      Unit = {
-        Description = "PI Dashboard web UI for pi agent sessions";
-        StartLimitIntervalSec = 0;
-      };
-      Service = {
-        Type = "simple";
-        ExecStart = lib.concatStringsSep " " [
-          # getExe' with the program named: symlinkJoin carries no meta, so
-          # lib.getExe falls back to the derivation name
-          # (pi-agent-dashboard-wrapped-0.12.1) and systemd exits 203 on the
-          # missing path.
-          (lib.getExe' piDashboard "pi-dashboard")
-          "--port"
-          (toString piDashboardPort)
-          "--host"
-          "127.0.0.1"
-          "--no-tunnel"
-        ];
-        # Sessions the dashboard spawns run `pi` from PATH, and `pi` is the
-        # wrapped build from this module: naming the home profile here is what
-        # gives a spawned session the same provider keys and MCP rows as a
-        # terminal one.
-        Environment = [
-          "PATH=${config.home.profileDirectory}/bin:/run/wrappers/bin:${
-            lib.makeBinPath [
-              pkgs.coreutils
-              pkgs.bash
-              pkgs.git
-              pkgs.nodejs_26
-              pkgs.ripgrep
-            ]
-          }"
-        ];
-        Restart = "always";
-        RestartSec = 3;
-        TimeoutStopSec = 15;
         StandardOutput = "journal";
         StandardError = "journal";
       };
