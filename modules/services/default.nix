@@ -94,6 +94,14 @@
       packages = with pkgs; [
         game-devices-udev-rules
         yubikey-personalization
+        # Must sort before 73-seat-late.rules, which runs RUN{builtin}+="uaccess"
+        # for TAG=="uaccess"; services.udev.extraRules lands in 99-local.rules,
+        # which runs too late for uaccess ACLs to be applied.
+        (writeTextDir "lib/udev/rules.d/70-shure-mv6.rules" ''
+          # Shure MV6 USB microphone: grant hidraw access for HID Telephony
+          # mute-button/LED sync and WebHID apps without requiring root.
+          KERNEL=="hidraw*", ATTRS{idVendor}=="14ed", ATTRS{idProduct}=="1026", TAG+="uaccess"
+        '')
       ];
       extraRules = ''
         # uaccess alone grants the seat's active user; an explicit
