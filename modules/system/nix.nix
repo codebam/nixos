@@ -33,6 +33,7 @@
       ) "http://nixos-desktop.tail7d7a2.ts.net:5000";
       extra-trusted-public-keys = [
         "nixos-desktop-1:YsdpYxRpYwHAN8WFWJhTU9kC1QWc4OqacfZaPfe/ey8="
+        "gcp-nix-cache-1:hMklck2mR414/5g6QqbyFlVnwA0GwNdKQRId12UrfnM="
       ];
       # A laptop away from the tailnet must fall through to cache.nixos.org
       # rather than stall on every path. Without these two a substituter that

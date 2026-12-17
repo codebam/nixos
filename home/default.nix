@@ -16,6 +16,7 @@ _:
     # periodic stale-worktree target/ sweep (disk hygiene)
     ./sweep-targets.nix
     ./merge-train.nix
+    ./gcp-cloud-build.nix
     # apps / data
     ./home.nix
     ./programs.nix

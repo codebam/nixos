@@ -1,0 +1,174 @@
+# Remote Nix flake builder on Google Cloud Build with a private GCS S3 binary cache.
+#
+# Defaults to E2_HIGHCPU_32 (32 vCPUs) in the default us-central1 worker pool,
+# matching gs://codebam-nix-cloudbuild-cache (us-central1) for $0 inter-region
+# transfer during dependency substitution and closure uploads.
+#
+# Usage (prefer the `nix-cloud-build` helper from home/gcp-cloud-build.nix):
+#   # Remote flake ref (zero local upload):
+#   gcloud builds submit --no-source \
+#     --project=codebam-nix-cloudbuild \
+#     --config=cloudbuild.yaml \
+#     --substitutions=_FLAKE_REF='github:codebam/nixos',_FLAKE_ATTR='packages.x86_64-linux.ripwire'
+#
+#   # Local working tree (staged into us-central1 source bucket):
+#   gcloud builds submit . \
+#     --project=codebam-nix-cloudbuild \
+#     --gcs-source-staging-dir=gs://codebam-nix-cloudbuild-source/staging \
+#     --config=cloudbuild.yaml \
+#     --substitutions=_FLAKE_REF='.',_FLAKE_ATTR='packages.x86_64-linux.ripwire'
+
+serviceAccount: 'projects/codebam-nix-cloudbuild/serviceAccounts/nix-builder@codebam-nix-cloudbuild.iam.gserviceaccount.com'
+
+timeout: '7200s'
+
+options:
+  machineType: 'E2_HIGHCPU_32'
+  diskSizeGb: 200
+  logging: 'CLOUD_LOGGING_ONLY'
+
+substitutions:
+  _FLAKE_REF: '.'
+  _FLAKE_ATTR: ''
+  _CACHE_BUCKET: 'codebam-nix-cloudbuild-cache'
+  _CACHE_PUBLIC_KEY: 'gcp-nix-cache-1:hMklck2mR414/5g6QqbyFlVnwA0GwNdKQRId12UrfnM='
+  _MAX_JOBS: 'auto'
+  _CORES: 'auto'
+  _NIX_BUILD_ARGS: ''
+
+availableSecrets:
+  secretManager:
+    - versionName: 'projects/codebam-nix-cloudbuild/secrets/nix-signing-key/versions/latest'
+      env: 'NIX_SIGNING_KEY'
+    - versionName: 'projects/codebam-nix-cloudbuild/secrets/gcs-hmac-access-id/versions/latest'
+      env: 'GCS_HMAC_ACCESS_ID'
+    - versionName: 'projects/codebam-nix-cloudbuild/secrets/gcs-hmac-secret/versions/latest'
+      env: 'GCS_HMAC_SECRET'
+
+steps:
+  - id: 'nix-build-and-cache'
+    name: 'nixos/nix:latest'
+    entrypoint: 'sh'
+    secretEnv:
+      - 'NIX_SIGNING_KEY'
+      - 'GCS_HMAC_ACCESS_ID'
+      - 'GCS_HMAC_SECRET'
+    args:
+      - '-eu'
+      - '-c'
+      - |
+        set -o pipefail
+
+        # Resolve installable: accept either _FLAKE_REF="ref#attr" or separate _FLAKE_REF + _FLAKE_ATTR.
+        FLAKE_REF="${_FLAKE_REF}"
+        FLAKE_ATTR="${_FLAKE_ATTR}"
+        case "$$FLAKE_REF" in
+          *'#'*)
+            if [ -n "$$FLAKE_ATTR" ]; then
+              echo "ERROR: _FLAKE_REF already contains '#' and _FLAKE_ATTR is also set" >&2
+              exit 1
+            fi
+            INSTALLABLE="$$FLAKE_REF"
+            ;;
+          *)
+            if [ -z "$$FLAKE_ATTR" ]; then
+              echo "ERROR: set _FLAKE_ATTR (or pass ref#attr in _FLAKE_REF)" >&2
+              exit 1
+            fi
+            INSTALLABLE="$${FLAKE_REF}#$${FLAKE_ATTR}"
+            ;;
+        esac
+
+        # Stage the Nix signing key in a 0600 file and remove it on exit.
+        umask 077
+        KEY_FILE="/tmp/nix-signing.key"
+        printf '%s' "$$NIX_SIGNING_KEY" > "$$KEY_FILE"
+        chmod 600 "$$KEY_FILE"
+        trap 'rm -f "$$KEY_FILE" /tmp/upload-to-cache.sh' EXIT
+        umask 022
+
+        # Export GCS S3-interop credentials and disable EC2 metadata probing +
+        # AWS SDK v1.11 trailing checksum headers that GCS rejects.
+        export AWS_ACCESS_KEY_ID="$$GCS_HMAC_ACCESS_ID"
+        export AWS_SECRET_ACCESS_KEY="$$GCS_HMAC_SECRET"
+        export AWS_EC2_METADATA_DISABLED="true"
+        export AWS_REQUEST_CHECKSUM_CALCULATION="when_required"
+        export AWS_RESPONSE_CHECKSUM_VALIDATION="when_required"
+
+        CACHE_PULL_URL="s3://${_CACHE_BUCKET}?endpoint=https://storage.googleapis.com&region=us-central1&priority=41"
+        CACHE_PUSH_URL="s3://${_CACHE_BUCKET}?endpoint=https://storage.googleapis.com&region=us-central1&secret-key=$${KEY_FILE}&compression=zstd"
+        export CACHE_PUSH_URL
+
+        # Tune parallelism to worker size so E2_HIGHCPU_32 (32 vCPU / 32 GB RAM)
+        # saturates CPU without OOMing on 32 simultaneous C++/Rust linkers.
+        NCPUS="$$(nproc)"
+        if [ "${_MAX_JOBS}" = "auto" ]; then
+          if [ "$$NCPUS" -ge 16 ]; then
+            MAX_JOBS=4
+          else
+            MAX_JOBS=2
+          fi
+        else
+          MAX_JOBS="${_MAX_JOBS}"
+        fi
+        if [ "${_CORES}" = "auto" ]; then
+          if [ "$$NCPUS" -ge 16 ]; then
+            CORES=8
+          else
+            CORES=0
+          fi
+        else
+          CORES="${_CORES}"
+        fi
+
+        # Incremental post-build hook: sign and upload every locally built
+        # derivation's closure as soon as it finishes. `nix copy` checks GCS
+        # first and skips paths already cached there, so shared deps are
+        # uploaded at most once while newly built intermediates survive any
+        # later build failure or timeout.
+        cat > /tmp/upload-to-cache.sh <<'HOOK'
+        #!/bin/sh
+        set -eu
+        set -f
+        if [ -z "$${OUT_PATHS:-}" ]; then
+          exit 0
+        fi
+        echo ">>> Signing and caching newly built closure(s): $$OUT_PATHS" >&2
+        exec nix copy --to "$$CACHE_PUSH_URL" $$OUT_PATHS
+        HOOK
+        chmod 755 /tmp/upload-to-cache.sh
+
+        # Configure Nix. Cloud Build containers disallow user namespaces / mount,
+        # so sandbox must be disabled inside the container.
+        mkdir -p /etc/nix
+        cat > /etc/nix/nix.conf <<NIXCONF
+        experimental-features = nix-command flakes
+        sandbox = false
+        filter-syscalls = false
+        max-jobs = $$MAX_JOBS
+        cores = $$CORES
+        builders-use-substitutes = true
+        fallback = true
+        connect-timeout = 10
+        extra-substituters = $$CACHE_PULL_URL
+        extra-trusted-public-keys = ${_CACHE_PUBLIC_KEY}
+        post-build-hook = /tmp/upload-to-cache.sh
+        NIXCONF
+
+        echo "==> Worker CPUs: $$NCPUS (max-jobs=$$MAX_JOBS, cores=$$CORES)"
+        echo "==> Checking GCS cache connectivity..."
+        nix store ping --store "$$CACHE_PULL_URL"
+
+        echo "==> Building $$INSTALLABLE ..."
+        # Intentionally allow word splitting on _NIX_BUILD_ARGS for extra flags.
+        # shellcheck disable=SC2086
+        nix build --print-build-logs --out-link /tmp/result ${_NIX_BUILD_ARGS} "$$INSTALLABLE"
+
+        # Final idempotent closure upload: catches any top-level output that
+        # did not trigger post-build-hook (e.g. a trivial path) and skips
+        # everything already cached in GCS.
+        echo "==> Ensuring final output closure is signed and cached in GCS..."
+        nix copy --to "$$CACHE_PUSH_URL" /tmp/result*
+
+        echo "==> Build outputs:"
+        readlink -f /tmp/result*

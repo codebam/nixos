@@ -1,0 +1,14 @@
+# Keep local `gcloud builds submit .` source tarballs small and clean.
+# Nix evaluates directories without .git as pure path: flakes.
+.git/
+.direnv/
+.zvec-grep/
+.playwright-mcp/
+.antigravitycli/
+.claude/
+.pi/
+.qwen/
+cache/
+result
+result-*
+*.hm-backup

@@ -5,6 +5,7 @@
 
     ../../modules/system/nixpkgs.nix
     ../../modules/system/nix.nix
+    ../../modules/system/gcs-nix-cache.nix
     ../../modules/system/journald.nix
     ../../modules/system/sysctl.nix
     ../../modules/system/time.nix

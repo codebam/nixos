@@ -11,6 +11,7 @@
     ./system/journald.nix
     ./system/networking.nix
     ./system/nix.nix
+    ./system/gcs-nix-cache.nix
     ./system/nixpkgs.nix
     ./system/preservation.nix
     ./system/streaming-mode.nix
