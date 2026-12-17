@@ -32,7 +32,7 @@ try:
     _trip = _mp.trip_flag
     _scan = _mp.scan_for_exhaustion
 except Exception:
-    EMBER = ("meta/muse-ember-1.1:free", "openrouter")
+    EMBER = ("deepseek/deepseek-v4-flash-latest", "nano-gpt")
     DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
     _exhausted = lambda: False
     _trip = lambda r: True
@@ -236,7 +236,7 @@ def main():
     analyses = analyses_from_db(BOARD_DB)
     found, why = _scan(BOARD_DB)
     if found and _trip(why):
-        log(f"DEEPSEEK EXHAUSTED (board): {why} -> new tasks use Ember for 6h")
+        log(f"DEEPSEEK EXHAUSTED (board): {why} -> new tasks use NanoGPT DeepSeek V4 Flash Latest for 6h")
     fix_rows = local_fix_rows(BOARD_DB)
     seen_keys = {r["idempotency_key"] for r in fix_rows}
     seen_keys.update(state.get("created_keys", {}).keys())

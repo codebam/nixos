@@ -141,7 +141,7 @@ let
     product/scope call) - and then ask ONE focused question with options.
     Report outcomes and blockers, not intentions.
     When creating Kanban cards, ALWAYS set an explicit specialist assignee
-    (steward/scout/archiver/watcher/sandbox); NEVER assign to `default`, the
+    (fixer/steward/scout/archiver/watcher/sandbox); NEVER assign to `default`, the
     interactive manager profile - a `kanban-assignee-guard` middleware
     rewrites blank/default assignees to the calling worker.
     Test scope: run only the tests that cover the code you changed - e.g.
@@ -391,7 +391,7 @@ let
 
       if [ -f "$base_env" ]; then
         tmp_env=$(mktemp "$pdir/.env.XXXXXX")
-        grep -v '^TELEGRAM_' "$base_env" > "$tmp_env" || true
+        grep -Ev '^(TELEGRAM_|HERMES_DASHBOARD_)' "$base_env" > "$tmp_env" || true
         chmod 600 "$tmp_env"
         mv "$tmp_env" "$pdir/.env"
       fi
@@ -403,6 +403,17 @@ let
           select(fileIndex == 0) as $base |
           select(fileIndex == 1) as $cur |
           $base
+          | del(.mcp_servers)
+          | .platform_toolsets = {
+              "cli": ["terminal", "file", "web", "skills"],
+              "gui": ["terminal", "file", "web", "skills"],
+              "telegram": ["terminal", "file", "web", "skills"]
+            }
+          | .agent.disabled_toolsets = [
+              "browser", "vision", "computer_use", "image_gen", "tts",
+              "memory", "session_search", "skills_hub", "delegation", "cronjob"
+            ]
+          | .agent.reasoning_effort = "high"
           | .terminal = ($base.terminal * ($cur.terminal // {}))
           | .terminal.backend = ($cur.terminal.backend // "bubblewrap")
           | .plugins.entries.bubblewrap = ($base.plugins.entries.bubblewrap * ($cur.plugins.entries.bubblewrap // {}))
@@ -410,7 +421,22 @@ let
           | .webapp.enabled = false
         ' "$base_cfg" "$pdir/config.yaml" > "$tmp_cfg"
       else
-        yq '.terminal.backend = "bubblewrap" | .webapp.enabled = false' "$base_cfg" > "$tmp_cfg"
+        yq '
+          del(.mcp_servers)
+          | .platform_toolsets = {
+              "cli": ["terminal", "file", "web", "skills"],
+              "gui": ["terminal", "file", "web", "skills"],
+              "telegram": ["terminal", "file", "web", "skills"]
+            }
+          | .agent.disabled_toolsets = [
+              "browser", "vision", "computer_use", "image_gen", "tts",
+              "memory", "session_search", "skills_hub", "delegation", "cronjob"
+            ]
+          | .agent.reasoning_effort = "high"
+          | .terminal.backend = "bubblewrap"
+          | .plugins.entries.bubblewrap.settings.profile = "network"
+          | .webapp.enabled = false
+        ' "$base_cfg" > "$tmp_cfg"
       fi
       chmod 600 "$tmp_cfg"
       mv "$tmp_cfg" "$pdir/config.yaml"
@@ -619,23 +645,131 @@ let
     Execution rules:
     - Execute tool calls directly. Never narrate a plan or stop before dispatching.
     - Never inspect `~/.hermes/profiles/*/.env`, `/run/secrets`, `~/.ssh`, or host files.
-    - Route specialist work through the Kanban board so it stays visible in the
-      webapp (status, assignee, live log tail, and the worker's own session)
-      instead of invisible `-z` shells:
-      - Create one task per specialist with `kanban_create` (assignee =
-        `archiver` / `scout` / `steward` / `watcher`), including the user's
-        intent verbatim in the task body.
-      - Dispatch with `hermes kanban dispatch` via `terminal` (the gateway
-        dispatcher also picks tasks up automatically), then follow the task
-        with `kanban_show` / `kanban_list` and poll until it completes.
-      - Read the result with `kanban_show` (comments + summary) or
-        `hermes kanban log <id>`, and return it concisely with no preamble.
-      - `hermes-<profile> -z "<request>"` remains only for quick synchronous
-        probes where board visibility is not wanted; never use it for
-        long-running specialist work.
-    - If a request spans multiple specialists, create one task each and
-      combine their summaries briefly.
+    - Split ephemeral work from durable Kanban work:
+      - Use `delegate_task` (`option="quick"`) for quick single-turn lookups,
+        parallel read-only research, or short sub-tasks whose result stays in
+        this chat and needs no board history or worktree.
+      - Use the Kanban board (`kanban_create`) for work that edits a repo
+        (worktree), crosses specialist boundaries, runs asynchronously, has
+        parent-child dependencies, or requires human review.
+    - Specialist roster (ALWAYS pass an explicit specialist assignee, never `default`):
+      - `fixer`: code edits inside a git worktree, narrow test gates, pushes `wt/<id>`.
+      - `steward`: read-only infrastructure/service health inspection and ops plans.
+      - `scout`: read-only repo/PR/feed triage and research.
+      - `archiver`: sandboxed URL/note ingestion into `~/Documents/notes/inbox.md`.
+      - `watcher`: sandboxed browser/computer-use QA for web targets without APIs.
+      - `sandbox`: bubblewrap-confined exploratory runs (no personal MCP access).
+    - Every Kanban card body must include three concrete sections so workers
+      never wander:
+      - **Scope:** exact repo/paths/URLs allowed and explicit non-goals.
+      - **Artifact:** target branch (`wt/<id>`), file path, or PR to produce.
+      - **Exit Criteria:** exact commands/checks that must pass and be reported
+        in `kanban_complete`/`kanban_request_review` `metadata`.
+      - For CI-gated GitHub PR cards, set `completion_contract = "OWNER/REPO"`.
+    - Board workflow settings on this host: `review` is human/manager-gated
+      (`review_dispatch: false`) and `triage` is manual parking
+      (`auto_decompose: false`).
+    - Dispatch with `hermes kanban dispatch` via `terminal` (the gateway
+      dispatcher also picks tasks up automatically), follow with `kanban_show`
+      / `kanban_list`, and return the worker's verified result concisely.
+    - If a request spans multiple specialists, decompose one wave at a time
+      (passing artifact paths rather than guessed prose) and combine their
+      summaries briefly.
   '';
+
+  # Deterministic pre-check for `steward`: runs hourly on the desktop with zero
+  # LLM tokens while healthy. Only wakes `hermes-steward -z` and alerts
+  # Telegram (via `hermes send --to telegram`) when a failed systemd unit,
+  # high disk usage (>= 90%), or failed local service health probe represents a
+  # new finding or a 6-hour reminder. Replaces blind hourly `steward` and
+  # twice-daily `scout` LLM timers that burned tokens into journald.
+  stewardHealthCheck = pkgs.writeShellApplication {
+    name = "hermes-steward-check";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.gawk
+      pkgs.systemd
+      config.services.hermes.profileWrappers.steward
+    ];
+    text = ''
+      set -euo pipefail
+
+      state_dir="$HOME/.hermes/cache/scratch"
+      state_file="$state_dir/steward-check.state"
+      mkdir -p "$state_dir"
+
+      findings=""
+      append_finding() {
+        findings="''${findings}$1"$'\n'
+      }
+
+      sys_failed=$(systemctl --failed --no-legend --plain 2>/dev/null || true)
+      if [ -n "$sys_failed" ]; then
+        append_finding "SYSTEM FAILED UNITS:"
+        append_finding "$sys_failed"
+      fi
+
+      user_failed=$(systemctl --user --failed --no-legend --plain 2>/dev/null || true)
+      if [ -n "$user_failed" ]; then
+        append_finding "USER FAILED UNITS:"
+        append_finding "$user_failed"
+      fi
+
+      disk_warn=$(df -P / /persistent 2>/dev/null | awk 'NR>1 {
+        gsub(/%/, "", $5);
+        if ($5+0 >= 90 && !seen[$1]++) printf "%s (%s): %s%% used (%s KB avail)\n", $6, $1, $5, $4
+      }')
+      if [ -n "$disk_warn" ]; then
+        append_finding "DISK USAGE >= 90%:"
+        append_finding "$disk_warn"
+      fi
+
+      check_http() {
+        local label=$1
+        local url=$2
+        local ok_re=$3
+        local code
+        code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$url" 2>/dev/null || echo "000")
+        if [[ ! "$code" =~ ^($ok_re)$ ]]; then
+          append_finding "HTTP PROBE FAILED: $label ($url) -> HTTP $code"
+        fi
+      }
+
+      check_http "hermes-webapp" "http://127.0.0.1:9119/" "200|302|401"
+      check_http "xerj" "http://127.0.0.1:9200/" "200"
+      check_http "searxng" "http://127.0.0.1:8081/" "200"
+      check_http "llama-cpp" "http://127.0.0.1:8080/health" "200"
+
+      if [ -z "$findings" ]; then
+        rm -f "$state_file"
+        exit 0
+      fi
+
+      fp=$(printf '%s' "$findings" | sha256sum | awk '{print $1}')
+      now=$(date +%s)
+      if [ -f "$state_file" ]; then
+        read -r last_ts last_fp < "$state_file" || true
+        if [ "''${last_fp:-}" = "$fp" ] && [ $((now - ''${last_ts:-0})) -lt 21600 ]; then
+          exit 0
+        fi
+      fi
+      printf '%s %s\n' "$now" "$fp" > "$state_file"
+
+      prompt=$(printf 'Deterministic host health check detected issues:\n\n%s\nDiagnose root cause concisely and propose exact read-only or confirmation-gated remediation commands. Do NOT execute any mutating commands.' "$findings")
+      diagnosis=$(hermes-steward -z "$prompt" 2>/dev/null || true)
+      if [ -z "$diagnosis" ] || [ "$diagnosis" = "NO_REPLY" ]; then
+        body="$findings"
+      else
+        body="$diagnosis"
+      fi
+
+      ${lib.optionalString (osConfig.services.hermes.role == "messaging") ''
+        printf '%s\n' "$body" |           HERMES_HOME=${lib.escapeShellArg hermesHome}           SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt           ${lib.escapeShellArg hermesBin} send --to telegram --subject "[steward] Host health alert" --file - || true
+      ''}
+      printf '%s\n' "$body" >&2
+    '';
+  };
 
   gatewayPath =
     "${hermesCheckout}/.hermes/bin:${config.home.homeDirectory}/.local/bin:"
@@ -816,16 +950,19 @@ in
           "terminal"
           "kanban"
           "skills"
+          "delegation"
         ];
         gui = [
           "terminal"
           "kanban"
           "skills"
+          "delegation"
         ];
         telegram = [
           "terminal"
           "kanban"
           "skills"
+          "delegation"
         ];
       };
       web = {
@@ -854,8 +991,12 @@ in
         max_concurrent_children = 8;
         backends.profile_routes.profiles = [
           {
+            name = "fixer";
+            description = "Code-fix specialist; edits inside its own git worktree, runs narrow test gates, and pushes wt/<task-id> branches.";
+          }
+          {
             name = "steward";
-            description = "Viewport/Kanban coding worker; owns worktrees, gates, and merge-conflict resolution.";
+            description = "Read-only infrastructure and self-hosted service health watcher; never mutates configs without confirmation.";
           }
           {
             name = "scout";
@@ -949,11 +1090,27 @@ in
       #   - cargo: the shared CARGO_TARGET_DIR file lock serialises builds, so
       #     past ~24 the extra workers mostly queue behind one rustc.
       # 24 is the lowest of those. Raising it means a bigger box first.
-      kanban.max_in_progress = if isServer then computeHostWorkerCeiling else 18;
-      # Pinned true: the dispatcher gate is read once at boot, so a transient
-      # false would leave the embedded dispatcher dormant for the whole
-      # process lifetime. Pause work by scheduling ready tasks instead.
-      kanban.dispatch_in_gateway = true;
+      kanban = {
+        max_in_progress = if isServer then computeHostWorkerCeiling else 18;
+        # Cap concurrent workers per specialist profile so parallel `fixer`
+        # cards do not pile onto the shared CARGO_TARGET_DIR lock or GPU at
+        # once while read-only roles can still make progress.
+        max_in_progress_per_profile = if isServer then 12 else 4;
+        # Pinned true: the dispatcher gate is read once at boot, so a transient
+        # false would leave the embedded dispatcher dormant for the whole
+        # process lifetime. Pause work by scheduling ready tasks instead.
+        dispatch_in_gateway = true;
+        # Triage is a manual parking/escalation lane: disabling auto-decompose
+        # prevents the dispatcher from rewriting and re-launching paused cards
+        # that hit block_loop_detected (e.g. t_7ab03fcc).
+        auto_decompose = false;
+        # Human/manager-gated review lane: `kanban_request_review` parks
+        # finished PRs in `review` for operator inspection / merge-train
+        # instead of re-dispatching the implementer against itself (t_5fa661f7).
+        review_dispatch = false;
+        # Explicit 2-attempt circuit breaker before auto-blocking a card.
+        failure_limit = 2;
+      };
       # Client-auto-started gateways must not idle-exit and respawn detached:
       # the systemd unit is the sole owner (see the unit block below), and a
       # 600s idle-exit + ensure-respawn is what produced the detached owner
@@ -1096,31 +1253,60 @@ in
   # needed, so `user@1000.service` (via `linger = true`) starts the gateway
   # reliably on first boot and every snapshot restore. `90-nix.conf` layers the
   # shared resource caps and environment on top.
-  systemd.user.services.hermes-gateway = lib.mkIf isServer {
-    Unit = {
-      Description = "Hermes Agent Gateway";
-      After = [ "network-online.target" ];
-      Wants = [ "network-online.target" ];
+  systemd.user = {
+    services = {
+      hermes-gateway = lib.mkIf isServer {
+        Unit = {
+          Description = "Hermes Agent Gateway";
+          After = [ "network-online.target" ];
+          Wants = [ "network-online.target" ];
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = "${hermesBin} gateway run";
+          Environment = [
+            "HERMES_HOME=${hermesHome}"
+            "HERMES_SUPERVISED_CHILD=1"
+          ];
+          Restart = "always";
+          RestartSec = 5;
+          RestartForceExitStatus = 75;
+          SuccessExitStatus = 75;
+          RestartPreventExitStatus = 78;
+          KillMode = "mixed";
+          KillSignal = "SIGTERM";
+          ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
+          StandardOutput = "journal";
+          StandardError = "journal";
+        };
+        Install.WantedBy = [ "default.target" ];
+      };
+
+      hermes-steward-check = lib.mkIf isDesktop {
+        Unit = {
+          Description = "Deterministic host health pre-check (wakes steward only on delta)";
+          After = [ "default.target" ];
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe stewardHealthCheck}";
+          UMask = "0077";
+          NoNewPrivileges = true;
+          PrivateTmp = true;
+        };
+      };
     };
-    Service = {
-      Type = "simple";
-      ExecStart = "${hermesBin} gateway run";
-      Environment = [
-        "HERMES_HOME=${hermesHome}"
-        "HERMES_SUPERVISED_CHILD=1"
-      ];
-      Restart = "always";
-      RestartSec = 5;
-      RestartForceExitStatus = 75;
-      SuccessExitStatus = 75;
-      RestartPreventExitStatus = 78;
-      KillMode = "mixed";
-      KillSignal = "SIGTERM";
-      ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";
-      StandardOutput = "journal";
-      StandardError = "journal";
+
+    timers.hermes-steward-check = lib.mkIf isDesktop {
+      Unit.Description = "Hourly deterministic host health pre-check for steward";
+      Timer = {
+        OnCalendar = "hourly";
+        Persistent = true;
+        RandomizedDelaySec = "2m";
+        Unit = "hermes-steward-check.service";
+      };
+      Install.WantedBy = [ "timers.target" ];
     };
-    Install.WantedBy = [ "default.target" ];
   };
 
   # On desktop, ensure `~/.config/systemd/user/hermes-gateway.service` is a
@@ -1185,7 +1371,10 @@ in
         Assisted-by line for the same model.
       '';
       specialistBaseConfig = {
-        agent.reasoning_effort = "max";
+        # `high` (not `max`) avoids HTTP 404 when a card is pinned to
+        # google-ai-ultra / gemini-4-neon (which rejects `max`) and trims
+        # latency across routine worker runs.
+        agent.reasoning_effort = "high";
         agent.coding_instructions = workerPolicy + delegationPolicy + commitTrailerPolicy;
         skills.creation_nudge_interval = 5;
         curator = {
@@ -1219,21 +1408,27 @@ in
         approvals.mode = "off";
         credential_pool_strategies."opencode-go" = "fill_first";
         credential_pool_strategies.openrouter = "fill_first";
-        providers.openrouter = {
-          name = "OpenRouter";
-          api = "https://openrouter.ai/api/v1";
-          key_env = "OPENROUTER_API_KEY";
-          transport = "chat_completions";
-          discover_models = true;
-          extra_body.provider = {
-            order = [ "Google" ];
-            allow_fallbacks = true;
+        providers = {
+          openrouter = {
+            name = "OpenRouter";
+            api = "https://openrouter.ai/api/v1";
+            key_env = "OPENROUTER_API_KEY";
+            transport = "chat_completions";
+            discover_models = true;
+            extra_body.provider = {
+              order = [ "Google" ];
+              allow_fallbacks = true;
+            };
           };
+          # Share the curated NanoGPT catalog declared in home/agents.nix so
+          # specialist workers can fail over automatically when opencode-go
+          # rate-limits or overloads.
+          "nano-gpt" = config.services.hermes.settings.providers."nano-gpt";
         };
         fallback_providers = [
           {
-            provider = "opencode-go";
-            model = "deepseek-v4.1-flash";
+            provider = "nano-gpt";
+            model = "deepseek/deepseek-v4-flash-latest";
           }
         ];
         plugins.enabled = [
@@ -1274,6 +1469,7 @@ in
             ];
           };
           agent = specialistBaseConfig.agent // {
+            reasoning_effort = "medium";
             disabled_toolsets = [
               "terminal"
               "browser"
@@ -1305,8 +1501,6 @@ in
         provider = "opencode-go";
         model = "deepseek-v4.1-flash";
         sandbox = false;
-        schedule = "*-*-* 08,18:00:00";
-        schedulePrompt = "Check watched repositories, open PRs, and feeds for actionable items. Output concise, ready-to-run prompts for the inner-loop coding agent, or NO_REPLY if nothing requires action.";
         plugins = [
           museEmberFixPlugin
           kanbanAssigneeGuardPlugin
@@ -1333,6 +1527,7 @@ in
             ];
           };
           agent = specialistBaseConfig.agent // {
+            reasoning_effort = "medium";
             disabled_toolsets = [
               "browser"
               "computer_use"
@@ -1358,8 +1553,6 @@ in
         provider = "opencode-go";
         model = "deepseek-v4.1-flash";
         sandbox = false;
-        schedule = "hourly";
-        schedulePrompt = "Check systemd failed units, disk usage on / and /persistent, and local self-hosted service health. Reply with NO_REPLY if everything is healthy; otherwise report failures concisely.";
         plugins = [
           museEmberFixPlugin
           kanbanAssigneeGuardPlugin
@@ -1464,7 +1657,10 @@ in
           - Push only your own `wt/<task-id>` branch. Never push `main`.
           - If a finding turns out to be wrong, say so in a card comment and change nothing for it
             rather than inventing a fix to look productive.
-          - Finish with a short result: what changed, what you ran, what it proved.
+          - Always close with structured proof-of-work in `kanban_complete` (or
+            `kanban_request_review` when human review is required before merge):
+            pass a concise `summary` plus `metadata` containing `changed_files`,
+            `commands_run` (with exit status), `commit`, `branch`, and `pr` if opened.
         '';
       };
 
@@ -1545,7 +1741,10 @@ in
         ]
         ++ botScreenPackages
       )
-      ++ lib.optionals isDesktop [ skillsBackup ]
+      ++ lib.optionals isDesktop [
+        skillsBackup
+        stewardHealthCheck
+      ]
       # The ephemeral server has no writable checkout to bootstrap, so ship the
       # packaged build itself (also what `hermesBin` points at there).
       ++ lib.optionals isServer [ hermesPkg ];
@@ -1586,8 +1785,11 @@ in
           ${lib.concatMapStringsSep "\n" (plugin: ''
             run ${pkgs.coreutils}/bin/ln -sfn ${lib.escapeShellArg "${plugin}"} ${lib.escapeShellArg "${hermesHome}/plugins/nix-managed-${lib.getName plugin}"}
           '') declarativePlugins}
+          # Copy (not symlink) cron scripts into ~/.hermes/scripts/ because
+          # Hermes cron resolves paths and rejects symlinks targeting /nix/store.
           ${lib.concatMapStringsSep "\n" (name: ''
-            run ${pkgs.coreutils}/bin/ln -sfn ${lib.escapeShellArg "${./hermes-scripts}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
+            run ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
+            run ${pkgs.coreutils}/bin/install -m 0700 ${lib.escapeShellArg "${./hermes-scripts}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
           '') hermesCronScripts}
         ''
       );

@@ -306,6 +306,7 @@ in
       "hermes-profile-archiver-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
@@ -317,6 +318,7 @@ in
       "hermes-profile-scout-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
           # Optional read-only GitHub PAT for private repo/PR triage (no write/deploy scopes):
@@ -330,6 +332,7 @@ in
       "hermes-profile-steward-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           # Optional scoped alerting / monitoring credentials:
           # STEWARD_ALERT_WEBHOOK=<placeholder:hermes-steward-alert-webhook>
@@ -345,6 +348,7 @@ in
       "hermes-profile-fixer-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
         '';
         owner = "codebam";
@@ -355,6 +359,7 @@ in
       "hermes-profile-watcher-env" = {
         content = ''
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';

@@ -3,7 +3,7 @@
 
 When the merge queue is empty AND no analysis round is in flight:
   1. (re)launch the next analysis round: all 28 areas on the local
-     `viewport` board, pinned DeepSeek (or Ember only if the
+     `viewport` board, pinned DeepSeek (or NanoGPT DeepSeek V4 Flash Latest only if the
      exhaustion flag is set).
   2. Leave the balancer running so findings become fix tasks on the
      same board.
@@ -30,7 +30,7 @@ try:
     EMBER, DEEPSEEK = _mp.EMBER, _mp.DEEPSEEK
     _exhausted = _mp.exhausted_flag
 except Exception:
-    EMBER = ("meta/muse-ember-1.1:free", "openrouter"); DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
+    EMBER = ("deepseek/deepseek-v4-flash-latest", "nano-gpt"); DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
     _exhausted = lambda: False
 
 STATE = os.path.expanduser("~/.hermes/cache/scratch/nightly/cycle.state.json")
@@ -232,7 +232,7 @@ def main():
         state = {"round": round_no, "tip": tip, "launched": True, "created": created,
                  "at": time.strftime("%F %T")}
         json.dump(state, open(STATE, "w"), indent=1)
-        print(f"NEW ROUND {round_no} launched at {tip[:8]}: {created} analysis tasks (Ember default). Fixes will queue via balancer.")
+        print(f"NEW ROUND {round_no} launched at {tip[:8]}: {created} analysis tasks (DeepSeek default). Fixes will queue via balancer.")
     finally:
         try: os.close(fd)
         except OSError: pass

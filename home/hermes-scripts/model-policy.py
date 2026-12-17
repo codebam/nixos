@@ -1,18 +1,20 @@
 """Model policy helpers shared by cron autonomy scripts (imported via
 execfile-style load in balancer/watch, or run standalone for checks).
 
-Policy (user, 2026-12-14): DeepSeek V4.1 Flash (1214) on
-`opencode-go/deepseek-v4.1-flash` is the default for ALL kanban work. Fall
-back to Muse Ember 1.1 (`openrouter/meta/muse-ember-1.1:free`) ONLY when the
-DeepSeek chain is exhausted, detected as a provider quota/rate-limit error on
-a failed card/worker.
+Policy: DeepSeek V4.1 Flash (1214) on `opencode-go/deepseek-v4.1-flash` is the
+default for ALL kanban work. Fall back to NanoGPT DeepSeek V4 Flash Latest
+(`nano-gpt/deepseek/deepseek-v4-flash-latest`) ONLY when the primary opencode-go
+chain is exhausted, detected as a provider quota/rate-limit error on a failed
+card/worker.
 """
 import re, sqlite3, subprocess, os
 
-EMBER = ("meta/muse-ember-1.1:free", "openrouter")
+NANOGPT = ("deepseek/deepseek-v4-flash-latest", "nano-gpt")
 DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
 PRIMARY = DEEPSEEK
-FALLBACK = EMBER
+FALLBACK = NANOGPT
+# Legacy alias kept so older scripts importing EMBER still resolve cleanly.
+EMBER = FALLBACK
 FLAG = os.path.expanduser("~/.hermes/cache/scratch/model-fallback.state")
 
 QUOTA_RE = re.compile(
@@ -26,7 +28,7 @@ def pin_args(model=None, provider=None):
     return ["--model", m, "--provider", p]
 
 def exhausted_flag():
-    """True if any host has tripped the Ember-exhaustion flag recently.
+    """True if any host has tripped the primary-exhaustion flag recently.
     The flag is global (shared budget); either host tripping flips all."""
     try:
         import time
@@ -38,7 +40,7 @@ def exhausted_flag():
 def trip_flag(reason):
     os.makedirs(os.path.dirname(FLAG), exist_ok=True)
     with open(FLAG, "w") as f:
-        f.write(reason or "ember quota error\n")
+        f.write(reason or "opencode-go quota error\n")
     return True
 
 def clear_flag():
@@ -46,14 +48,14 @@ def clear_flag():
     except OSError: pass
 
 def choose(board_db, default_to_ember=True):
-    """Return (model, provider) for new tasks: Ember only if DeepSeek tripped."""
+    """Return (model, provider) for new tasks: fallback only if primary tripped."""
     if exhausted_flag():
         return FALLBACK
     return PRIMARY
 
 def hard_failure_scan(db_path, since_minutes=65):
     """Count hard failures (gave_up / spawn_failed / repeated crashes)
-    on Ember-pinned work in the window. Returns (count, snippet)."""
+    on primary-pinned work in the window. Returns (count, snippet)."""
     try:
         c = sqlite3.connect(db_path); c.row_factory = sqlite3.Row
     except Exception:
