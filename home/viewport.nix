@@ -314,8 +314,10 @@ in
       # clock, mode); an object is a widget, as bar_widgets used to take. The
       # layout: volume far left, then the Pickering weather, network, the root
       # disk with the /games watcher right after it, and the rest of the modules.
-      # "panel" is the live OLED mean-drive reading of the wallpaper; desktop only,
-      # since the deck's LCD has no burn-in to watch.
+      # The live OLED mean-drive "panel" widget is deliberately left out of the
+      # bar: it rasterises every output's wallpaper on a 5s timer
+      # (PANEL_WIDGET_INTERVAL in data/shell/panel.js), which stalls the shell's
+      # main thread and visibly freezes animated wallpapers like oled-snake.
       bar_items = [
         { type = "volume"; }
         { type = "mic"; }
@@ -333,7 +335,6 @@ in
         "load"
         "memory"
       ]
-      ++ lib.optional (!isDeck) "panel"
       ++ [
         "mode"
         "clock"
