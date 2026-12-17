@@ -321,15 +321,6 @@ in
 
   programs.voxtype.package = (import ../home/voxtype-package.nix { inherit pkgs inputs; }).vulkan;
 
-  # Discord Phoenix (native client) with Sunbird for plugin support.
-  programs.nixcord = {
-    enable = true;
-    discord.phoenix = {
-      enable = true;
-      clientMod = "sunbird";
-    };
-  };
-
   home = {
     # android-studio is not here: it is 3.5 GB plus a 470 MB JDK 17 that
     # nothing else in this closure wants, for a tool used a few times a year.
@@ -493,6 +484,15 @@ in
   };
 
   programs = {
+    # Discord Phoenix (native client) with Sunbird for plugin support.
+    nixcord = {
+      enable = true;
+      discord.phoenix = {
+        enable = true;
+        clientMod = "sunbird";
+      };
+    };
+
     git = {
       signing = {
         key = "AC4C7098B78816B359016684028552FAD33B7FFAA6A5235B7068019BAB5DEA1B";
