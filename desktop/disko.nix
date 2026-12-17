@@ -9,18 +9,12 @@
           partitions = {
             esp = {
               type = "EF00";
-              size = "500M";
+              size = "2548M";
               content = {
                 type = "filesystem";
                 format = "vfat";
                 mountpoint = "/boot";
                 mountOptions = [ "umask=0077" ];
-              };
-            };
-            swap = {
-              size = "2G";
-              content = {
-                type = "swap";
               };
             };
             luks = {

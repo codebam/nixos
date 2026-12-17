@@ -119,13 +119,6 @@ in
 
   boot = {
     lanzaboote.package = lzbtWithCachyosEac;
-    # 500 MiB ESP holds Lanzaboote's content-addressed kernel/initrds (main +
-    # noCleanup + the eac specialisation) plus the CachyOS EAC copy outside
-    # lzbt GC. One generation's fresh set is ~210 MB when nixpkgs changes the
-    # kernel/initrd hashes, and lzbt installs before GC, so cap at 2 (booted +
-    # newest) to keep switches from hitting ENOSPC (3 overflowed on the
-    # 27.05.20261213 bump).
-    loader.systemd-boot.configurationLimit = 2;
     supportedFilesystems = [ "btrfs" ];
     # CachyOS rc kernel from chaotic-nyx (its NixOS module, imported in
     # flake.nix, supplies the overlay): desktop/gaming tuning and sched_ext

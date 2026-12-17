@@ -38,8 +38,8 @@
         # No memtest86 entry: lanzaboote's installer does not emit the extra
         # loader entries systemd-boot's does, so setting it here was a no-op.
         # configurationLimit is read by lanzaboote and does apply. 5 fits
-        # comfortably on a 1 GiB ESP with noCleanup; 500 MiB ESP hosts
-        # (desktop, steamdeck) override to 3.
+        # comfortably on a 2.5 GiB or larger ESP with noCleanup; the steamdeck
+        # overrides for its smaller ESP.
         configurationLimit = lib.mkDefault 5;
       };
       timeout = 0;
