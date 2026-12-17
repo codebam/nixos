@@ -624,6 +624,13 @@
           # transcript, which is the part worth having back.
           plugin = continuum;
           extraConfig = ''
+            # continuum's handle_tmux_automatic_start.sh runs on every server
+            # start and, with @continuum-boot unset, executes `systemctl --user
+            # disable tmux.service`. That unlinks the Home Manager unit and
+            # default.target.wants/tmux.service as soon as a server starts.
+            # Declaring 'on' suppresses the disable; the HM unit is already
+            # enabled, so continuum's own enable path is a no-op.
+            set -g @continuum-boot 'on'
             set -g @continuum-restore 'on'
             set -g @continuum-save-interval '10'
           '';

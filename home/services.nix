@@ -115,10 +115,25 @@ in
         ];
         ExecStart = "${pkgs.writeShellScript "tmux-server-start" ''
           sock=$1
+          ${pkgs.coreutils}/bin/mkdir -p -m 0700 "$(${pkgs.coreutils}/bin/dirname "$sock")"
           if ${lib.getExe pkgs.tmux} -S "$sock" has-session -t default 2>/dev/null; then
             exit 0
           fi
-          exec ${lib.getExe pkgs.tmux} -S "$sock" new-session -d -s default
+          err=$(${lib.getExe pkgs.tmux} -S "$sock" new-session -d -s default 2>&1)
+          rc=$?
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          fi
+          # @continuum-restore is on, so continuum's restore hook recreates
+          # the saved `default` session while new-session is still creating
+          # it and the client loses with "duplicate session"; the session
+          # exists either way. Fail only when neither won, so Restart=on-failure
+          # still retries a genuinely broken start.
+          if ${lib.getExe pkgs.tmux} -S "$sock" has-session -t default 2>/dev/null; then
+            exit 0
+          fi
+          [ -z "$err" ] || printf '%s\n' "$err" >&2
+          exit "$rc"
         ''} /run/user/%U/tmux-%U/default";
         Restart = "on-failure";
       };
