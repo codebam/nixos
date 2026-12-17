@@ -375,6 +375,7 @@
                   ./home/agents.nix
                   ./home/hermes.nix
                   ./home/rewrite.nix
+                  ./home/gcp-cloud-build.nix
                   ./home/sweep-targets.nix
                   ./home/merge-train.nix
                 ];
