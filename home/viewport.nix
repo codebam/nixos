@@ -515,33 +515,40 @@ in
         "XF86PowerOff" = "exec systemctl suspend";
       };
     }
-    # The OLED desk draws its background with an animated gradient extension
-    # (wallpapers/oled/gradient.js) instead of a still. It renders in the shell,
-    # so it works under the Vulkan renderer with no GLSL; it is dark within the
-    # burn-in budgets in wallpapers/oled/README.md (mean drive ~1.4%, nothing over
-    # half drive, peak ~0.5) and its glows drift on incommensurate periods so the
-    # light keeps moving rather than looping back into the same pixels. The stylix
-    # picture above stays as the fallback: clearing wallpaper_extension returns to
-    # it. Desktop only — the deck's LCD has no burn-in to manage.
+    # The OLED desk draws its background with an animated extension: the
+    # hollow-ring pixel snake (wallpapers/oled/snake.js), which roams the output
+    # and bounces off the edges, with the drifting gradient
+    # (wallpapers/oled/gradient.js) kept registered as the fallback. Extensions
+    # render in the shell, so they work under the Vulkan renderer with no GLSL;
+    # both stay dark within the burn-in budgets in wallpapers/oled/README.md.
+    # The stylix picture above stays as the final fallback: clearing
+    # wallpaper_extension returns to it. Desktop only — the deck's LCD has no
+    # burn-in to manage.
     // lib.optionalAttrs (!isDeck) {
       wallpaper_extensions = {
         oled-gradient = "wallpapers/oled-gradient.js";
+        oled-snake = "wallpapers/oled-snake.js";
       };
-      wallpaper_extension = "oled-gradient";
+      wallpaper_extension = "oled-snake";
       wallpaper_options = {
         palette = "dragon";
-        intensity = 1.0;
         speed = 1.0;
-        dither = 1;
+        length = 24;
+        cell = 14;
+        intensity = 1.0;
       };
       # Sample the applied extension against the panel-drive budgets and log any
-      # frame that blows them (the gradient above passes at every moment of its
-      # drift). "warn" keeps it up; "refuse" would take a bad wallpaper down.
+      # frame that blows them (the snake stays inside them; so does the gradient
+      # fallback). "warn" keeps it up; "refuse" would take a bad wallpaper down.
       wallpaper_oled_guard = "warn";
     }
   );
 
-  # The gradient script itself, beside the config so the relative path above
-  # resolves to it. Authored with the rest of the OLED art in wallpapers/oled/.
-  xdg.configFile."viewport/wallpapers/oled-gradient.js".source = ../wallpapers/oled/gradient.js;
+  # The extension scripts themselves, beside the config so the relative paths
+  # above resolve to them. Authored with the rest of the OLED art in
+  # wallpapers/oled/.
+  xdg.configFile = {
+    "viewport/wallpapers/oled-gradient.js".source = ../wallpapers/oled/gradient.js;
+    "viewport/wallpapers/oled-snake.js".source = ../wallpapers/oled/snake.js;
+  };
 }
