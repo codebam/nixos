@@ -226,6 +226,8 @@ _: {
             ".config/discord"
             ".config/discordcanary"
             ".config/discordptb"
+            # Discord Phoenix native client profile + Sunbird settings.
+            ".local/share/discord-phoenix"
             ".config/polariumcode"
             ".local/share/TelegramDesktop"
             ".local/share/zoxide"

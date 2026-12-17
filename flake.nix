@@ -82,6 +82,11 @@
       url = "github:peteonrails/voxtype/v1.3.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Discord Phoenix + Sunbird, configured through the Home Manager module.
+    nixcord = {
+      url = "github:4evy/nixcord";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -172,6 +177,7 @@
                 sharedModules = [
                   inputs.sops-nix.homeManagerModules.sops
                   inputs.voxtype.homeManagerModules.default
+                  inputs.nixcord.homeModules.nixcord
                 ];
               };
             }

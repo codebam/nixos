@@ -321,6 +321,15 @@ in
 
   programs.voxtype.package = (import ../home/voxtype-package.nix { inherit pkgs inputs; }).vulkan;
 
+  # Discord Phoenix (native client) with Sunbird for plugin support.
+  programs.nixcord = {
+    enable = true;
+    discord.phoenix = {
+      enable = true;
+      clientMod = "sunbird";
+    };
+  };
+
   home = {
     # android-studio is not here: it is 3.5 GB plus a 470 MB JDK 17 that
     # nothing else in this closure wants, for a tool used a few times a year.
@@ -332,7 +341,6 @@ in
       # to use it.
       # Launches the vendor AppImage kept at ~/Downloads (pkgs/polariumcode).
       polariumcode
-      discord-canary
       # Provisioning for the ephemeral Hetzner nixos-server
       # (docs/hetzner-ephemeral-server.md): the wrapper above, not plain
       # pkgs.hcloud, so the API token comes from sops.
