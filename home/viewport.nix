@@ -532,6 +532,7 @@ in
       wallpaper_extension = "oled-snake";
       wallpaper_options = {
         palette = "dragon";
+        snakes = 10;
         speed = 1.0;
         length = 24;
         cell = 14;

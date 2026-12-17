@@ -13,6 +13,7 @@
  *     "wallpaper_extension": "oled-snake",
  *     "wallpaper_options": {
  *       "palette": "dragon",
+ *       "snakes": 1,
  *       "speed": 1,
  *       "length": 24,
  *       "cell": 14,
@@ -31,6 +32,7 @@
  *
  * Options (declared in `options:` for the settings panel):
  *   palette   "dragon" (default), "orchid", "ice", "ember", "mono"
+ *   snakes    number of snakes roaming this output, 1..12 (default 1)
  *   speed     motion speed multiplier, 0.1..4 (default 1)
  *   length    total snake cells including the head, 6..48 (default 24)
  *   cell      grid cell in px, 6..28 (default 14)
@@ -88,22 +90,32 @@
  *     neck rings is 1,520 / 589,824 = 0.26% of the sample (under drive50's
  *     0.8%).
  *
+ * Multiple snakes: every snake has its own position, direction, PRNG and turn
+ * schedule, with the shared options above. They render into the same wrap and
+ * share the hue drift; lit-pixel counts scale linearly with `snakes`. At the
+ * default 14px cell the maximum 12 snakes is 33,120 lit px (0.40% of 4K);
+ * the half-drive head+neck subset is 12 * 388 = 4,656 px = 0.056% of 4K and
+ * 0.79% of the 1024x576 sample, just under drive50's 0.8%. Larger cells
+ * combined with many snakes can exceed that conservative sample estimate;
+ * the live OLED guard still samples the actual frame and warns.
+ *
  * Motion: the head steps one grid cell at a time in a diagonal direction at
  * constant speed (140 px/s per axis at speed 1), reflects the offending
  * direction component at every screen edge, and takes an occasional 90-degree
  * turn every 6-10 s from a small deterministic PRNG seeded by the output name.
- * Updates are time-based through requestAnimationFrame, capped to ~30 fps;
- * all DOM nodes are created once in apply() and reused (only transform,
- * opacity and one inherited colour change per frame/tick). Work is skipped
- * while the page is hidden. `prefers-reduced-motion: reduce` holds one dimmed
- * (35% opacity) static frame with no rAF loop.
+ * Updates run through requestAnimationFrame at the display refresh rate (rAF
+ * syncs to vblank; there is no fixed fps cap). Grid steps, turns and the hue
+ * refresh are time-based, so motion speed does not depend on refresh rate;
+ * all DOM nodes are created once in apply() and reused, and styles are only
+ * rewritten on frames where a snake steps/turns or the hue refreshes. Work is
+ * skipped while the page is hidden. `prefers-reduced-motion: reduce` holds
+ * one dimmed (35% opacity) static frame with no rAF loop.
  */
 (() => {
   'use strict';
 
   const TRAIL_CELLS = 5;
   const BASE_SPEED_PX = 140;
-  const FRAME_MS = 33;
   const COLOR_REFRESH_SEC = 0.25;
   const REDUCED_DIM = 0.35;
   const MAX_STEPS_PER_FRAME = 16;
@@ -189,47 +201,48 @@
    * flipped before moving so a bounce keeps constant speed (no stall frame).
    * Degenerate viewports (smaller than one cell) clamp at zero and let the
    * direction alternate harmlessly. */
-  function stepGrid(state) {
-    let nx = state.gx + state.dx;
-    let ny = state.gy + state.dy;
+  function stepGrid(state, snake) {
+    let nx = snake.gx + snake.dx;
+    let ny = snake.gy + snake.dy;
     if (nx < 0) {
-      state.dx = 1;
-      nx = state.gx + state.dx;
+      snake.dx = 1;
+      nx = snake.gx + snake.dx;
     } else if (nx > state.maxGx) {
-      state.dx = -1;
-      nx = state.gx + state.dx;
+      snake.dx = -1;
+      nx = snake.gx + snake.dx;
     }
     if (ny < 0) {
-      state.dy = 1;
-      ny = state.gy + state.dy;
+      snake.dy = 1;
+      ny = snake.gy + snake.dy;
     } else if (ny > state.maxGy) {
-      state.dy = -1;
-      ny = state.gy + state.dy;
+      snake.dy = -1;
+      ny = snake.gy + snake.dy;
     }
     if (nx < 0) nx = 0;
     else if (nx > state.maxGx) nx = state.maxGx;
     if (ny < 0) ny = 0;
     else if (ny > state.maxGy) ny = state.maxGy;
-    state.gx = nx;
-    state.gy = ny;
+    snake.gx = nx;
+    snake.gy = ny;
   }
 
-  function advanceHead(state) {
-    stepGrid(state);
-    state.segments.unshift({ x: state.gx, y: state.gy });
+  function advanceHead(state, snake) {
+    stepGrid(state, snake);
+    snake.segments.unshift({ x: snake.gx, y: snake.gy });
     const maxSegments = state.length + TRAIL_CELLS;
-    if (state.segments.length > maxSegments) state.segments.length = maxSegments;
+    if (snake.segments.length > maxSegments) snake.segments.length = maxSegments;
   }
 
-  function seedSegments(state) {
-    state.gx = Math.floor(state.maxGx / 2);
-    state.gy = Math.floor(state.maxGy / 2);
-    state.dx = 1;
-    state.dy = 1;
-    state.segments = [];
+  function seedSegments(state, snake, index, count) {
+    const span = state.maxGx + 1;
+    snake.gx = clamp(Math.floor(span * ((index + 0.5) / count)), 0, state.maxGx);
+    snake.gy = clamp(Math.floor((state.maxGy + 1) * snake.rand()), 0, state.maxGy);
+    snake.dx = index % 2 === 0 ? 1 : -1;
+    snake.dy = snake.rand() < 0.5 ? 1 : -1;
+    snake.segments = [];
     for (let i = 0; i < state.length; i++) {
-      if (i > 0) stepGrid(state);
-      state.segments.unshift({ x: state.gx, y: state.gy });
+      if (i > 0) stepGrid(state, snake);
+      snake.segments.unshift({ x: snake.gx, y: snake.gy });
     }
   }
 
@@ -248,41 +261,44 @@
 
   /* Position every pooled element from the history; the pool never grows or
    * shrinks after apply(). Head and body share the wrap's currentColor (which
-   * drifts hue); only opacity and transforms change per tick. */
+   * drifts hue); only opacity and transforms change per tick. Every snake has
+   * its own pools so multiple snakes move independently. */
   function render(state) {
     const cell = state.cell;
     const gain = state.intensity * (state.reduced ? REDUCED_DIM : 1);
-    const head = state.segments[0];
-    if (head) {
-      setTransform(state.headEl, head.x * cell, head.y * cell);
-      state.headEl.style.opacity = opacityText(gain);
-      const ex = state.dx > 0 ? cell - state.eyeSize - state.eyePad : state.eyePad;
-      const ey = state.dy > 0 ? cell - state.eyeSize - state.eyePad : state.eyePad;
-      setTransform(state.eyeEl, ex, ey);
-    } else {
-      state.headEl.style.opacity = '0';
-    }
-    for (let i = 0; i < state.bodyEls.length; i++) {
-      const el = state.bodyEls[i];
-      const seg = state.segments[i + 1];
-      if (!seg) {
-        el.style.opacity = '0';
-        continue;
+    for (const snake of state.snakes) {
+      const head = snake.segments[0];
+      if (head) {
+        setTransform(snake.headEl, head.x * cell, head.y * cell);
+        snake.headEl.style.opacity = opacityText(gain);
+        const ex = snake.dx > 0 ? cell - snake.eyeSize - snake.eyePad : snake.eyePad;
+        const ey = snake.dy > 0 ? cell - snake.eyeSize - snake.eyePad : snake.eyePad;
+        setTransform(snake.eyeEl, ex, ey);
+      } else {
+        snake.headEl.style.opacity = '0';
       }
-      const offset = state.bodyOffsets[i];
-      setTransform(el, seg.x * cell + offset, seg.y * cell + offset);
-      el.style.opacity = opacityText(state.bodyOpacities[i] * gain);
-    }
-    for (let j = 0; j < state.trailEls.length; j++) {
-      const el = state.trailEls[j];
-      const seg = state.segments[state.length + j];
-      if (!seg) {
-        el.style.opacity = '0';
-        continue;
+      for (let i = 0; i < snake.bodyEls.length; i++) {
+        const el = snake.bodyEls[i];
+        const seg = snake.segments[i + 1];
+        if (!seg) {
+          el.style.opacity = '0';
+          continue;
+        }
+        const offset = snake.bodyOffsets[i];
+        setTransform(el, seg.x * cell + offset, seg.y * cell + offset);
+        el.style.opacity = opacityText(snake.bodyOpacities[i] * gain);
       }
-      const offset = state.trailOffsets[j];
-      setTransform(el, seg.x * cell + offset, seg.y * cell + offset);
-      el.style.opacity = opacityText(state.trailOpacities[j] * gain);
+      for (let j = 0; j < snake.trailEls.length; j++) {
+        const el = snake.trailEls[j];
+        const seg = snake.segments[state.length + j];
+        if (!seg) {
+          el.style.opacity = '0';
+          continue;
+        }
+        const offset = snake.trailOffsets[j];
+        setTransform(el, seg.x * cell + offset, seg.y * cell + offset);
+        el.style.opacity = opacityText(snake.trailOpacities[j] * gain);
+      }
     }
   }
 
@@ -317,37 +333,39 @@
       return;
     }
     const delta = now - state.lastFrame;
-    if (!(delta >= FRAME_MS)) {
-      schedule(state);
-      return;
-    }
     state.lastFrame = now;
     const dt = Math.min(Math.max(delta, 0), MAX_FRAME_DELTA_MS) / 1000;
     state.elapsed += dt;
 
-    if (state.elapsed >= state.nextTurnAt) {
-      const clockwise = state.rand() < 0.5;
-      const dx = state.dx;
-      const dy = state.dy;
-      state.dx = clockwise ? -dy : dy;
-      state.dy = clockwise ? dx : -dx;
-      state.nextTurnAt = state.elapsed + 6 + state.rand() * 4;
+    let changed = false;
+    for (const snake of state.snakes) {
+      if (state.elapsed >= snake.nextTurnAt) {
+        const clockwise = snake.rand() < 0.5;
+        const dx = snake.dx;
+        const dy = snake.dy;
+        snake.dx = clockwise ? -dy : dy;
+        snake.dy = clockwise ? dx : -dx;
+        snake.nextTurnAt = state.elapsed + 6 + snake.rand() * 4;
+        changed = true;
+      }
     }
 
     state.acc += dt;
     let steps = 0;
     while (state.acc >= state.stepInterval && steps < MAX_STEPS_PER_FRAME) {
       state.acc -= state.stepInterval;
-      advanceHead(state);
+      for (const snake of state.snakes) advanceHead(state, snake);
       steps++;
     }
     if (steps >= MAX_STEPS_PER_FRAME) state.acc = 0;
+    if (steps > 0) changed = true;
 
     if (state.elapsed - state.lastColorAt >= COLOR_REFRESH_SEC) {
       state.lastColorAt = state.elapsed;
       applyColor(state);
+      changed = true;
     }
-    render(state);
+    if (changed) render(state);
     schedule(state);
   }
 
@@ -362,16 +380,18 @@
     if (maxGx === state.maxGx && maxGy === state.maxGy) return;
     state.maxGx = maxGx;
     state.maxGy = maxGy;
-    for (const seg of state.segments) {
-      seg.x = clamp(seg.x, 0, maxGx);
-      seg.y = clamp(seg.y, 0, maxGy);
+    for (const snake of state.snakes) {
+      for (const seg of snake.segments) {
+        seg.x = clamp(seg.x, 0, maxGx);
+        seg.y = clamp(seg.y, 0, maxGy);
+      }
+      snake.gx = clamp(snake.gx, 0, maxGx);
+      snake.gy = clamp(snake.gy, 0, maxGy);
+      if (snake.gx === 0 && snake.dx < 0) snake.dx = 1;
+      else if (snake.gx === maxGx && snake.dx > 0) snake.dx = maxGx === 0 ? 1 : -1;
+      if (snake.gy === 0 && snake.dy < 0) snake.dy = 1;
+      else if (snake.gy === maxGy && snake.dy > 0) snake.dy = maxGy === 0 ? 1 : -1;
     }
-    state.gx = clamp(state.gx, 0, maxGx);
-    state.gy = clamp(state.gy, 0, maxGy);
-    if (state.gx === 0 && state.dx < 0) state.dx = 1;
-    else if (state.gx === maxGx && state.dx > 0) state.dx = maxGx === 0 ? 1 : -1;
-    if (state.gy === 0 && state.dy < 0) state.dy = 1;
-    else if (state.gy === maxGy && state.dy > 0) state.dy = maxGy === 0 ? 1 : -1;
     render(state);
   }
 
@@ -446,6 +466,7 @@
     options: [
       { key: 'palette', label: 'Palette', type: 'choice', default: 'dragon',
         choices: ['dragon', 'orchid', 'ice', 'ember', 'mono'] },
+      { key: 'snakes', label: 'Snakes', type: 'number', default: 1, min: 1, max: 12, step: 1 },
       { key: 'speed', label: 'Speed', type: 'number', default: 1, min: 0.1, max: 4, step: 0.1 },
       { key: 'length', label: 'Length (cells)', type: 'number', default: 24, min: 6, max: 48, step: 1 },
       { key: 'cell', label: 'Cell size (px)', type: 'number', default: 14, min: 6, max: 28, step: 1 },
@@ -461,6 +482,7 @@
       const paletteKey = Object.prototype.hasOwnProperty.call(PALETTES, opts.palette)
         ? opts.palette : 'dragon';
       const palette = PALETTES[paletteKey];
+      const snakesCount = Math.round(clamp(finiteOr(opts.snakes, 1), 1, 12));
       const speed = clamp(finiteOr(opts.speed, 1), 0.1, 4);
       const length = Math.round(clamp(finiteOr(opts.length, 24), 6, 48));
       const cell = Math.round(clamp(finiteOr(opts.cell, 14), 6, 28));
@@ -546,84 +568,97 @@
         reduced: false,
         color: '',
         colorPhase: ((hashString(suffix) % 360) * Math.PI) / 180,
-        rand: makeRandom(hashString(suffix) ^ 0x9e3779b9),
-        nextTurnAt: 6,
         stepInterval: cell / (BASE_SPEED_PX * speed),
-        segments: [],
-        bodyEls: [],
-        bodyOffsets: [],
-        bodyOpacities: [],
-        trailEls: [],
-        trailOffsets: [],
-        trailOpacities: [],
+        snakes: [],
       };
-      state.nextTurnAt = 6 + state.rand() * 4;
 
       const viewport = measureViewport(root);
       state.viewportW = viewport.w;
       state.viewportH = viewport.h;
       state.maxGx = Math.max(0, Math.floor((viewport.w - cell) / cell));
       state.maxGy = Math.max(0, Math.floor((viewport.h - cell) / cell));
-      seedSegments(state);
 
       /* Trail cells first (behind everything), then hollow body rings, then
        * the solid head on top. Sizes are baked once; only transforms/opacity
-       * change per tick. */
-      for (let j = 0; j < TRAIL_CELLS; j++) {
-        const u = TRAIL_CELLS <= 1 ? 0 : j / (TRAIL_CELLS - 1);
-        const size = Math.max(2, Math.round(cell * (0.50 - 0.18 * u)));
-        const el = createCell('snake-cell snake-trail', borderPx);
-        el.style.width = `${size}px`;
-        el.style.height = `${size}px`;
-        el.style.zIndex = '0';
-        state.trailEls.push(el);
-        state.trailOffsets.push(Math.round((cell - size) / 2));
-        state.trailOpacities.push(0.18 - 0.14 * u);
-        wrap.appendChild(el);
-      }
-      const bodyCount = length - 1;
-      for (let i = 0; i < bodyCount; i++) {
-        const t = bodyCount <= 1 ? 0 : i / (bodyCount - 1);
-        const size = Math.max(3, Math.round(cell * (0.90 - 0.35 * t)));
-        const el = createCell('snake-cell', borderPx);
-        el.style.width = `${size}px`;
-        el.style.height = `${size}px`;
-        el.style.zIndex = '1';
-        state.bodyEls.push(el);
-        state.bodyOffsets.push(Math.round((cell - size) / 2));
-        state.bodyOpacities.push(0.95 - 0.70 * t);
-        wrap.appendChild(el);
-      }
-
+       * change per tick. Each snake gets its own DOM pool and movement state. */
       const eyeSize = Math.max(2, Math.min(3, Math.round(cell * 0.18)));
-      const headEl = document.createElement('div');
-      headEl.className = 'snake-head';
-      headEl.style.position = 'absolute';
-      headEl.style.left = '0';
-      headEl.style.top = '0';
-      headEl.style.boxSizing = 'border-box';
-      headEl.style.backgroundColor = 'currentColor';
-      headEl.style.width = `${cell}px`;
-      headEl.style.height = `${cell}px`;
-      headEl.style.overflow = 'hidden';
-      headEl.style.willChange = 'transform, opacity';
-      headEl.style.zIndex = '2';
-      const eyeEl = document.createElement('div');
-      eyeEl.className = 'snake-eye';
-      eyeEl.style.position = 'absolute';
-      eyeEl.style.left = '0';
-      eyeEl.style.top = '0';
-      eyeEl.style.width = `${eyeSize}px`;
-      eyeEl.style.height = `${eyeSize}px`;
-      eyeEl.style.backgroundColor = '#000';
-      eyeEl.style.willChange = 'transform';
-      headEl.appendChild(eyeEl);
-      wrap.appendChild(headEl);
+      const eyePad = Math.max(2, Math.round(cell * 0.14));
+      const bodyCount = Math.max(1, length - 1);
+      for (let index = 0; index < snakesCount; index++) {
+        const snake = {
+          gx: 0,
+          gy: 0,
+          dx: 1,
+          dy: 1,
+          segments: [],
+          bodyEls: [],
+          bodyOffsets: [],
+          bodyOpacities: [],
+          trailEls: [],
+          trailOffsets: [],
+          trailOpacities: [],
+          headEl: null,
+          eyeEl: null,
+          eyeSize,
+          eyePad,
+          rand: makeRandom((hashString(`${suffix}:${index}`) ^ 0x9e3779b9) >>> 0),
+          nextTurnAt: 6,
+        };
+        snake.nextTurnAt = 6 + snake.rand() * 4;
+        seedSegments(state, snake, index, snakesCount);
 
-      state.headEl = headEl;
-      state.eyeEl = eyeEl;
-      state.eyeSize = eyeSize;
-      state.eyePad = Math.max(2, Math.round(cell * 0.14));
+        for (let j = 0; j < TRAIL_CELLS; j++) {
+          const u = TRAIL_CELLS <= 1 ? 0 : j / (TRAIL_CELLS - 1);
+          const size = Math.max(2, Math.round(cell * (0.50 - 0.18 * u)));
+          const el = createCell('snake-cell snake-trail', borderPx);
+          el.style.width = `${size}px`;
+          el.style.height = `${size}px`;
+          el.style.zIndex = '0';
+          snake.trailEls.push(el);
+          snake.trailOffsets.push(Math.round((cell - size) / 2));
+          snake.trailOpacities.push(0.18 - 0.14 * u);
+          wrap.appendChild(el);
+        }
+        for (let i = 0; i < bodyCount; i++) {
+          const t = bodyCount <= 1 ? 0 : i / (bodyCount - 1);
+          const size = Math.max(3, Math.round(cell * (0.90 - 0.35 * t)));
+          const el = createCell('snake-cell', borderPx);
+          el.style.width = `${size}px`;
+          el.style.height = `${size}px`;
+          el.style.zIndex = '1';
+          snake.bodyEls.push(el);
+          snake.bodyOffsets.push(Math.round((cell - size) / 2));
+          snake.bodyOpacities.push(0.95 - 0.70 * t);
+          wrap.appendChild(el);
+        }
+
+        const headEl = document.createElement('div');
+        headEl.className = 'snake-head';
+        headEl.style.position = 'absolute';
+        headEl.style.left = '0';
+        headEl.style.top = '0';
+        headEl.style.boxSizing = 'border-box';
+        headEl.style.backgroundColor = 'currentColor';
+        headEl.style.width = `${cell}px`;
+        headEl.style.height = `${cell}px`;
+        headEl.style.overflow = 'hidden';
+        headEl.style.willChange = 'transform, opacity';
+        headEl.style.zIndex = '2';
+        const eyeEl = document.createElement('div');
+        eyeEl.className = 'snake-eye';
+        eyeEl.style.position = 'absolute';
+        eyeEl.style.left = '0';
+        eyeEl.style.top = '0';
+        eyeEl.style.width = `${eyeSize}px`;
+        eyeEl.style.height = `${eyeSize}px`;
+        eyeEl.style.backgroundColor = '#000';
+        eyeEl.style.willChange = 'transform';
+        headEl.appendChild(eyeEl);
+        wrap.appendChild(headEl);
+        snake.headEl = headEl;
+        snake.eyeEl = eyeEl;
+        state.snakes.push(snake);
+      }
 
       state.reduceQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
