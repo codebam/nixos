@@ -700,6 +700,24 @@ in
               }
             ];
           };
+          # FiiO BTR15 (UAC 2.0, XMOS XU316) supports up to 384 kHz / 32-bit PCM
+          # (Altset 1: S32_LE). Pin both format and rate so WirePlumber never
+          # falls back to Altset 2 (S16_LE); regex matches EQ and non-EQ modes.
+          "10-fiio-btr15" = {
+            "monitor.alsa.rules" = [
+              {
+                matches = [
+                  { "node.name" = "~alsa_output\\.usb-.*FIIO_BTR15.*"; }
+                ];
+                actions = {
+                  update-props = {
+                    "audio.format" = "S32LE";
+                    "audio.rate" = 384000;
+                  };
+                };
+              }
+            ];
+          };
           # Never restore a previously-dragged target for private music streams:
           # restarting YouTube Music must always land back on private_music
           # (off-stream), even if it was moved once in pwvucontrol.
@@ -764,6 +782,9 @@ in
                   "media.name" = "DeepFilterNet AI Noise Canceling";
                   "filter.smart" = true;
                   "filter.smart.name" = "deep_filter_chain";
+                  # DeepFilterNet LADSPA only runs at 48 kHz; pin explicitly so
+                  # the 384 kHz playback default.clock.rate does not override it.
+                  "audio.rate" = 48000;
 
                   "filter.graph" = {
                     nodes = [
@@ -914,11 +935,13 @@ in
               })
             ];
           };
+          # 2048 @ 384 kHz = 5.33 ms (same latency as 256 @ 48 kHz; PipeWire
+          # scales quantum proportionally for 48 kHz devices like the Shure MV6).
           "92-low-latency" = {
             "context.properties" = {
-              "default.clock.quantum" = 256;
+              "default.clock.quantum" = 2048;
               "default.clock.min-quantum" = 256;
-              "default.clock.max-quantum" = 512;
+              "default.clock.max-quantum" = 4096;
             };
           };
           "10-high-sample-rates" = {
@@ -928,8 +951,12 @@ in
                 48000
                 88200
                 96000
+                176400
+                192000
+                352800
+                384000
               ];
-              "default.clock.rate" = 48000;
+              "default.clock.rate" = 384000;
             };
           };
         };
