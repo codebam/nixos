@@ -249,7 +249,7 @@ escalate() {  # $1=branch $2=reason
   # autonomy-watch): automated escalation cards always use DeepSeek API
   # (never coding-agent subscription accounts), falling back to NanoGPT
   # DeepSeek when opencode-go is rate-limited.
-  local em_model=deepseek-v4.1-flash em_provider=opencode-go
+  local em_model=deepseek-chat em_provider=deepseek
   local flag="$HOME/.hermes/cache/scratch/model-fallback.state"
   if [ -f "$flag" ] && [ $(( $(date +%s) - $(stat -c %Y "$flag") )) -lt 21600 ]; then
     em_model=deepseek/deepseek-v4-flash-latest

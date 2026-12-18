@@ -1338,6 +1338,13 @@ in
           # Share the curated NanoGPT catalog declared in home/agents.nix so
           # specialist workers can fail over automatically when opencode-go
           # rate-limits or overloads.
+          deepseek = {
+            name = "DeepSeek";
+            api = "https://api.deepseek.com/v1";
+            key_env = "DEEPSEEK_API_KEY";
+            transport = "chat_completions";
+            discover_models = true;
+          };
           "nano-gpt" = config.services.hermes.settings.providers."nano-gpt";
         };
         fallback_providers = [

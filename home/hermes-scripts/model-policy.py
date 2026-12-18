@@ -10,7 +10,7 @@ card/worker.
 import re, sqlite3, subprocess, os
 
 NANOGPT = ("deepseek/deepseek-v4-flash-latest", "nano-gpt")
-DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
+DEEPSEEK = ("deepseek-chat", "deepseek")
 PRIMARY = DEEPSEEK
 FALLBACK = NANOGPT
 # Legacy alias kept so older scripts importing EMBER still resolve cleanly.

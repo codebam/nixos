@@ -148,6 +148,7 @@ in
       # secrets never enter /nix/store.
       "hermes-profile-archiver-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -160,6 +161,7 @@ in
 
       "hermes-profile-scout-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -174,6 +176,7 @@ in
 
       "hermes-profile-steward-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -190,6 +193,7 @@ in
       # borrowing steward's read-only watcher env.
       "hermes-profile-fixer-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -201,6 +205,7 @@ in
 
       "hermes-profile-watcher-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}

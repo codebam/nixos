@@ -17,5 +17,5 @@ it, so work lands only if the branch itself reaches origin.
 ## Follow-up Kanban cards (required)
 
 If you create any follow-up Kanban card via `kanban_create`, ALWAYS pin
-`provider="opencode-go"` and `model="deepseek-v4.1-flash"` (never omit them
+`provider="deepseek"` and `model="deepseek-chat"` (never omit them
 and never route automated cards onto coding-agent subscription accounts).
