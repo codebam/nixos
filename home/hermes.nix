@@ -114,6 +114,7 @@ let
     "kanban-survival.py"
   ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
+  obsidianMcp = import ./obsidian-mcp.nix { inherit config pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
   viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
   xerj = import ./xerj.nix { inherit lib pkgs; };
@@ -122,6 +123,7 @@ let
   followThrough = import ./follow-through.nix;
 
   xerjGuidance = "\n\n" + xerj.guidanceMcp;
+  obsidianGuidance = lib.optionalString isDesktop ("\n\n" + obsidianMcp.guidance);
   viewportGuidance = lib.optionalString isDesktop ("\n\n" + viewportMcp.guidance);
 
   # Applied to every agent turn, kanban workers included: narrow test runs
@@ -182,6 +184,7 @@ let
     + cfCli.guidance
     + commitTrailer.guidance
     + xerjGuidance
+    + obsidianGuidance
     + viewportGuidance
     + "\n\n"
     + workerPolicy
@@ -604,7 +607,7 @@ let
       - `fixer`: code edits inside a git worktree, narrow test gates, pushes `wt/<id>`.
       - `steward`: read-only infrastructure/service health inspection and ops plans.
       - `scout`: read-only repo/PR/feed triage and research.
-      - `archiver`: sandboxed URL/note ingestion into `~/Documents/notes/inbox.md`.
+      - `archiver`: sandboxed URL/note ingestion into `~/Documents/notes/Intake/`.
       - `watcher`: sandboxed browser/computer-use QA for web targets without APIs.
       - `sandbox`: bubblewrap-confined exploratory runs (no personal MCP access).
     - Every Kanban card body must include three concrete sections so workers
@@ -787,6 +790,10 @@ in
         };
       }
       // lib.optionalAttrs isDesktop {
+        ${obsidianMcp.name} = {
+          command = builtins.head obsidianMcp.argv;
+          args = builtins.tail obsidianMcp.argv;
+        };
         ${viewportMcp.name} = {
           command = builtins.head viewportMcp.argv;
           args = builtins.tail viewportMcp.argv;
@@ -1378,9 +1385,20 @@ in
           "research/blocked-page-recovery"
           "research/grounded-citations"
         ];
+        cronScripts = [ ./hermes-scripts/vault-intake-pending.py ];
         envFile = osConfig.sops.templates."hermes-profile-archiver-env".path;
         config = specialistBaseConfig // {
           web = webSearchConfig;
+          # The `file` toolset cannot move/delete notes, so the scheduled
+          # intake run needs the obsidian MCP (move raw captures into
+          # Intake/Processed/). It only reaches the vault dir the archiver
+          # already has bind-mounted writable.
+          mcp_servers = {
+            ${obsidianMcp.name} = {
+              command = builtins.head obsidianMcp.argv;
+              args = builtins.tail obsidianMcp.argv;
+            };
+          };
           platform_toolsets = {
             cli = [
               "web"
@@ -1403,16 +1421,25 @@ in
           };
         };
         soul = ''
-          You are `archiver`, a zero-preamble URL and note ingestion specialist.
+          You are `archiver`, a zero-preamble URL/note capture and vault-intake specialist.
 
           Execution rules:
           - Execute tool calls immediately without narration or commentary.
-          - When given a URL or text note:
-            1. Fetch the URL with `web_extract` (or `web_search` if needed).
-            2. Produce a concise summary (3-5 bullets max) and 2-5 lowercase `#tags`.
-            3. Append a dated Markdown entry to `${notesDir}/inbox.md` (creating it if absent) using `patch` or `write_file`.
-            4. Reply with a single one-liner: `Archived: <title> -> ${notesDir}/inbox.md [#tag1 #tag2]`.
-          - Never add preamble, follow-up offers, or prose outside that one-liner.
+          - Never add preamble, follow-up offers, or prose outside the required reply.
+
+          Capture (URL or text note):
+          1. Fetch the URL with `web_extract` (or `web_search` if needed).
+          2. Produce a concise summary in 3-5 bullets with 2-5 lowercase `#tags`.
+          3. Create a NEW dated file `${notesDir}/Intake/YYYY-MM-DD-HHMM-<slug>.md` (vault-relative `Intake/YYYY-MM-DD-HHMM-<slug>.md`; create `Intake/` with `obsidian_create_directory` if absent) using the `obsidian` MCP note-creation tool when available (`obsidian_create_note`), falling back to `write_file`. Include YAML frontmatter `title`, `created` (`YYYY-MM-DD`), `source` (URL or `note`), and `tags`, then the summary/key points.
+          4. Never append to a shared inbox file and never overwrite an existing Intake file.
+          5. Reply exactly one line: `Archived: <title> -> Intake/<filename> [#tag1 #tag2]`.
+
+          Scheduled intake (prompt asks to process the Intake queue):
+          - Follow the prompt's instructions. Pending files are direct children of `${notesDir}/Intake/`; skip `README.md`, hidden files, and subdirectories such as `Processed/`.
+          - Curate each pending capture into `Notes/`, `Projects/`, or `Journal/` using the `obsidian` MCP tools (`obsidian_create_note`, `obsidian_edit_note`, `obsidian_add_tags`).
+          - Move the raw capture into `Intake/Processed/` with `obsidian_move_note`. If the MCP move fails, read and copy the raw file into `Processed/` with file tools and report the failure in the reply.
+          - Never edit the README.md section guides.
+          - Reply one concise line per processed item, or exactly `NO_REPLY` when nothing is pending.
         '';
       };
 

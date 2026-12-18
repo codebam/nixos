@@ -87,6 +87,12 @@ let
           description = "Base directory used to resolve relative entries in `skills`.";
         };
 
+        cronScripts = mkOption {
+          type = types.listOf types.path;
+          default = [ ];
+          description = "Script files installed executable into ~/.hermes/profiles/<name>/scripts/ for profile cron jobs and --monitor-script.";
+        };
+
         plugins = mkOption {
           type = types.listOf types.package;
           default = [ ];
@@ -359,8 +365,9 @@ let
         ''}
 
         # Preserve mutable runtime state dirs (sessions, logs, memories,
-        # workspace, cron, cache, state.db) while recreating declarative files.
-        mkdir -p "$pdir"/{sessions,logs,memories,skills,plugins,workspace,cron,cache}
+        # workspace, cron, cache, state.db, scripts) while recreating
+        # declarative files.
+        mkdir -p "$pdir"/{sessions,logs,memories,skills,plugins,workspace,cron,cache,scripts}
         chmod 700 "$pdir"
 
         install -m 0600 ${lib.escapeShellArg "${configFile}"} "$pdir/config.yaml"
@@ -419,6 +426,12 @@ let
             echo "hermes-profile-${name}: skipping missing skill '$src'" >&2
           fi
         '') p.skills}
+
+        # Profile cron scripts: copy (not symlink) so Hermes cron/monitor
+        # paths never point into the read-only Nix store.
+        ${lib.concatMapStringsSep "\n" (script: ''
+          install -m 0700 ${lib.escapeShellArg (toString script)} "$pdir/scripts/${baseNameOf (toString script)}"
+        '') p.cronScripts}
       '';
     };
 

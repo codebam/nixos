@@ -54,6 +54,9 @@ The record lives in Cloudflare, not in git; this runbook is the change log:
 | `/var/lib/couchdb` preservation | `desktop/configuration/preservation.nix` |
 | vault autoindex watcher `xerj-autoindex-notes.service` | `home/agents.nix` (desktop-only) |
 | XERJ memory-layer guidance | `home/xerj.nix` |
+| Obsidian MCP package and shared launcher/guidance | `pkgs/obsidian-mcp.nix`, `home/obsidian-mcp.nix` |
+| Obsidian MCP registrations (desktop harnesses + default Hermes profile) | `home/agents.nix`, `home/hermes.nix` |
+| archiver Intake capture, MCP mount, profile cron-script support | `home/hermes.nix`, `home/hermes-profiles.nix`, `home/hermes-scripts/vault-intake-pending.py` |
 | `OBSIDIAN_VAULT_PATH` | `home/home.nix` |
 | Obsidian desktop app | `desktop/home.nix`, allowlisted in `pkgs/unfree.nix` |
 
@@ -90,8 +93,59 @@ repo.
 
 ## Vault and two-layer memory
 
-- Vault path: `~/Documents/notes` (Hermes `archiver` writes `inbox.md` there;
-  `OBSIDIAN_VAULT_PATH` exports the path in the session).
+Vault path: `~/Documents/notes` (`OBSIDIAN_VAULT_PATH` exports the path in the
+session). The vault sections are:
+
+| section | purpose |
+| --- | --- |
+| `Notes/` | curated user notes |
+| `Intake/` | raw captures awaiting intake (direct `.md`/`.markdown`/`.txt` files; `README.md`, hidden files, and `Processed/` are not pending) |
+| `Projects/` | project notes |
+| `Journal/` | journal entries |
+| `Infrastructure/` | infrastructure notes |
+| `Home.md` | vault index |
+
+### Obsidian MCP server
+
+The `obsidian` MCP server (`obsidian-mcp` 2.0.1, filesystem-native, no running
+Obsidian app required) works directly on the vault at `~/Documents/notes`
+(vault id `notes`). It is mounted on the desktop coding harnesses (Qwen Code,
+Antigravity, dsh, opencode, pi), the default Hermes profile, and the
+sandboxed Hermes `archiver` profile for vault curation. It exposes
+`obsidian_read_note`, `obsidian_create_note`, `obsidian_edit_note`,
+`obsidian_move_note`, `obsidian_delete_note`, `obsidian_search_vault`, and the
+tag/directory tools; `.obsidian/` is reserved and inaccessible, and deleted
+notes go to `.obsidian-mcp/trash`. Use the `obsidian_*` tools for exact
+file/tag operations and backlink-aware moves; use XERJ for semantic/hybrid
+search over the same vault.
+
+### Archiver capture and Intake queue
+
+Hermes `archiver` writes each URL or note capture as a new dated file under
+`~/Documents/notes/Intake/` (`YYYY-MM-DD-HHMM-<slug>.md`) instead of appending
+to a shared `inbox.md`. `home/hermes.nix` gives the archiver the `obsidian`
+MCP server (for `obsidian_create_note`, `obsidian_edit_note`, `obsidian_add_tags`
+and `obsidian_move_note`) and installs
+`home/hermes-scripts/vault-intake-pending.py` into the profile's `scripts/`
+directory via `cronScripts` (`home/hermes-profiles.nix`).
+
+The `obsidian-intake` cron job is **runtime state**, not declarative; the
+manager creates it after the switch with:
+
+```sh
+hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
+  --name obsidian-intake --monitor-script vault-intake-pending.py \
+  --deliver local --workdir /home/codebam/Documents/notes
+```
+
+The monitor prints `pending: none` when no direct pending capture exists
+(skipping `README.md`, hidden files, subdirectories such as `Processed/`, and
+non `.md`/`.markdown`/`.txt` files), otherwise one sorted
+`<filename> <first16 of sha256(file bytes)>` line per pending file. Behavior:
+no pending → `NO_REPLY`; otherwise curate pending items into
+`Notes/`/`Projects/`/`Journal/`, move the raw captures into
+`Intake/Processed/`, and never edit the section `README.md` guides.
+
 - XERJ indexes the vault under prefix `notes` via
   `xerj-autoindex-notes.service`:
   `xerj autoindex ~/Documents/notes --prefix notes --watch --no-graph --state-dir ~/.local/share/xerj/autoindex/notes`.

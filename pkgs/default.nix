@@ -65,6 +65,11 @@ rec {
   # zvec-grep the derivation vendors the upstream tag's package-lock.json.
   google-calendar-mcp = pkgs.callPackage ./google-calendar-mcp.nix { };
 
+  # Filesystem-native Obsidian MCP server (v2.0.1): the stdio server behind
+  # the desktop agents' `obsidian` tools, built from the upstream tag with its
+  # lockfile. See home/obsidian-mcp.nix.
+  obsidian-mcp = pkgs.callPackage ./obsidian-mcp.nix { };
+
   # Cloudflare's agentic CLI (npm `cf`, open beta): every Cloudflare API
   # operation plus Workers projects. The registry tarball ships no lockfile
   # and unpublishable devDependencies, so the derivation vendors a production

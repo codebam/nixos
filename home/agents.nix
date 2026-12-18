@@ -1321,10 +1321,11 @@ let
     # in the v0.28.3 tree).
     outboundCorrelation.allowDynamicHeaderValues = true;
 
-    # The four MCP servers opencode and pi register, plus the email bridge,
-    # Google Calendar and Viewport computer use that opencode and dsh also
-    # mount, in Qwen Code's MCPServerConfig shape: stdio keeps `command` and `args` apart,
-    # `timeout` is the tool-call timeout in ms, and streamable HTTP is
+    # The MCP servers shared across the harnesses in Qwen Code's
+    # MCPServerConfig shape: XERJ, ripwire, Playwright, the email bridge,
+    # Google Calendar, Viewport computer use (non-headless hosts), and the
+    # desktop-only Obsidian vault server. stdio keeps `command` and `args`
+    # apart, `timeout` is the tool-call timeout in ms, and streamable HTTP is
     # `httpUrl` (`url` would select SSE). User-scope servers connect without
     # the approval gate that project-level servers (.qwen/settings.json,
     # .mcp.json) get.
@@ -1390,6 +1391,16 @@ let
         command = builtins.head viewportMcp.argv;
         args = builtins.tail viewportMcp.argv;
         timeout = viewportMcp.timeoutMs;
+      };
+    }
+    // lib.optionalAttrs (osConfig.networking.hostName == "nixos-desktop") {
+      # Obsidian vault (home/obsidian-mcp.nix): desktop-only because the vault
+      # at ~/Documents/notes exists only on nixos-desktop. Filesystem-native,
+      # so no running Obsidian app is required.
+      ${obsidianMcp.name} = {
+        command = builtins.head obsidianMcp.argv;
+        args = builtins.tail obsidianMcp.argv;
+        timeout = 60000;
       };
     };
   }
@@ -2346,6 +2357,12 @@ let
   # and agent-memory.
   xerjMcp = import ./xerj.nix { inherit lib pkgs; };
 
+  # Obsidian vault MCP (home/obsidian-mcp.nix): filesystem-native server over
+  # ~/Documents/notes (vault id `notes`), mounted only where the vault exists
+  # (nixos-desktop). One definition shared by the qwen, agy, dsh, opencode and
+  # pi registrations and their standing guidance below.
+  obsidianMcp = import ./obsidian-mcp.nix { inherit config pkgs; };
+
   # Microsoft's Playwright MCP server, declared once and rendered in each
   # host's shape next to xerj/ripwire. pkgs/playwright-mcp.nix
   # rebuilds the nixpkgs package against a Chromium + chromium-headless-shell
@@ -3103,6 +3120,16 @@ let
           # five-minute server budget.
           timeoutSeconds = viewportMcp.timeoutMs / 1000;
         };
+      }
+      // lib.optionalAttrs isDesktop {
+        # Obsidian vault (home/obsidian-mcp.nix): desktop-only; filesystem
+        # native, so no running Obsidian app is required. Timeouts are in
+        # seconds in agy's config shape.
+        ${obsidianMcp.name} = {
+          command = builtins.head obsidianMcp.argv;
+          args = builtins.tail obsidianMcp.argv;
+          timeoutSeconds = 60;
+        };
       };
     }
   );
@@ -3500,6 +3527,11 @@ in
 
         ${xerjMcp.guidanceMcp}
         <!-- XERJ_END -->
+        ${lib.optionalString isDesktop ''
+          <!-- OBSIDIAN_MCP_START -->
+          ${obsidianMcp.guidance}
+          <!-- OBSIDIAN_MCP_END -->
+        ''}
         ${lib.optionalString hasViewportMcp ''
           <!-- VIEWPORT_START -->
           ${viewportMcp.guidance}
@@ -3558,6 +3590,11 @@ in
         <!-- XERJ_START -->
         ${xerjMcp.guidanceMcp}
         <!-- XERJ_END -->
+        ${lib.optionalString isDesktop ''
+          <!-- OBSIDIAN_MCP_START -->
+          ${obsidianMcp.guidance}
+          <!-- OBSIDIAN_MCP_END -->
+        ''}
         <!-- RIPWIRE_START -->
         ## ripwire is a CLI first here
 
@@ -3585,9 +3622,10 @@ in
       # and the custom dsh-tui profile.
       #
       # The XERJ server (shared memory, facts, and indexed search), the
-      # Playwright MCP server, the email MCP bridge, and the Google Calendar
-      # MCP server are mounted here; `ripwire` stays CLI-only in the sandbox
-      # rather than mounted as a host-side MCP bridge.
+      # Playwright MCP server, the email MCP bridge, the Google Calendar MCP
+      # server, and (on desktop only) the Obsidian vault MCP server are
+      # mounted here; `ripwire` stays CLI-only in the sandbox rather than
+      # mounted as a host-side MCP bridge.
       #
       # XERJ's MCP bridge runs as the host user against the local `xerj` daemon
       # (`127.0.0.1:9200`), replacing the retired `agent-memory` HTTP bridge
@@ -3669,6 +3707,23 @@ in
                 toolCallTimeoutMs: 180000
                 toolLoading: on-demand
                 catalogDescriptionMaxLength: 80
+        ${lib.optionalString isDesktop (
+          lib.concatStringsSep "\n" [
+            "    # Obsidian vault (home/obsidian-mcp.nix): desktop-only because the"
+            "    # vault exists only on nixos-desktop. Filesystem-native, no"
+            "    # running Obsidian app required."
+            "    - id: mcp-obsidian"
+            "      name: '@deepseek-ai/dsh-mcp-client'"
+            "      config:"
+            "        serverName: ${obsidianMcp.name}"
+            "        transport: stdio"
+            "        command: ${builtins.toJSON (builtins.head obsidianMcp.argv)}"
+            "        args: ${builtins.toJSON (builtins.tail obsidianMcp.argv)}"
+            "        toolCallTimeoutMs: 60000"
+            "        toolLoading: on-demand"
+            "        catalogDescriptionMaxLength: 80"
+          ]
+        )}
       '';
 
     }
@@ -3823,6 +3878,17 @@ in
             command = viewportMcp.argv;
             enabled = true;
             timeout = viewportMcp.timeoutMs;
+          };
+        }
+        // lib.optionalAttrs isDesktop {
+          # Obsidian vault (home/obsidian-mcp.nix): desktop-only because the
+          # vault exists only on nixos-desktop. `command` is the whole argv
+          # here (opencode shape, top-level `mcp`).
+          ${obsidianMcp.name} = {
+            type = "local";
+            command = obsidianMcp.argv;
+            enabled = true;
+            timeout = 60000;
           };
         };
 
@@ -4055,6 +4121,11 @@ in
         <!-- XERJ_START -->
         ${xerjMcp.guidance}
         <!-- XERJ_END -->
+        ${lib.optionalString isDesktop ''
+          <!-- OBSIDIAN_MCP_START -->
+          ${obsidianMcp.guidance}
+          <!-- OBSIDIAN_MCP_END -->
+        ''}
         <!-- RIPWIRE_START -->
         ${ripwireGuidance}
         <!-- RIPWIRE_END -->
@@ -4213,6 +4284,26 @@ in
               "keyboard"
               "type"
               "gui"
+            ];
+          };
+        }
+        // lib.optionalAttrs isDesktop {
+          # Obsidian vault (home/obsidian-mcp.nix): desktop-only because the
+          # vault exists only on nixos-desktop. Reached through the lazy proxy
+          # like the other servers; keywords carry the words a task uses when
+          # reading or curating vault notes.
+          ${obsidianMcp.name} = {
+            command = builtins.head obsidianMcp.argv;
+            args = builtins.tail obsidianMcp.argv;
+            requestTimeoutMs = 60000;
+            searchKeywords."*" = [
+              "obsidian"
+              "vault"
+              "note"
+              "notes"
+              "markdown"
+              "tags"
+              "backlink"
             ];
           };
         };

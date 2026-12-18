@@ -18,6 +18,18 @@ the flake — no imperative rsync of script files.
 | `model-policy.py` | — (imported) | — | — | Shared Ember/DeepSeek policy helpers loaded by the scripts above |
 | `kanban-survival.py` | — (runbook, §7) | — | — | Export/import unfinished `viewport` cards across ephemeral-host teardown (see below) |
 
+## Archiver profile cron script
+
+`vault-intake-pending.py` is **not** a default-profile cron script: it is
+installed by `cronScripts` in `home/hermes-profiles.nix` into
+`~/.hermes/profiles/archiver/scripts/`. It is the `--monitor-script` source for
+the `obsidian-intake` cron in the archiver profile (every 15m, deliver local),
+which the manager creates as runtime state after the switch. It prints
+`pending: none` or one sorted `<filename> <first16 sha256>` line per pending
+capture directly under `~/Documents/notes/Intake/` (skipping `README.md`,
+hidden files, subdirectories such as `Processed/`, and non
+`.md`/`.markdown`/`.txt` files). See `docs/obsidian-livesync.md`.
+
 ## Host rule: desktop owns scheduling + Telegram
 
 `fix-balancer-7030`, `nightly-cycle`, `nightly-merge-watch` and
