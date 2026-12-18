@@ -88,6 +88,14 @@ in
     # session imports into the user manager (sway's own exec line hands it
     # over), so the condition refuses the restart under Viewport too.
     swayidle.Unit.ConditionEnvironment = lib.mkForce "SWAYSOCK";
+    # wl-clip-persist exits 1 while the Wayland socket is momentarily absent
+    # (e.g. when Viewport restarts); the module's 100ms RestartSec plus the
+    # default 5-starts/10s limit turned that into start-limit-hit and left the
+    # service dead until manual start. Keep retrying every 2s instead.
+    wl-clip-persist = {
+      Unit.StartLimitIntervalSec = "0";
+      Service.RestartSec = "2s";
+    };
     # A launcher, not a supervisor: the tmux server is meant to outlive the
     # unit (persistence is the point of tmux), and in practice it already
     # does — the server runs while the unit sits dead. The old unit was

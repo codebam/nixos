@@ -519,4 +519,10 @@ in
   };
 
   systemd.user.services.swayidle.Unit.ConditionEnvironment = lib.mkForce "SWAYSOCK";
+  # Keep wl-clip-persist retrying (2s apart, no start-limit) when the Wayland
+  # socket is briefly absent while the compositor restarts.
+  systemd.user.services.wl-clip-persist = {
+    Unit.StartLimitIntervalSec = "0";
+    Service.RestartSec = "2s";
+  };
 }
