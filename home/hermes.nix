@@ -1120,9 +1120,7 @@ in
     # Every Hermes host runs the Nix-built package from flake.nix (pinned to the
     # stable release tag): no writable checkout, no self-updater, and no
     # bootstrap step that needs network on first boot.
-    hermesBin = lib.mkIf hasHermes (
-      lib.mkForce "${hermesPkg}/bin/hermes"
-    );
+    hermesBin = lib.mkIf hasHermes (lib.mkForce "${hermesPkg}/bin/hermes");
   };
 
   # Declarative NixOS overrides for the Home Manager gateway unit. The unit

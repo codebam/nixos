@@ -343,6 +343,9 @@ in
       youtubeMusic
       privateAudio
       streamAudioCheck
+      # Obsidian desktop app; opens the vault at ~/Documents/notes, synced
+      # across devices via Self-hosted LiveSync at obsidian.codebam.ca.
+      obsidian
     ];
   };
 

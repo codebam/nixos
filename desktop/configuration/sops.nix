@@ -232,6 +232,20 @@ in
         key = "hermes.codebam.ca";
       };
       hermes-webapp-secret = { };
+      # Server admin password for the local CouchDB backing Self-hosted
+      # LiveSync at obsidian.codebam.ca (desktop/configuration/obsidian-livesync.nix).
+      # Rendered into couchdb-admins.ini (owned by couchdb) and the bootstrap's
+      # environment file (root-owned). Root-owned here, never printed.
+      couchdb-admin-password = {
+        mode = "0400";
+      };
+      # Password of the dedicated `livesync` CouchDB user, a member of the
+      # `obsidiannotes` database only. Read by the bootstrap to upsert the user
+      # and by the operator when configuring Obsidian devices:
+      #   sops -d --extract '["livesync-password"]' secrets/secrets.yaml
+      livesync-password = {
+        mode = "0400";
+      };
     }
     # Tailscale OAuth client, mounted on the desktop (the provisioning host)
     # so tailscale-prune-nixos-server (desktop/home.nix) can mint a

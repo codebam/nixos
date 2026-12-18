@@ -4279,6 +4279,40 @@ in
       Install.WantedBy = [ "default.target" ];
     };
 
+    # Autoindex the Obsidian vault into XERJ under prefix `notes`, then stay
+    # resident reindexing local changes (`--watch` requires `--no-graph`).
+    # The state journal goes under preserved `~/.local/share/xerj` because
+    # root is wiped at boot and `~/.xerj` is not preserved. Desktop-only:
+    # only nixos-desktop has the managed vault (`~/Documents/notes`).
+    xerj-autoindex-notes = lib.mkIf isDesktop {
+      Unit = {
+        Description = "XERJ autoindex watcher for the Obsidian vault";
+        After = [ "xerj.service" ];
+        Wants = [ "xerj.service" ];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.home.homeDirectory}/Documents/notes ${config.home.homeDirectory}/.local/share/xerj/autoindex/notes";
+        ExecStart = lib.concatStringsSep " " [
+          (lib.getExe pkgs.xerj)
+          "autoindex"
+          "${config.home.homeDirectory}/Documents/notes"
+          "--prefix"
+          "notes"
+          "--watch"
+          "--no-graph"
+          "--state-dir"
+          "${config.home.homeDirectory}/.local/share/xerj/autoindex/notes"
+        ];
+        Restart = "always";
+        RestartSec = 5;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
     # The retired Qwen Code Telegram channel unit went with the `qwen`
     # package: dsh-im owns the bot token and the long-poll loop now, so this
     # unit had been `lib.mkIf false` for a while and had nothing left to exec.

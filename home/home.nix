@@ -113,6 +113,7 @@ in
       WLR_RENDERER = "vulkan";
       GTK_USE_PORTAL = "1";
       SEARXNG_URL = "http://127.0.0.1:8081";
+      OBSIDIAN_VAULT_PATH = "${config.home.homeDirectory}/Documents/notes";
       _JAVA_AWT_WM_NONREPARENTING = "1";
     };
 

@@ -22,6 +22,7 @@
   "libretro-mame2003"
   "libretro-mame2015"
   "libretro-snes9x"
+  "obsidian"
   "polariumcode"
   "rpcs3"
   "sigmashake-desktop"

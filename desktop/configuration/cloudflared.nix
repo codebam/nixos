@@ -7,7 +7,10 @@
   # tg.codebam.ca serves the Matrix appservice webhook bridge (/_matrix/,
   # /healthz -> :3081) through a loopback-only nginx vhost below, and
   # hermes.codebam.ca serves nixos-desktop's Hermes Webapp dashboard (:9119,
-  # basic-auth protected). Hermes Telegram delivery remains outbound long
+  # basic-auth protected). obsidian.codebam.ca serves the Self-hosted LiveSync
+  # CouchDB endpoint through its loopback nginx vhost; auth is CouchDB's own
+  # (no Cloudflare Access because the Obsidian plugin cannot complete Access
+  # OAuth). Hermes Telegram delivery remains outbound long
   # polling from the nixos-desktop gateway itself (home/hermes.nix); compute
   # hosts still forbid hermes.codebam.ca via modules/system/hermes-role.nix.
   services.cloudflared = {
@@ -17,6 +20,7 @@
       ingress = {
         "tg.codebam.ca" = "http://127.0.0.1:80";
         "hermes.codebam.ca" = "http://127.0.0.1:80";
+        "obsidian.codebam.ca" = "http://127.0.0.1:80";
         # Local llama-server router (Bearer auth via llama-cpp-api-key).
         "llm.codebam.ca" = "http://127.0.0.1:8080";
       };
