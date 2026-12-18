@@ -17,6 +17,45 @@ let
   # user document in `_users`. Root-only 0400; never printed into the journal.
   couchdbLivesyncEnv = config.sops.templates."couchdb-livesync.env".path;
 
+  # CouchDB persists the hashed [admins] section into `local.ini`, which the
+  # module appends after the SOPS-rendered `couchdb-admins.ini` on the
+  # `_couch_ini` chain. On restart the stale hash in `local.ini` would win over
+  # a rotated SOPS secret, so drop that section before every start and let the
+  # rendered template stay authoritative. Other INI sections are untouched;
+  # `cmp` plus same-directory `mv` keeps the rewrite atomic and avoids
+  # touching the file at all when there is nothing to strip.
+  couchdbStripAdmins = pkgs.writeShellApplication {
+    name = "couchdb-strip-admins";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.diffutils
+      pkgs.gawk
+    ];
+    text = ''
+      file="''${1:?usage: couchdb-strip-admins <ini-file>}"
+      if [ ! -e "$file" ]; then
+        exit 0
+      fi
+
+      umask 077
+      tmp="$(mktemp "''${file}.XXXXXX")"
+      trap 'rm -f "$tmp"' EXIT
+
+      # Drop exactly the `[admins]` header and its key/value lines up to the
+      # next `[section]` header or EOF.
+      awk '
+        /^\[admins\][[:space:]]*$/ { skip = 1; next }
+        /^\[/ { skip = 0 }
+        !skip { print }
+      ' "$file" > "$tmp"
+
+      if ! cmp -s "$file" "$tmp"; then
+        chmod --reference="$file" "$tmp"
+        mv -f "$tmp" "$file"
+      fi
+    '';
+  };
+
   # Idempotent provisioning for Self-hosted LiveSync (obsidian-livesync):
   # ensure the system DBs and `obsidiannotes` exist, upsert the dedicated
   # `livesync` user (GET first so a password rotation updates the same doc
@@ -151,6 +190,11 @@ in
     # serializes Nix bools/ints in a form CouchDB's INI parser does not expect.
     extraConfigFiles = [ couchdbAdminsTemplate ];
     extraConfig = {
+      # `single_node = true` still leaves the cluster default at n=3, so the
+      # startup creation of `_users`/`_replicator` asks for N=3 replicas and
+      # logs "Request to create N=3 DB but only 1 node(s)" before clamping to
+      # one. Pin the single-node cluster size so startup is error-free.
+      cluster.n = "1";
       couchdb = {
         single_node = "true";
         max_document_size = "50000000";
@@ -178,6 +222,15 @@ in
       };
     };
   };
+
+  # CouchDB rewrites its hashed `[admins]` section into `local.ini`, which is
+  # read after the SOPS-rendered `couchdb-admins.ini` and would otherwise
+  # shadow a rotated secret. A `couchdb.preStart` hook strips `[admins]` from
+  # `local.ini` before every start so the template remains authoritative and
+  # password rotation keeps working.
+  systemd.services.couchdb.preStart = lib.mkAfter ''
+    ${lib.getExe couchdbStripAdmins} ${config.services.couchdb.configFile}
+  '';
 
   systemd.services.couchdb-livesync-bootstrap = {
     description = "Provision CouchDB database and user for Self-hosted LiveSync";

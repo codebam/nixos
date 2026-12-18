@@ -79,7 +79,10 @@ chat, or logs.
 
 Rotating either password is a SOPS edit followed by a rebuild/switch: the
 template `restartUnits` restarts `couchdb` and the bootstrap, which re-renders
-`couchdb-admins.ini` / the environment file and re-upserts the user doc.
+`couchdb-admins.ini` / the environment file and re-upserts the user doc. A
+`couchdb.preStart` hook strips the hashed `[admins]` section CouchDB persists
+into `/var/lib/couchdb/local.ini` before every start, so a rotated admin
+password in the earlier-read SOPS template is not shadowed by the stale hash.
 
 The LiveSync E2EE passphrase is separate from the CouchDB password and is
 chosen in the plugin; store it in the operator's password manager, not in this
