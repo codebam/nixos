@@ -131,7 +131,7 @@ let
     - On this machine XERJ's `default` memory namespace is *the* shared durable memory across every harness, so a fact worth keeping belongs here rather than in a harness-local file.
 
     ### Memory layers (split by audience)
-    - **Canonical / human-facing memory — Obsidian vault (`~/Documents/notes`, XERJ prefix `notes`)**: autoindexed and watched into XERJ. Holds architecture docs, project specs, runbooks, decisions, and curated summaries as Markdown. Query it with `${name}_xerj_search` / `${name}_xerj_hybrid_search` passing `prefix: "notes"` (CLI: `xerj search --prefix notes "<query>"`) for semantic/hybrid hits and exact `path:line` passages without loading whole files.
+    - **Canonical / human-facing memory — Obsidian vault (`~/Documents/notes`, XERJ prefix `notes`)**: autoindexed and watched into XERJ. Holds architecture docs, project specs, runbooks, decisions, and curated summaries as Markdown. Query it with `${name}_xerj_search` using `prefix: "notes"`, or `${name}_xerj_hybrid_search` using `index: "notes-*"` (CLI: `xerj search --prefix notes "<query>"`) for semantic/hybrid hits and exact `path:line` passages without loading whole files.
     - **Working / agent-facing memory — XERJ `/_memory/{namespace}` and `/_facts/{namespace}`**: `${name}_xerj_memory_store` / `${name}_xerj_memory_recall` for high-frequency episodic learnings and per-agent/per-task notes (shared namespace `default`); `${name}_xerj_facts_ask` for structured facts. Agents read/write it automatically; humans rarely hand-edit it.
     - Rule of thumb: if a human would want to read or edit it, write a Markdown note in the vault; if an agent recalls or overwrites it mechanically, use XERJ memory/facts. Do not duplicate content across layers.
   '';
