@@ -246,12 +246,14 @@ escalate() {  # $1=branch $2=reason
   fi
   command -v hermes >/dev/null 2>&1 || return 0
   # Honour the model-policy exhaustion flag (tripped by worker-fallback /
-  # autonomy-watch): while Ember is overloaded, new escalation cards pin
-  # DeepSeek instead of requeueing forever on a rate-limited model.
-  local em_model=muse-ember-1.1-free em_provider=opencode-go
+  # autonomy-watch): automated escalation cards always use DeepSeek API
+  # (never coding-agent subscription accounts), falling back to NanoGPT
+  # DeepSeek when opencode-go is rate-limited.
+  local em_model=deepseek-v4.1-flash em_provider=opencode-go
   local flag="$HOME/.hermes/cache/scratch/model-fallback.state"
   if [ -f "$flag" ] && [ $(( $(date +%s) - $(stat -c %Y "$flag") )) -lt 21600 ]; then
-    em_model=deepseek-v4.1-flash
+    em_model=deepseek/deepseek-v4-flash-latest
+    em_provider=nano-gpt
   fi
   hermes kanban --board "$BOARD" create \
     "Resolve merge conflict/failure: ${tid} (${branch})" \

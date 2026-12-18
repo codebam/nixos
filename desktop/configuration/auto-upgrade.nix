@@ -84,6 +84,28 @@ let
     printf '%s\n' "$body" > "$marker"
     ${pkgs.coreutils}/bin/chmod 0644 "$marker"
   '';
+
+  # Commit and push flake.lock + pkgs/flake.lock after a successful switch so
+  # the repo stays clean and other hosts can pull the verified lockfiles.
+  commitLockfiles = pkgs.writeShellScript "nixos-upgrade-commit-lockfiles" ''
+    set -eu
+
+    git=${pkgs.git}/bin/git
+    runuser=${pkgs.util-linux}/bin/runuser
+
+    # Only act when one of the lockfiles actually changed.
+    if "$runuser" -u codebam -- "$git" -C ${flakeDir} diff --quiet -- flake.lock pkgs/flake.lock; then
+      exit 0
+    fi
+
+    "$runuser" -u codebam -- env HOME=/home/codebam GIT_SSH_COMMAND="${pkgs.openssh}/bin/ssh" sh -eu -c '
+      git="$1"
+      dir="$2"
+      "$git" -C "$dir" add -- flake.lock pkgs/flake.lock
+      "$git" -C "$dir" commit --no-verify -m "chore(flake): auto-update flake.lock"         || "$git" -C "$dir" commit --no-verify --no-gpg-sign -m "chore(flake): auto-update flake.lock"
+      "$git" -C "$dir" push origin HEAD || echo "nixos-upgrade: git push failed (non-fatal)" >&2
+    ' -- "$git" "${flakeDir}"
+  '';
 in
 {
   system.autoUpgrade = {
@@ -125,6 +147,9 @@ in
     '';
 
     # Only a successful switch has a new generation to inspect.
-    postStart = "${rebootRequired}";
+    postStart = ''
+      ${rebootRequired}
+      ${commitLockfiles}
+    '';
   };
 }

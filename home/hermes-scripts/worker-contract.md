@@ -13,3 +13,9 @@ it, so work lands only if the branch itself reaches origin.
 - No manual transfer step is needed: the desktop fetches `refs/heads/wt/*`
   into `refs/wtremote/*` on its next 10-minute tick and merges the newest
   copy of the branch.
+
+## Follow-up Kanban cards (required)
+
+If you create any follow-up Kanban card via `kanban_create`, ALWAYS pin
+`provider="opencode-go"` and `model="deepseek-v4.1-flash"` (never omit them
+and never route automated cards onto coding-agent subscription accounts).
