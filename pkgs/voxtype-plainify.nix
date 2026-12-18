@@ -1,8 +1,9 @@
 # A sed program that turns a Voxtype transcript into what dictation into a
 # chat box or a shell actually wants: one lowercase line, no sentence
 # punctuation, none of the hesitation noises whisper faithfully writes down,
-# and none of the sentences Whisper invents out of silence. Voxtype runs it as
-# its output post-processing command before typing the result.
+# and none of the sentences Whisper invents out of silence. Voxtype used to run
+# it as its output post-processing command before typing; as of the DeepSeek
+# `openai` backend in home/voxtype.nix it is kept for reference, not wired.
 #
 # This is post-processing rather than prompting on purpose. `--prompt` biases
 # the decoder and is worth setting, but it is a suggestion the model is free to

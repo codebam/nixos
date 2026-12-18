@@ -5,19 +5,6 @@
   ...
 }:
 
-let
-  plainify = import ../pkgs/voxtype-plainify.nix { inherit lib; };
-  plainifyCommand = pkgs.writeShellApplication {
-    name = "voxtype-plainify";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.gnused
-    ];
-    text = ''
-      sed -E ${lib.escapeShellArg plainify} | tr '\003' '\n'
-    '';
-  };
-in
 {
   programs.voxtype = {
     enable = true;
@@ -41,10 +28,21 @@ in
       output = {
         mode = "type";
         fallback_to_clipboard = true;
+        # DeepSeek via Voxtype's native openai backend. The built-in prompt
+        # fixes punctuation/capitalization/spelling/recognition errors and
+        # drops fillers without rewording; the previous dictation is passed as
+        # context before typing. The key is read per request from the sops
+        # secret file (never in config or the Nix store), and the original
+        # transcript is typed on timeout/error. `deepseek-flash` was returned
+        # by GET https://api.deepseek.com/models on 2026-12-18 (also
+        # `deepseek-v4-pro`). Leave `prompt` unset to keep the built-in one.
         post_process = {
-          command = lib.getExe plainifyCommand;
-          timeout_ms = 5000;
-          fallback_on_empty = false;
+          backend = "openai";
+          url = "https://api.deepseek.com/v1";
+          model = "deepseek-flash";
+          api_key_file = "/run/secrets/deepseek-api-key";
+          timeout_ms = 30000;
+          fallback_on_empty = true;
         };
         notification = {
           on_recording_start = true;
