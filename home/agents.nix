@@ -1599,7 +1599,10 @@ let
   # boot via default.target + user linger), exposed at
   # https://<host>.<tailnet>.ts.net/dsh/.
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
-  isServer = osConfig.networking.hostName == "nixos-server";
+  isServer = builtins.elem osConfig.networking.hostName [
+    "nixos-server"
+    "nixos-server-persistent"
+  ];
   hasDshWeb = isDesktop || isServer;
 
   # The llama-server router (desktop/configuration/services.nix) runs on the

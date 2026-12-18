@@ -387,6 +387,43 @@
           ];
         };
 
+        # Persistent OVH VPS-3 host (100 GB root + 200 GB data disk, no
+        # impermanence): based on the ephemeral nixos-server compute profile,
+        # with its own CouchDB/LiveSync instance and nightly R2 backup. See
+        # docs/nixos-server-persistent.md.
+        nixos-server-persistent = nixpkgs.lib.nixosSystem {
+          specialArgs = { inherit inputs; };
+          modules = [
+            { nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux"; }
+            inputs.disko.nixosModules.disko
+            inputs.sops-nix.nixosModules.sops
+            inputs.home-manager.nixosModules.home-manager
+            inputs.nix-index-database.nixosModules.nix-index
+            ./persistent-server/configuration
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                backupFileExtension = "hm-backup";
+                overwriteBackup = true;
+                extraSpecialArgs = { inherit inputs; };
+                users.codebam.imports = [
+                  ./server/home.nix
+                  ./home/agents.nix
+                  ./home/hermes.nix
+                  ./home/rewrite.nix
+                  ./home/gcp-cloud-build.nix
+                  ./home/sweep-targets.nix
+                  ./home/merge-train.nix
+                ];
+                sharedModules = [
+                  inputs.sops-nix.homeManagerModules.sops
+                ];
+              };
+            }
+          ];
+        };
+
         # Portable persistent UEFI NixOS installation sized for a 32 GiB LUKS2 +
         # btrfs partition on the multiboot USB flash drive. Composed directly
         # rather than via mkNixosSystem so lanzaboote, preservation, sops-nix,

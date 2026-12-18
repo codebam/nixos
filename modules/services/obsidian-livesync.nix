@@ -173,11 +173,12 @@ in
     ];
   };
 
-  # Single-node CouchDB for Self-hosted LiveSync. Bound to loopback: the only
-  # path in from the network is cloudflared -> loopback nginx -> 127.0.0.1:5984
-  # (desktop/configuration/cloudflared.nix). The admin password comes solely
-  # from the SOPS-rendered couchdb-admins.ini, never from `adminPass` (which
-  # would land in the Nix store).
+  # Single-node CouchDB for Self-hosted LiveSync, shared by the desktop
+  # (local vault) and, later, the persistent server (own instance/data dir).
+  # Bound to loopback: the only path in from the network is cloudflared ->
+  # loopback nginx -> 127.0.0.1:5984. The admin password comes solely from the
+  # SOPS-rendered couchdb-admins.ini, never from `adminPass` (which would land
+  # in the Nix store).
   services.couchdb = {
     enable = true;
     bindAddress = "127.0.0.1";

@@ -19,6 +19,11 @@ Obsidian clients (desktop/mobile)
 
 - The tunnel routes `obsidian.codebam.ca` to `http://127.0.0.1:80`; nginx
   terminates the vhost on loopback and proxies to CouchDB at root `/`.
+- A second, initially empty instance is pre-provisioned on
+  `nixos-server-persistent` with its own `/srv/couchdb` data directory and
+  R2 backup; `obsidian.codebam.ca` stays on the desktop tunnel until the
+  deferred CouchDB replication + DNS cutover in
+  `docs/nixos-server-persistent.md`.
 - There is **no Cloudflare Access** in front of the host: the Obsidian plugin
   cannot complete Access OAuth. Protection is TLS at the edge plus CouchDB's
   own `require_valid_user` auth and the dedicated `obsidiannotes` database
@@ -48,7 +53,9 @@ The record lives in Cloudflare, not in git; this runbook is the change log:
 
 | piece | where |
 | --- | --- |
-| CouchDB service, SOPS templates, bootstrap oneshot, nginx vhost | `desktop/configuration/obsidian-livesync.nix` (imported in `desktop/configuration/default.nix`) |
+| CouchDB service, SOPS templates, bootstrap oneshot, nginx vhost (shared with `nixos-server-persistent`) | `modules/services/obsidian-livesync.nix` (imported by `desktop/configuration/default.nix` and `persistent-server/configuration/default.nix`) |
+| persistent host CouchDB data dir (`/srv/couchdb`) and ownership of own instance | `persistent-server/configuration/couchdb.nix` |
+| nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server-persistent.md` |
 | tunnel ingress `obsidian.codebam.ca` | `desktop/configuration/cloudflared.nix` |
 | `couchdb-admin-password`, `livesync-password` | `desktop/configuration/sops.nix` + `secrets/secrets.yaml` |
 | `/var/lib/couchdb` preservation | `desktop/configuration/preservation.nix` |

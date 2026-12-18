@@ -92,9 +92,12 @@ let
     # --advertise-exit-node repeats services.tailscale.extraSetFlags:
     # `tailscale up` rewrites the whole pref set, and dropping the flag here
     # would silently take the host out of its exit-node role.
+    # Keep the tailnet node name aligned with the NixOS hostname: the ephemeral
+    # nixos-server stays `nixos-server`, while the persistent OVH server joins
+    # as `nixos-server-persistent` instead of colliding with it.
     ${tailscale} up \
       --auth-key="file:$key_file" \
-      --hostname=nixos-server \
+      --hostname=${config.networking.hostName} \
       --advertise-tags=tag:server \
       --advertise-exit-node \
       --accept-dns=false

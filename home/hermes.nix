@@ -9,7 +9,10 @@
 
 let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
-  isServer = osConfig.networking.hostName == "nixos-server";
+  isServer = builtins.elem osConfig.networking.hostName [
+    "nixos-server"
+    "nixos-server-persistent"
+  ];
   hasHermes = isDesktop || isServer;
   # See `kanban.max_in_progress`: the lowest of the memory, provider and
   # cargo-lock ceilings on one ephemeral compute host.

@@ -10,7 +10,7 @@
   # without redirecting, breaking dsh-web's relative ./ links). Clear any prior
   # /dsh/ mount before binding root / so it does not shadow nginx.
   systemd.services.tailscale-serve-dsh-web = {
-    description = "Expose nixos-server nginx vhost over Tailscale Serve HTTPS";
+    description = "Expose ${config.networking.hostName} nginx vhost over Tailscale Serve HTTPS";
     after = [
       "tailscaled.service"
       "nginx.service"
@@ -65,7 +65,7 @@
           ];
           locations."/".return = "444";
         };
-        "nixos-server.tail7d7a2.ts.net" = {
+        "${config.networking.hostName}.tail7d7a2.ts.net" = {
           listen = [
             {
               addr = "127.0.0.1";
@@ -140,9 +140,11 @@
 
     openssh = {
       enable = true;
-      # Tailnet-only: tailscale0 is trusted in networking.firewall; public 22
-      # stays closed now that Tailscale is enrolled (matches modules/services).
-      openFirewall = false;
+      # Tailnet-only on the ephemeral server: tailscale0 is trusted in
+      # networking.firewall; public 22 stays closed now that Tailscale is
+      # enrolled (matches modules/services). mkDefault so the persistent OVH
+      # host can open 22 until its tailnet path is verified.
+      openFirewall = lib.mkDefault false;
       settings = {
         PasswordAuthentication = false;
         PermitRootLogin = "no";
