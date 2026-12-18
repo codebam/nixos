@@ -135,16 +135,40 @@ manager creates it after the switch with:
 ```sh
 hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
   --name obsidian-intake --monitor-script vault-intake-pending.py \
-  --deliver local --workdir /home/codebam/Documents/notes
+  --deliver bot-chat:default --workdir /home/codebam/Documents/notes \
+  --interpreter /etc/profiles/per-user/codebam/bin/python3
 ```
 
-The monitor prints `pending: none` when no direct pending capture exists
-(skipping `README.md`, hidden files, subdirectories such as `Processed/`, and
-non `.md`/`.markdown`/`.txt` files), otherwise one sorted
-`<filename> <first16 of sha256(file bytes)>` line per pending file. Behavior:
-no pending → `NO_REPLY`; otherwise curate pending items into
-`Notes/`/`Projects/`/`Journal/`, move the raw captures into
-`Intake/Processed/`, and never edit the section `README.md` guides.
+- `--interpreter` is required for the `.py` monitor script under the
+  Nix-packaged Hermes: the cron script runner otherwise looks for a PM venv
+  Python that does not exist in the store package
+  (`.../site-packages/venv/bin/python`) and fails the run;
+  `/etc/profiles/per-user/codebam/bin/python3` is the stable existing
+  interpreter path (observed failure + fix, 2026-12-18).
+- `--deliver bot-chat:default` injects the job output into the default
+  profile's canonical Bot Chat as a message the interactive default agent
+  handles; this is how intake "grills" Sean. No pending → `NO_REPLY`
+  suppresses delivery.
+- The monitor prints `pending: none` when no direct pending capture exists
+  (skipping `README.md`, hidden files, subdirectories such as `Processed/`, and
+  non `.md`/`.markdown`/`.txt` files), otherwise one sorted
+  `<filename> <first16 of sha256(file bytes)>` line per pending file. Behavior:
+  no pending → `NO_REPLY`; otherwise curate pending items into
+  `Notes/`/`Projects/`/`Journal/`, move the raw captures into
+  `Intake/Processed/`, and never edit the section `README.md` guides.
+- `NEEDS_INPUT` protocol: items with missing info, blank placeholders,
+  ambiguity, or "do not start" stay in the curated note under
+  `## Needs input from Sean` as numbered questions; the reply includes
+  `NEEDS_INPUT for Sean: <note> — 1) ... 2) ... (Ask Sean in chat; save his
+  answer as Intake/<slug>-answers.md via obsidian_create_note ...)`. The
+  default agent asks Sean in Bot Chat and can save answers as
+  `Intake/<slug>-answers.md`, which the next intake run merges into the note.
+  Blocked items are never invented or started.
+- Runtime job facts (current): id `4d41751c8383`, created 2026-12-18, schedule
+  `every 15m`, monitor `vault-intake-pending.py`, deliver `bot-chat:default`,
+  interpreter `/etc/profiles/per-user/codebam/bin/python3`. First test produced
+  `Projects/TODO.md` from `Intake/TODO.md` with the raw archived under
+  `Intake/Processed/`.
 
 - XERJ indexes the vault under prefix `notes` via
   `xerj-autoindex-notes.service`:

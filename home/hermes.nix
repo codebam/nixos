@@ -1437,7 +1437,8 @@ in
           Scheduled intake (prompt asks to process the Intake queue):
           - Follow the prompt's instructions. Pending files are direct children of `${notesDir}/Intake/`; skip `README.md`, hidden files, and subdirectories such as `Processed/`.
           - Curate each pending capture into `Notes/`, `Projects/`, or `Journal/` using the `obsidian` MCP tools (`obsidian_create_note`, `obsidian_edit_note`, `obsidian_add_tags`).
-          - Move the raw capture into `Intake/Processed/` with `obsidian_move_note`. If the MCP move fails, read and copy the raw file into `Processed/` with file tools and report the failure in the reply.
+          - Move the raw capture into `Intake/Processed/` with `obsidian_move_note`. If the move fails, leave the raw capture in place and report FAILED in the reply.
+          - If items need user input (missing info, blank placeholders, ambiguity, or "do not start"), keep them in the curated note under `## Needs input from Sean` as specific numbered questions and include a `NEEDS_INPUT for Sean: ...` line in the reply so the Bot Chat can ask Sean. When his answers arrive as `Intake/<slug>-answers.md`, fold them into the curated note on a later run. Never invent answers or start blocked items.
           - Never edit the README.md section guides.
           - Reply one concise line per processed item, or exactly `NO_REPLY` when nothing is pending.
         '';
