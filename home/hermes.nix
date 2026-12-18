@@ -1246,7 +1246,7 @@ in
   # Clean up the legacy writable gateway unit and checkout wrapper before
   # Home Manager links the declarative `hermes-gateway.service` unit.
   home.activation.hermesGatewayLegacyCleanup = lib.mkIf isDesktop (
-    lib.hm.dag.entryBefore [ "linkGeneration" ] ''
+    lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
       unit="$HOME/.config/systemd/user/hermes-gateway.service"
       if [ -e "$unit" ] && [ ! -L "$unit" ]; then
         run ${pkgs.coreutils}/bin/rm -f "$unit"
