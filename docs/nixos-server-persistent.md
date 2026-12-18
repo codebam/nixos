@@ -3,13 +3,17 @@
 Pre-provisioning configuration for the persistent server that will replace
 the ephemeral Hetzner `nixos-server` for durable work (Hermes, its own
 Obsidian Self-hosted LiveSync CouchDB, and a nightly CouchDB dump to
-Cloudflare R2). OVH has **not** been provisioned yet; this tree evaluates and
-builds now, and host installation/migration happens later.
+Cloudflare R2). OVH VPS-3 2027 has been ordered through the CA API and is
+still processing (no instance/IP/disk details yet); this tree evaluates and
+builds now, and host installation/migration happens later. The R2 bucket and
+its SOPS credentials are already provisioned (see below).
 
 ## Decisions and target
 
 - **Target:** OVH VPS-3 2027 — 6 vCPU, 12 GB RAM, 100 GB root disk +
-  200 GB data disk.
+  200 GB data disk. OVH API CA endpoint `https://api.ca.ovhcloud.com/1.0`
+  was validated for the account; `/vps` returned `[]` at provisioning check
+  time (2026-12-18), so no IP or image details exist yet.
 - **Hostname:** `nixos-server-persistent`; new flake output
   `nixosConfigurations.nixos-server-persistent` in `flake.nix`.
 - **No impermanence / no `/persistent`:** standard NixOS filesystem layout.
@@ -91,19 +95,24 @@ nixos-rebuild build --flake .#nixos-desktop --cores "$(nproc)"
 
 No `nixos-rebuild switch`, `boot`, or `test` is valid until OVH provisioning.
 
-## Provisioning runbook (blocked on OVH)
+## Provisioning runbook (pending OVH VPS readiness)
 
-Nothing below has been executed; no OVH/Cloudflare credentials or resources
-were created by this task.
+The OVH VPS-3 2027 is ordered and still processing; no OVH IP/disk image
+details exist yet and no NixOS install has been attempted. The R2 bucket
+`obsidian-livesync-backups` and its credentials were provisioned separately
+by the manager and the SOPS keys are already committed to `secrets/secrets.yaml`
+(commit `255ea1b`); nothing below creates or edits those secrets.
 
 ### 1. Create the host and operating system
 
 - Provision **OVH VPS-3 2027** (6 vCPU / 12 GB RAM) with a **Debian 13 minimal**
-  image on the 100 GB disk and the 200 GB disk attached. Debian 13 minimal is
-  the recommended trampoline for `nixos-anywhere` (small, current userland,
-  kexec-supported). The 13 minimal image is chosen over a custom OVH image
-  because it gives a predictable `/dev/vda` + `/dev/vdb` block layout and no
-  preinstalled server stack.
+  image on the 100 GB disk and the 200 GB disk attached; if OVH does not offer
+  Debian 13 minimal for the order flow, use **Debian 12 minimal** as the
+  fallback. Debian minimal is the recommended trampoline for `nixos-anywhere`
+  (small, current userland, kexec-supported). It is chosen over a custom OVH
+  image because it gives a predictable `/dev/vda` + `/dev/vdb` block layout
+  and no preinstalled server stack. (Wait for `/vps` to return the instance
+  and capture its IPv4/disk details before running this section.)
 - OVH may require a root password when ordering. Generate a strong temporary
   password at provisioning time (e.g. `openssl rand -base64 24`), enter it in
   the OVH order form, and **do not store or commit it**. If OVH accepts an SSH
@@ -276,11 +285,15 @@ oneshot. The script:
    `/srv/backups/obsidian-couchdb/obsidiannotes-<UTC timestamp>.json.gz`.
 2. Uploads with `rclone copyto` to the R2 bucket/prefix, using a root-only
    rclone config assembled from SOPS placeholders:
-   endpoint `https://<cloudflare-account-id>.r2.cloudflarestorage.com`,
-   provider `Cloudflare`, `no_check_bucket = true`, S3 `copyto`.
-3. Prunes local dumps older than `keepDays` (default 30) and removes remote
-   objects matching `obsidiannotes-*.json.gz` older than 30 days via
-   `rclone delete --min-age 30d` (after a successful upload).
+   bucket `obsidian-livesync-backups`, prefix `nixos-server-persistent/obsidiannotes`,
+   endpoint `https://5e7670a7340327298ac4d77ab58b1893.r2.cloudflarestorage.com`
+   (rendered from `cloudflare-account-id`, which matches the account ID),
+   region `auto`, provider `Cloudflare`, `no_check_bucket = true`, S3 `copyto`.
+3. Prunes local dumps older than `keepDays` (default 7) and removes remote
+   objects matching `obsidiannotes-*.json.gz` older than 7 days via
+   `rclone delete --min-age 7d` (after a successful upload). The bucket also
+   carries a 7-day lifecycle (`expire-7-days` = 604800s plus default multipart
+   abort 7d) as a second retention guard.
 4. Fails loudly: any CouchDB curl failure, gzip/integrity failure, rclone
    upload failure, or retention failure exits non-zero with an
    `obsidian-couchdb-backup: ERROR: ...` journal line, keeping the local dump
@@ -292,21 +305,23 @@ Default options (`services."obsidian-couchdb-backups"`):
 | option | default |
 | --- | --- |
 | `enable` | `true` (active once both R2 secret keys exist) |
-| `bucket` | `codebam-obsidian-couchdb-backups` |
+| `bucket` | `obsidian-livesync-backups` |
 | `prefix` | `nixos-server-persistent/obsidiannotes` |
 | `localDir` | `/srv/backups/obsidian-couchdb` |
-| `keepDays` | `30` |
+| `keepDays` | `7` |
 | `schedule` | `*-*-* 02:30:00` |
 | `rcloneRemote` | `couchdb-r2` |
 
 **Gating:** the service and timer units are generated as disabled
-(`enable = false`, empty `wantedBy`) until *both* `r2-backup-access-key-id`
-and `r2-backup-secret-access-key` are present in `secrets/secrets.yaml`
-(checked without decrypting, same `sopsKeyNames` pattern as `sops.nix`); the
-host builds now with them absent. The SOPS credential templates and enabled
-units appear on the next rebuild after the manager adds both keys, activating
-the nightly timer automatically. `cloudflare-account-id` is already mounted
-and required.
+(`enable = false`, empty `wantedBy`) until *both*
+`r2-obsidian-backups-access-key-id` and
+`r2-obsidian-backups-secret-access-key` are present in `secrets/secrets.yaml`
+(checked without decrypting, same `sopsKeyNames` pattern as `sops.nix`). Those
+exact keys are already in `secrets/secrets.yaml` at commit `255ea1b`; this
+feature branch predates that commit, so its own worktree evaluation keeps the
+units disabled, and the next rebuild after merging with master enables them
+and the SOPS credential templates automatically. `cloudflare-account-id` is
+already mounted and required.
 
 Restore sketch: download a dump with `rclone copyto`, decompress, and import
 the `rows[].doc` objects into a fresh `obsidiannotes` via CouchDB `_bulk_docs`
@@ -314,50 +329,47 @@ the `rows[].doc` objects into a fresh `obsidiannotes` via CouchDB `_bulk_docs`
 disaster-recovery source; bootstrap recreates `_users`/`livesync` and
 `_security`.
 
-### Manager steps for R2 (not executed here)
+### Manager R2 status and steps (already provisioned)
 
-Secrets expected in `secrets/secrets.yaml` (never commit plaintext or paste in
-chat):
+The bucket, lifecycle, and R2 credentials were created by the manager on
+2026-12-18 and the two SOPS keys are already in `secrets/secrets.yaml` (commit
+`255ea1b`); do **not** re-add or edit them here.
 
-- `r2-backup-access-key-id` — R2 API token Access Key ID
-- `r2-backup-secret-access-key` — R2 API token Secret Access Key
-- `cloudflare-account-id` — existing SOPS key (`cf` uses the same account)
+- Bucket: `obsidian-livesync-backups` — ENAM, default jurisdiction, lifecycle
+  `expire-7-days` (604800s) plus default multipart abort 7 days.
+- Endpoint: `https://5e7670a7340327298ac4d77ab58b1893.r2.cloudflarestorage.com`
+  (`cloudflare-account-id` matches this account ID), region `auto`.
+- SOPS keys already present in `secrets/secrets.yaml`:
+  - `r2-obsidian-backups-access-key-id` — R2 API token Access Key ID
+  - `r2-obsidian-backups-secret-access-key` — R2 API token Secret Access Key
+  - `cloudflare-account-id` — existing SOPS key (`cf` uses the same account)
 
-Steps:
+For reference/rotation, the bucket can be inspected or recreated with `cf`
+(from a machine with `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`):
 
-1. Create the bucket with `cf` (from a machine with `CLOUDFLARE_API_TOKEN`
-   and `CLOUDFLARE_ACCOUNT_ID` in the environment, e.g. the desktop):
+```sh
+cf r2 buckets get obsidian-livesync-backups
+# only if recreating from scratch:
+# cf r2 buckets create --name obsidian-livesync-backups
+```
 
-   ```sh
-   cf r2 buckets create --name codebam-obsidian-couchdb-backups
-   cf r2 buckets get codebam-obsidian-couchdb-backups
-   ```
+The R2 API token scoped to this bucket has Object Read & Write; its Access Key
+ID and Secret Access Key are the values under the two SOPS keys above. If a
+token is rotated later, update only those two keys with `sops
+secrets/secrets.yaml` and rebuild — do not commit plaintext or paste them into
+chat/logs. The backup module picks up the exact key names automatically.
 
-   (Optionally attach a lifecycle rule later; the backup unit already
-   enforces its own 30-day remote retention.)
-2. Create an R2 API token scoped to this bucket with Object Read & Write.
-   The R2 dashboard path is **R2 → Manage R2 API Tokens → Create API token**
-   (the local `cf` schema has no dedicated R2-key endpoint; if your `cf`
-   version exposes one, use `cf accounts tokens create --name ... --policies`
-   with the R2 object read/write permission groups from
-   `cf user tokens permission-groups list`). Record the **Access Key ID** and
-   **Secret Access Key** once. If a token is minted through the general API
-   token endpoint, the R2 Access Key ID is the token ID and the Secret Access
-   Key is the SHA-256 hex digest of the token value.
-3. Add the two keys to `secrets/secrets.yaml` via `sops secrets/secrets.yaml`
-   (interactive, e.g. add both keys at top level and save) or
-   `sops set`, then commit the encrypted file and rebuild
-   `nixos-server-persistent`. Do not edit/commit plaintext secrets.
-4. Rebuild/reprovision as applicable; verify:
+After the host is provisioned/merged and the persistent age key is enrolled
+and re-wrapped (see section 2), verify the backup:
 
-   ```sh
-   systemctl list-timers obsidian-couchdb-backup.timer
-   systemctl start obsidian-couchdb-backup.service
-   journalctl -u obsidian-couchdb-backup.service --no-pager
-   ```
+```sh
+systemctl list-timers obsidian-couchdb-backup.timer
+systemctl start obsidian-couchdb-backup.service
+journalctl -u obsidian-couchdb-backup.service --no-pager
+```
 
-   The expected remote layout is
-   `couchdb-r2:codebam-obsidian-couchdb-backups/nixos-server-persistent/obsidiannotes/obsidiannotes-<timestamp>.json.gz`.
+The expected remote layout is
+`couchdb-r2:obsidian-livesync-backups/nixos-server-persistent/obsidiannotes/obsidiannotes-<timestamp>.json.gz`.
 
 ## Hermes role and future messaging migration
 
@@ -375,15 +387,24 @@ here.
 
 ## What remains blocked until OVH provisioning
 
-- No OVH VPS exists yet; no host switch/install has been attempted.
+- OVH VPS-3 2027 is ordered (CA API `https://api.ca.ovhcloud.com/1.0`
+  validated) but still processing; `/vps` returns `[]`, so there is no IP or
+  disk image yet. No host switch/install has been attempted.
 - The persistent host's age key is not generated/enrolled in `.sops.yaml`
   (manager step above) and `secrets/viewport-deploy-key.yaml` has not been
-  re-wrapped for it; until that happens first boot cannot decrypt secrets.
-- The R2 bucket and API token do not exist yet; `r2-backup-access-key-id` and
-  `r2-backup-secret-access-key` are absent. The host config builds without
-  them and activates the backup unit automatically once both are added.
+  re-wrapped for it; re-run `sops updatekeys` on `secrets/secrets.yaml` (which
+  now includes the R2 keys) and `secrets/viewport-deploy-key.yaml` after
+  enrolling the persistent recipient. Until that happens first boot cannot
+  decrypt secrets.
+- R2 is ready: bucket `obsidian-livesync-backups`, endpoint
+  `https://5e7670a7340327298ac4d77ab58b1893.r2.cloudflarestorage.com`, region
+  `auto`, lifecycle 7 days, and both exact SOPS keys are in
+  `secrets/secrets.yaml` at commit `255ea1b`. This branch predates that commit;
+  after merging master the backup units enable automatically on rebuild.
 - `/dev/vda`/`/dev/vdb` must be confirmed on the provisioned OVH box; adjust
   `persistent-server/configuration/disks.nix` if OVH names them differently.
+- Debian 13 minimal is the preferred trampoline; use Debian 12 minimal if OVH
+  does not offer 13 minimal when the order is delivered.
 - `obsidian.codebam.ca` cutover, CouchDB replication, and tunnel/DNS changes
   are intentionally deferred; the desktop CouchDB/tunnel are untouched.
 - After merge, rebuild/lint `nixos-desktop` (shared module import path moved

@@ -14,8 +14,8 @@ let
     )
   );
   r2Configured =
-    builtins.elem "r2-backup-access-key-id" sopsKeyNames
-    && builtins.elem "r2-backup-secret-access-key" sopsKeyNames;
+    builtins.elem "r2-obsidian-backups-access-key-id" sopsKeyNames
+    && builtins.elem "r2-obsidian-backups-secret-access-key" sopsKeyNames;
   cfg = config.services."obsidian-couchdb-backups";
 
   backupScript = pkgs.writeShellApplication {
@@ -39,7 +39,7 @@ in
     };
     bucket = lib.mkOption {
       type = lib.types.str;
-      default = "codebam-obsidian-couchdb-backups";
+      default = "obsidian-livesync-backups";
       description = "Cloudflare R2 bucket holding the nightly CouchDB dumps.";
     };
     prefix = lib.mkOption {
@@ -54,8 +54,8 @@ in
     };
     keepDays = lib.mkOption {
       type = lib.types.int;
-      default = 30;
-      description = "Retention window in days, applied to local dumps and mirrored to R2.";
+      default = 7;
+      description = "Retention window in days, applied to local dumps and mirrored to R2 (matches the bucket's 7-day lifecycle).";
     };
     schedule = lib.mkOption {
       type = lib.types.str;
@@ -168,8 +168,8 @@ in
           [${cfg.rcloneRemote}]
           type = s3
           provider = Cloudflare
-          access_key_id = ${config.sops.placeholder.r2-backup-access-key-id}
-          secret_access_key = ${config.sops.placeholder.r2-backup-secret-access-key}
+          access_key_id = ${config.sops.placeholder.r2-obsidian-backups-access-key-id}
+          secret_access_key = ${config.sops.placeholder.r2-obsidian-backups-secret-access-key}
           endpoint = https://${config.sops.placeholder.cloudflare-account-id}.r2.cloudflarestorage.com
           region = auto
           no_check_bucket = true

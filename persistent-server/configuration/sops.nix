@@ -87,8 +87,8 @@ in
           "tailscale-oauth-client-id"
           "tailscale-oauth-client-secret"
           "tailscale-authkey"
-          "r2-backup-access-key-id"
-          "r2-backup-secret-access-key"
+          "r2-obsidian-backups-access-key-id"
+          "r2-obsidian-backups-secret-access-key"
         ]
     );
 
