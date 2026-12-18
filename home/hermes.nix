@@ -11,6 +11,10 @@ let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = osConfig.networking.hostName == "nixos-server";
   hasHermes = isDesktop || isServer;
+  # Hermes `stable` is a release channel/tag, not a git branch. The writable
+  # desktop checkout records its channel per install in config.yaml; declare that
+  # record and the bootstrap default here so a rebuild keeps it on stable.
+  hermesUpdateChannel = "stable";
   # See `kanban.max_in_progress`: the lowest of the memory, provider and
   # cargo-lock ceilings on one ephemeral compute host.
   computeHostWorkerCeiling = 24;
@@ -245,6 +249,8 @@ let
   # credentials and no deploy key has to exist on this host.
   inherit (config.services.hermes) hermesHome hermesBin;
   hermesCheckout = config.services.hermes.checkoutDir;
+  # Hermes keys per-install update-channel records by sha16 of the checkout path.
+  hermesInstallId = builtins.substring 0 16 (builtins.hashString "sha256" hermesCheckout);
   skillsWorkTree = "/home/codebam/Documents/git/hermes-skills";
 
   skillsBackup = pkgs.writeShellApplication {
@@ -522,7 +528,7 @@ let
       export HERMES_HOME=${lib.escapeShellArg hermesHome}
       export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
       checkout=${lib.escapeShellArg hermesCheckout}
-      channel="''${1:-main}"
+      channel="''${1:-${hermesUpdateChannel}}"
 
       mkdir -p "$HERMES_HOME"
       if [ ! -d "$checkout/.git" ]; then
@@ -823,6 +829,13 @@ in
   # so keep at most two top-level entries whose first component is `services`.
   services.hermes = {
     settings = lib.mkIf hasHermes {
+      # Keep the writable desktop checkout on Hermes's stable release channel.
+      update = {
+        installs.${hermesInstallId} = {
+          path = hermesCheckout;
+          channel = hermesUpdateChannel;
+        };
+      };
       mcp_servers = {
         ${emailMcp.name} = {
           command = emailMcp.runner;
