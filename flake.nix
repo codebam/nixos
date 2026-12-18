@@ -37,18 +37,15 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Hermes Agent as a buildable package. The fleet's normal install is the
-    # writable checkout under ~/.hermes/hermes-agent, bootstrapped imperatively
-    # by `hermes-bootstrap`; that cannot exist on a freshly installed ephemeral
-    # host, which would therefore have no `hermes` binary at all. Pull the
-    # upstream flake so `hermesBin` can point at a store path on such hosts.
-    # Deliberately NOT following our nixpkgs: upstream's build patches
-    # patchelf (their `patchelfFixed`), and the patch only applies to the
-    # patchelf its own lock resolves (0.19.2). Our pin resolves 0.15.2, where
-    # the hunk offsets do not match and the build fails outright.
-    # Hermes's `stable` channel is a release tag (upstream has no stable git branch).
-    # Pin the Nix-built package to that stable release; bump the tag deliberately
-    # when moving the fleet to a newer stable release.
+    # Hermes Agent as a buildable package. Every fleet host runs this Nix-built
+    # package (no writable checkout or self-updater). Deliberately NOT following
+    # our nixpkgs: upstream's build patches patchelf (their `patchelfFixed`), and
+    # the patch only applies to the patchelf its own lock resolves (0.19.2). Our
+    # pin resolves 0.15.2, where the hunk offsets do not match and the build fails
+    # outright.
+    # Hermes's `stable` channel is a release tag (upstream has no stable git
+    # branch). Pin the Nix-built package to that stable release; bump the tag
+    # deliberately when moving the fleet to a newer stable release.
     hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.6";
     stylix = {
       url = "github:danth/stylix";

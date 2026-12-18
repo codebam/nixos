@@ -17,7 +17,7 @@ let
   cfg = config.services.hermes;
   inherit (cfg) hermesBin;
   hermesRoot = cfg.hermesHome;
-  hermesCheckout = cfg.checkoutDir;
+  hermesBinDir = builtins.dirOf cfg.hermesBin;
 
   deepConfigType = types.mkOptionType {
     name = "hermes-profile-config-attrs";
@@ -216,7 +216,7 @@ let
     let
       targetWrappers = map (target: profileWrappers.${target}) p.dispatchTargets;
       wrapperPath =
-        "${hermesCheckout}/.hermes/bin:${config.home.homeDirectory}/.local/bin:"
+        "${hermesBinDir}:${config.home.homeDirectory}/.local/bin:"
         + lib.makeBinPath (
           [
             pkgs.bash
@@ -251,7 +251,6 @@ let
           --tmpfs "$HOME"
           --dir "$HOME/.hermes"
           --dir "$HOME/.hermes/profiles"
-          --ro-bind-try ${lib.escapeShellArg hermesCheckout} ${lib.escapeShellArg hermesCheckout}
           --ro-bind-try ${lib.escapeShellArg "${hermesRoot}/tools"} ${lib.escapeShellArg "${hermesRoot}/tools"}
           --ro-bind-try ${lib.escapeShellArg "${hermesRoot}/environments"} ${lib.escapeShellArg "${hermesRoot}/environments"}
           --ro-bind-try ${lib.escapeShellArg "${hermesRoot}/installs"} ${lib.escapeShellArg "${hermesRoot}/installs"}
@@ -428,7 +427,7 @@ let
     let
       targetWrappers = map (target: profileWrappers.${target}) p.dispatchTargets;
       unitPath =
-        "${hermesCheckout}/.hermes/bin:${config.home.homeDirectory}/.local/bin:"
+        "${hermesBinDir}:${config.home.homeDirectory}/.local/bin:"
         + lib.makeBinPath (
           [
             pkgs.bash
@@ -522,18 +521,10 @@ in
       description = "Root HERMES_HOME directory.";
     };
 
-    checkoutDir = mkOption {
-      type = types.str;
-      default = "${config.services.hermes.hermesHome}/hermes-agent";
-      defaultText = literalExpression ''"''${config.services.hermes.hermesHome}/hermes-agent"'';
-      description = "Writable git checkout directory for self-updating Hermes Agent.";
-    };
-
     hermesBin = mkOption {
       type = types.str;
-      default = "${config.services.hermes.checkoutDir}/.hermes/bin/hermes";
-      defaultText = literalExpression ''"''${config.services.hermes.checkoutDir}/.hermes/bin/hermes"'';
-      description = "Path to the checkout's durable `hermes` launcher.";
+      default = "hermes";
+      description = "Path to the hermes launcher; home/hermes.nix overrides this with the pinned Nix package.";
     };
 
     settings = mkOption {

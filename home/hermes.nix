@@ -11,10 +11,6 @@ let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = osConfig.networking.hostName == "nixos-server";
   hasHermes = isDesktop || isServer;
-  # Hermes `stable` is a release channel/tag, not a git branch. The writable
-  # desktop checkout records its channel per install in config.yaml; declare that
-  # record and the bootstrap default here so a rebuild keeps it on stable.
-  hermesUpdateChannel = "stable";
   # See `kanban.max_in_progress`: the lowest of the memory, provider and
   # cargo-lock ceilings on one ephemeral compute host.
   computeHostWorkerCeiling = 24;
@@ -64,8 +60,9 @@ let
     cp ${./hermes-plugins/kanban-assignee-guard/plugin.yaml} $out/plugin.yaml
     cp ${./hermes-plugins/kanban-assignee-guard/__init__.py} $out/__init__.py
   '';
-  # Upstream Hermes Agent as a real store path. Only the ephemeral server uses
-  # it (see the `hermesBin` override at the end of this file).
+  # Upstream Hermes Agent as a real store path, pinned to the stable release tag
+  # in flake.nix. Every fleet host runs this package; there is no writable
+  # checkout or self-updating install.
   hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
   # Enforceable batch deadline. The plan's "60 minutes then stop" could not be
@@ -248,9 +245,7 @@ let
   # Manual on purpose: it runs as the operator, so it uses the operator's git
   # credentials and no deploy key has to exist on this host.
   inherit (config.services.hermes) hermesHome hermesBin;
-  hermesCheckout = config.services.hermes.checkoutDir;
-  # Hermes keys per-install update-channel records by sha16 of the checkout path.
-  hermesInstallId = builtins.substring 0 16 (builtins.hashString "sha256" hermesCheckout);
+  hermesUpstreamRoot = "${hermesPkg}/share/hermes-agent";
   skillsWorkTree = "/home/codebam/Documents/git/hermes-skills";
 
   skillsBackup = pkgs.writeShellApplication {
@@ -261,7 +256,7 @@ let
       git
     ];
     text = ''
-      upstream=${lib.escapeShellArg hermesCheckout}
+      upstream=${lib.escapeShellArg hermesUpstreamRoot}
       repo=''${HERMES_SKILLS_REPO:-${skillsWorkTree}}
       push=1
       if [ "''${1:-}" = "--no-push" ]; then
@@ -508,59 +503,6 @@ let
     '';
   };
 
-  # Idempotent bootstrap for the writable git checkout (`~/.hermes/hermes-agent`)
-  # used by the hybrid setup: clones upstream if absent, installs PM runtime
-  # tools (skipping Chrome-for-Testing since `botScreenBrowser` supplies
-  # ungoogled-chromium), builds TUI/webapp products and publishes `~/.local/bin/hermes`
-  # without touching Home Manager's read-only shell rc symlinks.
-  hermesBootstrap = pkgs.writeShellApplication {
-    name = "hermes-bootstrap";
-    runtimeInputs = with pkgs; [
-      coreutils
-      curl
-      gawk
-      git
-      python3
-      systemd
-      uv
-    ];
-    text = ''
-      export HERMES_HOME=${lib.escapeShellArg hermesHome}
-      export SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
-      checkout=${lib.escapeShellArg hermesCheckout}
-      channel="''${1:-${hermesUpdateChannel}}"
-
-      mkdir -p "$HERMES_HOME"
-      if [ ! -d "$checkout/.git" ]; then
-        git clone --branch main https://github.com/NousResearch/hermes-agent.git "$checkout"
-      fi
-
-      cd "$checkout"
-      py_ver=$(awk -F '"' '
-        /^[[:space:]]*("[^"]+"[[:space:]]*:[[:space:]]*)?\{/ { path[++depth] = $2; next }
-        /^[[:space:]]*\}[[:space:]]*,?[[:space:]]*$/ { delete path[depth--]; next }
-        path[2] == "packages" && path[3] == "python" && $2 == "version" && depth == 3 { print $4; exit }
-      ' pm/lock.json | cut -d+ -f1 | cut -d. -f1,2)
-      [ -n "$py_ver" ] || py_ver="3.14"
-
-      boot_py="$(UV_SYSTEM_PYTHON=1 UV_NO_PROJECT=1 uv python find --managed-python "$py_ver" 2>/dev/null \
-        || uv python find --system --no-project "$py_ver" 2>/dev/null || true)"
-      if [ -z "$boot_py" ]; then
-        uv python install --no-bin --no-registry "$py_ver"
-        boot_py="$(UV_SYSTEM_PYTHON=1 UV_NO_PROJECT=1 uv python find --managed-python "$py_ver")"
-      fi
-
-      "$boot_py" -m pm.cli install --without agent-browser
-      "$boot_py" -I -B -X utf8 hermes_cli/source_completion.py --source "$checkout"
-      ${lib.escapeShellArg hermesBin} update --set-channel "$channel" || true
-      unit="$HOME/.config/systemd/user/hermes-gateway.service"
-      [ ! -L "$unit" ] || rm -f "$unit"
-      ${lib.escapeShellArg hermesBin} gateway install --if-missing --start-on-login --no-start-now || true
-      systemctl --user daemon-reload || true
-      systemctl --user restart hermes-gateway.service || true
-    '';
-  };
-
   # Deep-merge declarative Nix settings into `~/.hermes/config.yaml`: Nix keys
   # win while runtime GUI edits (update channel, UI preferences, `_config_version`)
   # are preserved across rebuilds.
@@ -778,7 +720,7 @@ let
   };
 
   gatewayPath =
-    "${hermesCheckout}/.hermes/bin:${config.home.homeDirectory}/.local/bin:"
+    "${hermesPkg}/bin:${config.home.homeDirectory}/.local/bin:"
     + lib.makeBinPath (
       [
         pkgs.bash
@@ -806,7 +748,6 @@ let
         # (users.users.codebam.linger = true in server/modules users.nix).
         pkgs.systemd
       ]
-      ++ lib.optional isServer hermesPkg
       ++ botScreenPackages
       ++ lib.attrValues config.services.hermes.profileWrappers
     );
@@ -814,13 +755,13 @@ in
 {
   imports = [ ./hermes-profiles.nix ];
 
-  # Hybrid setup: Hermes code/runtime lives in a writable git checkout
-  # (`~/.hermes/hermes-agent`) so `hermes update` and the GUI Update button
-  # work natively, while all settings, MCP servers, SOUL.md, sops secrets,
-  # specialist profiles, plugins, and the gateway systemd unit stay declarative
-  # here. Interactive CLI, Webapp gateway, and delegator run on both
-  # nixos-desktop and nixos-server; Telegram (long polling) runs on
-  # nixos-desktop only -- the ephemeral server never mounts the bot token.
+  # Fully declarative Hermes: every host runs the Nix-built package pinned in
+  # flake.nix (stable release tag), with settings, MCP servers, SOUL.md, sops
+  # secrets, specialist profiles, plugins, and the gateway systemd unit all
+  # declared here. There is no writable checkout or self-updater. Interactive
+  # CLI, Webapp gateway, and delegator run on both nixos-desktop and
+  # nixos-server; Telegram (long polling) runs on nixos-desktop only -- the
+  # ephemeral server never mounts the bot token.
   #
   # `settings` and `hermesBin` share this one `services.hermes` set, with
   # `profiles` left as a separate dotted key below: statix's repeated_keys lint
@@ -829,13 +770,6 @@ in
   # so keep at most two top-level entries whose first component is `services`.
   services.hermes = {
     settings = lib.mkIf hasHermes {
-      # Keep the writable desktop checkout on Hermes's stable release channel.
-      update = {
-        installs.${hermesInstallId} = {
-          path = hermesCheckout;
-          channel = hermesUpdateChannel;
-        };
-      };
       mcp_servers = {
         ${emailMcp.name} = {
           command = emailMcp.runner;
@@ -1183,27 +1117,17 @@ in
     };
 
     # ── Where `hermes` itself comes from ─────────────────────────────────────
-    # The fleet's normal install is the writable git checkout under
-    # ~/.hermes/hermes-agent, materialised imperatively by `hermes-bootstrap`
-    # (clone + `pm.cli install` + `hermes update`). That cannot exist on a
-    # freshly installed ephemeral host: it needs a writable checkout, network
-    # and a uv toolchain, and until it has run `hermesBin` points at a path
-    # that does not exist — so the host has no agent, no gateway, no dispatcher
-    # and no kanban, which is exactly what a provisioned CCX53 must not be.
-    #
-    # On such hosts point every consumer at the packaged build instead. The
-    # checkout path stays defaulted (harmlessly unused) so nothing else in this
-    # module needs a special case.
-    hermesBin = lib.mkIf isServer (
-      lib.mkForce "${inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/hermes"
+    # Every Hermes host runs the Nix-built package from flake.nix (pinned to the
+    # stable release tag): no writable checkout, no self-updater, and no
+    # bootstrap step that needs network on first boot.
+    hermesBin = lib.mkIf hasHermes (
+      lib.mkForce "${hermesPkg}/bin/hermes"
     );
   };
 
-  # Declarative NixOS overrides for Hermes's own writable
-  # `~/.config/systemd/user/hermes-gateway.service` unit. Keeping the main unit
-  # file writable (not a Nix store symlink) lets `hermes gateway restart` and
-  # GUI `hermes update` call `refresh_systemd_unit_if_needed()` without hitting
-  # EROFS, while systemd merges this drop-in on top on every reload/restart.
+  # Declarative NixOS overrides for the Home Manager gateway unit. The unit
+  # file itself is managed by Home Manager on every Hermes host; this drop-in
+  # layers resource caps and environment on top.
   # - No ExecStartPre: `verify_systemd` rejects units with ExecStartPre.
   # - MemoryMax/TasksMax bound the gateway cgroup; TimeoutStopSec=90s gives
   #   in-flight turns room to drain cleanly.
@@ -1232,7 +1156,7 @@ in
       # shared by every worker cargo invocation on this host.
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
-      Environment=PATH=${hermesCheckout}/node_modules/.bin:${gatewayPath}
+      Environment=PATH=${gatewayPath}
       # 14G was Netcup sizing. The compute host is a 64 GiB ccx43 and the
       # gateway must not be the thing the OOM killer picks while worker scopes
       # and nix builds compete: cap the service cgroup at 48G, leaving the
@@ -1250,25 +1174,22 @@ in
     '';
   };
 
-  # On the ephemeral compute host (`nixos-server`), Hermes comes from the
-  # read-only Nix package (`hermesPkg`) rather than a self-updating checkout.
-  # Declare `hermes-gateway.service` directly via Home Manager instead of
-  # calling `hermes gateway install` during activation:
+  # Hermes comes from the read-only Nix package (`hermesPkg`) on every host.
+  # Declare `hermes-gateway.service` directly via Home Manager; no installer step during activation:
   # - `home-manager-codebam.service` runs before `systemd-user-sessions.service`
-  #   with no user D-Bus session, so `hermes gateway install` fails on
-  #   `systemctl --user daemon-reload` before reaching `systemctl --user enable`
-  #   (leaving the unit un-enabled, silently swallowed by `|| true`).
-  # - `hermes gateway install` for the packaged build emits a raw `python3 -I`
-  #   ExecStart that never matches `hermesBin` and omits wrapper env vars like
+  #   with no user D-Bus session, so the installer's user-manager calls fail
+  #   (leaving the unit un-enabled, swallowed by `|| true`).
+  # - The packaged build's installer emits a raw `python3 -I` ExecStart that
+  #   never matches `hermesBin` and omits wrapper env vars like
   #   `HERMES_WEBAPP_DIST`.
   # A Home Manager user unit writes both the unit file and its
   # `default.target.wants` symlink during `linkGeneration` with no user bus
-  # needed, so `user@1000.service` (via `linger = true`) starts the gateway
-  # reliably on first boot and every snapshot restore. `90-nix.conf` layers the
-  # shared resource caps and environment on top.
+  # needed, so `user@1000.service` starts the gateway reliably on first boot
+  # and every snapshot restore. `90-nix.conf` layers the shared resource caps
+  # and environment on top.
   systemd.user = {
     services = {
-      hermes-gateway = lib.mkIf isServer {
+      hermes-gateway = lib.mkIf hasHermes {
         Unit = {
           Description = "Hermes Agent Gateway";
           After = [ "network-online.target" ];
@@ -1322,40 +1243,21 @@ in
     };
   };
 
-  # On desktop, ensure `~/.config/systemd/user/hermes-gateway.service` is a
-  # regular writable unit owned by Hermes (not a read-only symlink to the
-  # retired Nix-managed `hermes-agent.service`) so `hermes gateway restart` and
-  # `hermes update` can refresh it in place without EROFS. The server uses the
-  # declarative Home Manager unit above instead.
-  home.activation.hermesGatewayUnit = lib.mkIf isDesktop (
-    let
-      serviceName = "hermes-" + "gateway.service";
-    in
-    lib.hm.dag.entryAfter [ "linkGeneration" "hermesAgentSetup" ] ''
+  # Clean up the legacy writable gateway unit and checkout wrapper before
+  # Home Manager links the declarative `hermes-gateway.service` unit.
+  home.activation.hermesGatewayLegacyCleanup = lib.mkIf isDesktop (
+    lib.hm.dag.entryBefore [ "linkGeneration" ] ''
       unit="$HOME/.config/systemd/user/hermes-gateway.service"
-      want=${lib.escapeShellArg hermesBin}
-      if [ -L "$unit" ]; then
+      if [ -e "$unit" ] && [ ! -L "$unit" ]; then
         run ${pkgs.coreutils}/bin/rm -f "$unit"
       fi
-      # A unit that exists but names a different binary is stale: hermesBin can
-      # move (checkout -> packaged build, or a new store path after a flake
-      # bump) while the unit file keeps the old ExecStart, so every
-      # `nixos-rebuild switch` would silently keep running the previous build.
-      stale=0
-      if [ -e "$unit" ] && ! ${pkgs.gnugrep}/bin/grep -qF -- "$want" "$unit"; then
-        stale=1
-        run ${pkgs.coreutils}/bin/rm -f "$unit"
+      want="$HOME/.config/systemd/user/default.target.wants/hermes-gateway.service"
+      if [ -L "$want" ]; then
+        run ${pkgs.coreutils}/bin/rm -f "$want"
       fi
-      if [ ! -e "$unit" ] && [ -x "$want" ]; then
-        HERMES_HOME=${lib.escapeShellArg hermesHome} \
-        SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt \
-          run ${lib.escapeShellArg hermesBin} gateway install --if-missing --start-on-login --no-start-now || true
-      fi
-      ${pkgs.systemd}/bin/systemctl --user daemon-reload 2>/dev/null || true
-      # Only when the unit was rebuilt: drop the old process so the new store
-      # path is what actually runs. try-restart is a no-op if it is not up.
-      if [ "$stale" = 1 ]; then
-        ${pkgs.systemd}/bin/systemctl --user try-restart ${serviceName} 2>/dev/null || true
+      wrapper="$HOME/.local/bin/hermes"
+      if [ -e "$wrapper" ] && ${pkgs.gnugrep}/bin/grep -qF ${lib.escapeShellArg "${hermesHome}/hermes-agent"} "$wrapper" 2>/dev/null; then
+        run ${pkgs.coreutils}/bin/rm -f "$wrapper"
       fi
     ''
   );
@@ -1745,7 +1647,7 @@ in
     packages =
       lib.optionals hasHermes (
         [
-          hermesBootstrap
+          hermesPkg
           delegatorWrapper
           kanbanDeadline
           pkgs.uv
@@ -1757,16 +1659,13 @@ in
       ++ lib.optionals isDesktop [
         skillsBackup
         stewardHealthCheck
-      ]
-      # The ephemeral server has no writable checkout to bootstrap, so ship the
-      # packaged build itself (also what `hermesBin` points at there).
-      ++ lib.optionals isServer [ hermesPkg ];
+      ];
 
     activation = {
       # Declarative state setup (replaces upstream's homeManagerModule without
       # writing ~/.hermes/.managed or exporting HERMES_MANAGED): keeps config.yaml,
-      # .env, SOUL.md, and declarative plugins managed by Nix while leaving the
-      # git checkout free to self-update from the GUI or `hermes update`.
+      # .env, SOUL.md, and declarative plugins managed by Nix. Hermes itself is
+      # the read-only Nix package; nothing here supports a checkout self-updater.
       hermesAgentSetup = lib.mkIf hasHermes (
         lib.hm.dag.entryAfter [ "writeBoundary" "linkGeneration" ] ''
           run ${pkgs.coreutils}/bin/mkdir -p ${
@@ -1782,11 +1681,11 @@ in
           }
           run ${pkgs.coreutils}/bin/chmod 0700 ${lib.escapeShellArg hermesHome}
 
-          # Remove any leftover package-manager lock marker so `hermes update`
-          # and the GUI Update button operate on the git checkout.
+          # Remove legacy writable-checkout update markers and channel records.
           run ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${hermesHome}/.managed"}
 
           run ${configMergeScript} ${generatedConfig} ${lib.escapeShellArg "${hermesHome}/config.yaml"}
+          run ${pkgs.yq-go}/bin/yq -i 'del(.update.installs)' ${lib.escapeShellArg "${hermesHome}/config.yaml"} 2>/dev/null || true
           run ${pkgs.coreutils}/bin/chmod 0600 ${lib.escapeShellArg "${hermesHome}/config.yaml"}
 
           run ${envMergeScript} ${lib.escapeShellArg "${hermesHome}/.env"} 0600 ${
