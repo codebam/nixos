@@ -61,8 +61,9 @@ let
       }
 
       # The system unit needs polkit (org.freedesktop.systemd1.manage-units);
-      # security/default.nix grants that to wheel from a local active session
-      # without a prompt, so the sway keybind does not stall on a password.
+      # security/default.nix grants all polkit actions to wheel unconditionally
+      # (local, locked, and SSH sessions) without a prompt, so neither the
+      # sway keybind nor remote invocation stalls on a password.
       # The --user unit needs no authentication at all.
       on() {
         systemctl start "$unit"

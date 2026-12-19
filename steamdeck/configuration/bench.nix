@@ -3,12 +3,10 @@
 {
   # A VT a remote agent can borrow for a benchmark run.
   #
-  # sudo is off on purpose (modules/security/default.nix) and the polkit rule
-  # there excludes SSH sessions, so a remote agent cannot elevate here — which
-  # is right for a machine that lives in a living room. What a remote benchmark
-  # actually needs is not a shell: it is one tty2 session holding the seat for
-  # a few minutes, running a fixed harness, and then tty1 back. That is all
-  # this unit is, and it is the only thing the rule below allows.
+  # sudo is off on purpose (modules/security/default.nix), while wheel gets
+  # unconditional passwordless polkit (including SSH) by design. This unit
+  # gives a remote benchmark a clean, repeatable way to borrow tty2 for a
+  # fixed harness and hand tty1 back afterward without invoking an ad-hoc shell.
   #
   # `systemctl start viewport-bench@deck.service` runs ~/bench/deck.sh as
   # codebam. The command lives in codebam's home so iterating on the harness
@@ -43,10 +41,10 @@
     };
   };
 
-  # The narrow exception to "an SSH session cannot elevate": codebam may start
-  # and stop that one templated unit from any session, and nothing else. It is
-  # scoped twice — by user and by unit name — so it cannot become a way to
-  # manage arbitrary units.
+  # Explicit unit-scoped grant for codebam to start and stop viewport-bench@*
+  # from any session. Redundant while modules/security/default.nix grants wheel
+  # passwordless polkit unconditionally, and kept as documentation/guardrail if
+  # the global wheel rule is ever narrowed.
   security.polkit.extraConfig = ''
     polkit.addRule(function(action, subject) {
         var unit = action.lookup("unit");
