@@ -1,10 +1,10 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   users = {
     mutableUsers = false;
     users = {
       root = {
-        hashedPassword = "$6$GKIRYDCTJO3SOTfb$nZuvpwjNYh./Sxc3WFB4.Y7rGx6XcmPYhYZ.bmDGExMkouIsKf.tYefX6LEhOGLMdlQ8.ipovClQ6U8ZtQNBm0";
+        hashedPasswordFile = config.sops.secrets.root-hashed-password.path;
       };
       codebam = {
         isNormalUser = true;
@@ -24,7 +24,7 @@
         ];
         description = "Sean Behan";
         extraGroups = [ "wheel" ];
-        hashedPassword = "$6$TIP8YR83obmkq8T2$T3lYdPbPj9wysMznNlS5J0qHo2eyTr43aF/ZWSMWHdNRob4dkBB0s3KpBLUgYRTyPZxbb1ZgeqCrrx.DEEkQX1";
+        hashedPasswordFile = config.sops.secrets.codebam-hashed-password.path;
         packages = [ ];
         shell = pkgs.nushell;
         linger = true;
@@ -36,6 +36,7 @@
           "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkAAAVA6j8AF/Z6qBJO714eyMf/n/bxGrTIOhLa5v3587B+jBqul2d48+fdK9ieLPsoV3oKN0tNV44DMozJqfTTJBV7rm69c6ul+HLenFftfKMZqnoni0pHjrJtjVnCRv5A/pEcrUbJWeCpFd/hG4dIOdkFtAFyF8avw0etha7mxjrkfHsgdkSB3GYdjPmHnWvb0YNIFo+pS7XHPqjMRlWGlbir5/ot3MA8IMQS3SSj6wNg4ShWBEoWQuSvFWQwrBLsdUObGdpUbn46wYicqwiiEzWv5ZswmQemfXMKQ0CFBuwxu8BkpDlYN2EAYTVAhTLbjP1Aot4/GrcJSMdinKxG8GIrsn/xsZqLgqXHJfC4m4LqQPGueY89lgnfBRvXmm5h2s3n0Lo0fKmxBcWH5pSAOAE2XxNjjJ8v/w4s0YMVoX6Q2wwGXA7PDdhtqgFal6786hTZieoNwypXQs1S9scog7ZFq6m0lbeSn1AG2y6cyxcUYJEQQbIs3rsI2aqs41KHettg/B9x02gPE13tLtPJzbF4Gzdtm19tnhrmozECTrzaG6bM/UCGMLqu9dUDFu5rTgW/jy64m/Jql+cusETDCB65yFc0QJLcwmimg8FXshUvxeANBMe1FG6eGbJvSqxpxt4t/QrSLZmjQnupns2LHn/WCOVLhIcVaIj1gknpKEkmUtQBBytz4J9MRhxlNAPtd+BTe0rw0zdp3XNSUqznIbSSX4Na0UjLr77vDtWLm2P2NJZvGuEea73V87P6JeyLM6pNQtCk81i9dH8Mmp6ZKo2YwJeKbwZH/ioDl75++q/Egcdrag30xF+c7IvRBQ9BJXzeIcaNkNmYWu610sQj+14Y9X+ro2EH4AUkJkYyo2OyEgokWJ7GptnTVGRADJJ5/ccbdPkLe/AhltLDx4/EIEvbse6VVUrTDtYXnP8s/HuN6ZUk3zfX8lSYVbS6KCh9/KlCHAtjbV6MDORhgNl8Lvz9rwvC6TWrrD5HbiRlyHyYTd8iPSKvTq8H6tHf6Zj9AI05j2ZGwre5B2QKDHADd0VqTaRcedTuUfBRpQDP4ItqmzKudGm9nVYF5YuEkYRFxVLdvmG5gFPkHKqXTB/q+2Fb6KvfDt+OMIKJ9Te5LSvkoQa1/RRkC80Z+A1dBqa9uyB7CJ6kpqwY4FRlN76daKdFwYQCud47rmc1+M+xJ3OWEF4E0woJtWZSIAnQh9twfCIKh/Vovid4tYfaonCV+G2cIzKXhZBG6pjsu2uNnaQdskIZigspsw1Rexa149yUZTWII9ogtaCVyZJ373SE9adlcwoUsDkzKZhs3IET+UoNYiubGUWHiP6/1VLNUbA673vYyrs2Ak8RAWOsdGAbYrpi2aeQvE/FibmSkzJ1pWwmoUuJkqNYyQODxfebTU6FyOJDUoRhxjTGe7Ookdn5rSJOrqHljBIv5HkRvExrrqZcCgG32t2vH1jwjJET/nu1T4TYXXO4j8vKSVgOz0yOraZw70v3Gi/CZi98MwY+u3f/blyw/irpiospp806ZNHflWrmUMMnmR6bC109NWnrlfM3mfuz1FEngk6Lpk/Jt8GOigJ1g6Y/d02e0hNMW2Sq9FsnO8fRpYGJak1ScIbqPGLDRCQ1x6kA+6IShDCSR9LOkwuO9I1B/3740yxDYvecnnV942mH9aDgFEga7L1qAHTQpNmS05i8Exo4ua2yY7uvBOGLaXShaJbo/36cS7A/NcmxZMyNs8D0Q49Z9nLSjOFFycXU/PkrXvS2p6xP5PSAH1gsgBg2J3KKvAVweggeEVN+ u0_a242@localhost" # termux
           "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkAAAVAZ/8NGvPcEmHckAQs09P3Nr5KA3Ec2NuZAABxRSjEYuNUk4rRIyJ4m8nF3GHbwZUE8ZSj0DVE3MYUM2NbrzR+TInzV/zWQbrVrEPJbFaNBc8oXiWdF9tpQraFKlefc171xPNH3/cgr91nHRL88DDhO32pz9fpTSTmViEHvyUv+JIvbJboGN3QzCt9EQ8sG7kOIJiR1tlWV3xHjTHSBACv1rfy+KsnSzf6TRO27NjS91vj0fxIBe5NjlbbuktjiwLrFK7m9CYdDh39BWUInHEzKJg5ibkITF4jGjQDdiimUfE0ehHTzKbwq5eQ2MIbjGT8mwqoR8stSSwC/NKNOOCtrt4Pm+soalmzihXp289a7V/l4rqDC5Ho0zeFkmvIJl/Aeet2KePIiWxQcZWdChYuIBtjtYuvO0T3yT5UvIqhIaW+2F7u6Asm9JVREKrCP4vdiPnPx8RLZYZssK+amXKQxe+NUdL8IapIXGVzVaNHAvZzVtnVl0KpIfVEvut1dzgiXWVQuSc4g2MuAbjr1/fjlNmowrkqkSM0FIh3eRwJx6oMu7LSrBTkxN7Btq5f22KdkRlu1k0XVREtOQBWFRqUxk3q/SpyCrBgdutL3UQU0a10+usyhwK0cNAlfMWzKzwoW7QfJ1LXT5YLvIN4qDkdIYs088inDZlu2cUvWR4F4wNZjmjr9LalZUCn3tHUilCUAmAnowDErh3i1q2BkunPB5K55z1KCbBsVWgCLORoM4chAVp3bSXuMv7hyGQszbV9gIhVJhzJOesgteiNpKT/rLMlA1/t1HRflISzIiLyA6uYi7jNjLYOnZmMjNMRdeX8yfWB5/S1lP35t6RNpMy4cLvU6272nY7UKT5URPSRVhvv5iBx9vkqouZu5kxs4F+uEEX8B79Y2C11/jTVWzL/oWtncwTnj0MsY1Lfy3pSjJ+pzVwQF/S7prQNzM0SbU4cOU4rEvY835l5eZ/jtkxYyC84Vgpwkws4q0vrTU6LSjhwUE+o/HpWqy8MQl8b/5evodPFpCXnDU61umJEOlD0VR9ak6bpuyRpbNIlSqXJ6hHYEliu8aaYcDqf+D3N1+gaG31ITG459qL1ILbFHbLHJU8wf5DctTEVYJY0cki4fxba4LoN80SFuGkNIcUyBo9NU7zx5IUrZmg8WjH6MaNMb6lryP7W9005vENvwtdNjEqre9/PXvxXV/v/F96nG6mzHH/tFc/lqNHWmDbGBZyN/Od38pT+oHxX2Fl0xJ9/AGkjgLAYr0AtB6ZLcHT35sNtxEbfJELlidKRbl1h/PJk62yCqsgyZPMQ7ITwcxU2rwzpR++qVqunU8zFlSuQs+6Z7vCLXeXbXA6EdC5TClovZt7FvvRR+QFNlW1WwGqs1TDaH/eZ+8P73zDYL/fK+slVtcjvhXzHVyXeUtntBCBqhqz09jMTex/8Skax9RJeYBy/uZkwEiK3wuJYO+OLXMOrOhUYcHqERrNgRdOYvRYsMtmdofoeGCgcLOah98tN692jziB9cS9KcoEla5i5hbVHO50AsTTj4QCjrqgMOtLyz/NyrsK4xRI3Po9ZJXeMOsW/IVmMJCGt5kVTnsoC1ypJJm1OrdS2BrIMQQ6FP/rBZdUZtpPeqV+q1m+kEOp8yvXfsLGC04T8viT45DCZHr+OeA3zw4i8XOygsCdZM8VLSCDl7XsOWfIIvkzE2ucbTxHSIRx72n3Iyu2vdkogBHLQ110FcR6DcSDH3bs9LHwr4e6X1TfTmLfD60HmAbeif4O/i2wcXimTgZrTsJ5za8q4 codebam@nixos-usb" # nixos-usb
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEkBfTf9i6kG6P+HGWN3ghszdxQYmXzxllIlxPkwuyCo codebam@nixos-desktop (bootstrap)"
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJzLbcPx56ylMDP9XT9J25kw4kDPxu/zBzI9G4lL9Bxs droid@debian" # droid@debian
         ];
       };
     };

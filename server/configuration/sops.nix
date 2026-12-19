@@ -34,6 +34,15 @@ in
     };
 
     secrets = {
+      # Declarative user password verifiers (installed before user creation).
+      root-hashed-password = {
+        neededForUsers = true;
+        mode = "0400";
+      };
+      codebam-hashed-password = {
+        neededForUsers = true;
+        mode = "0400";
+      };
       openrouter-api-key = agentSecret;
       context7-api-key = agentSecret;
       cloudflare-api-key = agentSecret;
