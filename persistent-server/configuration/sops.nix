@@ -68,6 +68,13 @@ in
       couchdb-admin-password = rootSecret;
       livesync-password = rootSecret;
 
+      # Headless LiveSync mirror on the persistent host (obsidian-vault-sync.nix).
+      # The E2EE passphrase is the vault's existing plugin passphrase; the
+      # encrypted ID derivation key is the plugin's fixed-key ciphertext that
+      # the LiveSync CLI requires to validate version 1 ID configuration.
+      obsidian-livesync-e2ee-passphrase = rootSecret;
+      obsidian-livesync-id-derivation-key-encrypted = rootSecret;
+
       # Repo-scoped GitHub deploy key reused from the ephemeral server's own
       # file. The manager must add the persistent host's age recipient to the
       # viewport-deploy-key rule and run `sops updatekeys` on that file too.

@@ -40,6 +40,7 @@
     ./users.nix
     ./couchdb.nix
     ./obsidian-backup.nix
+    ./obsidian-vault-sync.nix
   ];
 
   # Persistent host initially takes the compute role: the desktop remains the
