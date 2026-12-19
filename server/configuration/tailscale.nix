@@ -46,7 +46,7 @@ let
         printf 'data-urlencode = "client_secret=%s"\n' "$(<${lib.escapeShellArg oauthSecret})"
         printf 'data-urlencode = "grant_type=client_credentials"\n'
       } > "$RUNTIME_DIRECTORY/token-curlrc"
-      response="$(curl --config "$RUNTIME_DIRECTORY/token-curlrc" --silent --show-error --fail)"
+      response="$(curl --config "$RUNTIME_DIRECTORY/token-curlrc" --silent --show-error --fail --max-time 30)"
       rm -f "$RUNTIME_DIRECTORY/token-curlrc"
 
       token="$(printf '%s' "$response" | jq -r '.access_token // empty')"
@@ -65,7 +65,7 @@ let
         printf 'header = "%s"\n' 'Content-Type: application/json'
         printf 'data-binary = "@%s"\n' "$RUNTIME_DIRECTORY/key-request.json"
       } > "$RUNTIME_DIRECTORY/key-curlrc"
-      response="$(curl --config "$RUNTIME_DIRECTORY/key-curlrc" --silent --show-error --fail)"
+      response="$(curl --config "$RUNTIME_DIRECTORY/key-curlrc" --silent --show-error --fail --max-time 30)"
       rm -f "$RUNTIME_DIRECTORY/key-curlrc" "$RUNTIME_DIRECTORY/key-request.json"
 
       key="$(printf '%s' "$response" | jq -r '.key // empty')"
@@ -76,6 +76,7 @@ let
       printf '%s' "$key" > "$key_file"
       how="an API-minted ephemeral key"
     elif [[ -s ${lib.escapeShellArg authKey} ]]; then
+      umask 077
       # Fallback for a hand-minted key: strip the trailing newline sops adds so
       # the value handed to tailscaled is exactly the tskey-auth-* string.
       tr -d '\r\n' < ${lib.escapeShellArg authKey} > "$key_file"

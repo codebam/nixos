@@ -37,6 +37,8 @@ _: {
         "/var/lib/bluetooth"
         "/var/lib/iwd"
         "/var/lib/nixos"
+        # Prevent userborn legacy uid-map import from re-running on every boot.
+        "/var/lib/userborn"
         # The daily system.autoUpgrade timer is Persistent=true and stores its
         # last-trigger stamp here; the root wipe would otherwise make a boot
         # after the scheduled time forget the missed run until the next day.
@@ -75,6 +77,7 @@ _: {
           ];
           files = [
             ".claude.json"
+            ".bash_history"
             # KConfig writes a temp file and renames it over the target to
             # save atomically. A file bind mount is a mount point, so that
             # rename fails with EBUSY and KConfig reports it as "Disk full?"
@@ -292,7 +295,17 @@ _: {
               mode = "0700";
             }
             ".local/share/uv"
+            ".local/share/voxtype"
+            ".local/state/systemd/timers"
             ".local/bin"
+            # Shared GTK theme/font bridge across desktop, laptop, and Deck.
+            ".config/gtk-3.0"
+            ".config/gtk-4.0"
+            # Calendar MCP OAuth state (registered on all HM hosts).
+            {
+              directory = ".config/google-calendar-mcp";
+              mode = "0700";
+            }
             # SigmaShake Desktop: license, prefs, daemon state. Not generated
             # by the flake; a root wipe would drop the login.
             ".sigmashake"

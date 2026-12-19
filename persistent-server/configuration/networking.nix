@@ -35,12 +35,9 @@
     nftables.enable = true;
     firewall = {
       enable = true;
-      # Public SSH stays open for bootstrap/break-glass until the tailnet path
-      # is verified; sshd itself is key-only (services.openssh.settings in
-      # server/configuration/services.nix) and is opened by
-      # services.openssh.openFirewall = true in this host's default.nix.
-      # No web ports are exposed publicly: cloudflared, when enabled later,
-      # is outbound-only.
+      # Public :22 is closed (services.openssh.openFirewall = false in
+      # default.nix); SSH is reachable over tailscale0 (trustedInterfaces).
+      # No web ports are exposed publicly: cloudflared is outbound-only.
       allowedTCPPorts = [ ];
       allowedUDPPorts = [ ];
       trustedInterfaces = [ "tailscale0" ];

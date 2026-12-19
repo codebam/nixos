@@ -43,7 +43,10 @@ in
   systemd.services.subuid-mappings = {
     description = "Write /etc/subuid and /etc/subgid for rootless podman";
     wantedBy = [ "multi-user.target" ];
-    before = [ "default.target" ];
+    before = [
+      "systemd-user-sessions.service"
+      "default.target"
+    ];
     after = [ "systemd-remount-fs.service" ];
     serviceConfig = {
       Type = "oneshot";

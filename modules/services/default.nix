@@ -102,21 +102,21 @@
           # mute-button/LED sync and WebHID apps without requiring root.
           KERNEL=="hidraw*", ATTRS{idVendor}=="14ed", ATTRS{idProduct}=="1026", TAG+="uaccess"
         '')
+        (writeTextDir "lib/udev/rules.d/70-local-uaccess.rules" ''
+          # uaccess alone grants the seat's active user; must sort before
+          # 73-seat-late.rules so systemd-logind applies dynamic ACLs.
+          KERNEL=="ntsync", TAG+="uaccess"
+
+          # 8BitDo controllers (including Ultimate 2C over USB/2.4GHz and Bluetooth):
+          # grant hidraw access so Wine/GE-Proton's hidraw/SDL2 backend sees them.
+          KERNEL=="hidraw*", ATTRS{idVendor}=="2dc8", MODE="0660", TAG+="uaccess"
+          KERNEL=="hidraw*", KERNELS=="*2DC8:*", MODE="0660", TAG+="uaccess"
+
+          # MelGeek Made68 Ultra
+          SUBSYSTEM=="usb", ATTR{idVendor}=="1f3a", ATTR{idProduct}=="efe8", TAG+="uaccess"
+          SUBSYSTEM=="usb_device", ATTR{idVendor}=="1f3a", ATTR{idProduct}=="efe8", TAG+="uaccess"
+        '')
       ];
-      extraRules = ''
-        # uaccess alone grants the seat's active user; an explicit
-        # MODE was redundant with the tag's dynamic ACL.
-        KERNEL=="ntsync", TAG+="uaccess"
-
-        # 8BitDo controllers (including Ultimate 2C over USB/2.4GHz and Bluetooth):
-        # grant hidraw access so Wine/GE-Proton's hidraw/SDL2 backend sees them.
-        KERNEL=="hidraw*", ATTRS{idVendor}=="2dc8", MODE="0660", TAG+="uaccess"
-        KERNEL=="hidraw*", KERNELS=="*2DC8:*", MODE="0660", TAG+="uaccess"
-
-        # MelGeek Made68 Ultra
-        SUBSYSTEM=="usb", ATTR{idVendor}=="1f3a", ATTR{idProduct}=="efe8", TAG+="uaccess"
-        SUBSYSTEM=="usb_device", ATTR{idVendor}=="1f3a", ATTR{idProduct}=="efe8", TAG+="uaccess"
-      '';
     };
     openssh = {
       enable = true;

@@ -32,7 +32,7 @@ let
     useHistory = true;
     notifyThresholdOfRemoteStorageSize = 0;
     additionalSuffixOfDatabaseName = "53c8d4e46cec6156";
-    deviceAndVaultName = "nixos-server-persistent";
+    deviceAndVaultName = "nixos-server";
     settingVersion = 10;
   };
 
@@ -90,7 +90,7 @@ in
     after = [
       "couchdb.service"
       "couchdb-livesync-bootstrap.service"
-      "sops-nix.service"
+      "sops-install-secrets.service"
       "srv.mount"
     ];
     wants = [

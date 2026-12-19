@@ -53,19 +53,14 @@ in
     # even though Tailscale Serve is healthy, and made `ssh nixos-server`
     # fail with "Temporary failure in name resolution". Pin the names that
     # must work in /etc/hosts, which answers before DNS. Only this host's own
-    # MagicDNS name is pinned: it never changes, while nixos-server's tailnet
-    # address is now minted per Hetzner provision.
+    # MagicDNS name is pinned: it never changes, while nixos-server-ephemeral's
+    # tailnet address is minted per Vultr nixos-anywhere provision.
     hosts = {
       "100.101.46.50" = [ "nixos-desktop.tail7d7a2.ts.net" ];
-      # nixos-server is deliberately NOT pinned here: snapshots are scrubbed of
-      # /var/lib/tailscale before create-image, so every restored instance mints
-      # a fresh ephemeral tailnet IP. Pinning a stale address breaks `ssh
-      # nixos-server` by routing to a dead IP; MagicDNS resolves the live node
-      # when IVPN is off, and `tailscale status` gives the current IP otherwise.
-      # The old Netcup box keeps its own name; it is being retired.
-      "100.122.189.88" = [
-        "nixos-legacy-server"
-        "nixos-legacy-server.tail7d7a2.ts.net"
+      # Persistent Hetzner cx33 host (stable tailnet IP).
+      "100.72.128.18" = [
+        "nixos-server"
+        "nixos-server.tail7d7a2.ts.net"
       ];
     };
 

@@ -66,7 +66,7 @@
           || !lib.any (tunnel: lib.any (host: host == "hermes.codebam.ca") (lib.attrNames tunnel.ingress)) (
             lib.attrValues config.services.cloudflared.tunnels
           );
-        message = "services.hermes.role=compute hosts must not route hermes.codebam.ca via cloudflared unless services.hermes.allowPublicWebapp is explicitly true; set services.hermes.telegramGateway on exactly one host for Telegram delivery";
+        message = "services.hermes.role=compute hosts must not route hermes.codebam.ca via cloudflared unless services.hermes.allowPublicWebapp is explicitly true";
       }
     ];
   };

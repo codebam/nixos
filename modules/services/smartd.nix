@@ -4,7 +4,7 @@
     enable = true;
     autodetect = true;
     # smartd's default notification path is mail, which isn't configured here.
-    # Route failures to the desktop notification daemon instead.
+    # Broadcast failures via wall(1) to logged-in terminals (no mail configured).
     notifications.wall.enable = true;
   };
 

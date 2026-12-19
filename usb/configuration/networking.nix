@@ -9,13 +9,9 @@
         "nixos-desktop"
         "nixos-desktop.tail7d7a2.ts.net"
       ];
-      "100.122.147.18" = [
+      "100.72.128.18" = [
         "nixos-server"
         "nixos-server.tail7d7a2.ts.net"
-      ];
-      "100.122.189.88" = [
-        "nixos-server-ephemeral"
-        "nixos-server-ephemeral.tail7d7a2.ts.net"
       ];
     };
     networkmanager = {

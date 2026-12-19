@@ -240,7 +240,7 @@ in
       };
       hermes-webapp-secret = { };
       # Server admin password for the local CouchDB backing Self-hosted
-      # LiveSync at obsidian.codebam.ca (desktop/configuration/obsidian-livesync.nix).
+      # LiveSync at obsidian.codebam.ca (modules/services/obsidian-livesync.nix).
       # Rendered into couchdb-admins.ini (owned by couchdb) and the bootstrap's
       # environment file (root-owned). Root-owned here, never printed.
       couchdb-admin-password = {

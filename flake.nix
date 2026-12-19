@@ -369,11 +369,10 @@
           ];
         };
 
-        # Persistent Vultr Toronto vc2-2c-4gb host (2 vCPU / 4 GiB RAM /
-        # 80 GB local SSD for OS + packages, plus a separate 200 GB premium
-        # block volume mounted at /srv; no impermanence): based on the
-        # ephemeral nixos-server compute profile, with its own
-        # CouchDB/LiveSync instance and nightly R2 backup. See
+        # Persistent Hetzner Cloud cx33 host (4 vCPU / 8 GiB RAM / 80 GB root
+        # SSD + 200 GB Hetzner Cloud Volume at /srv; no impermanence): owns
+        # Telegram long polling, CouchDB/LiveSync, obsidian-vault-sync, public
+        # hermes.codebam.ca, and nightly R2 backups. See
         # docs/nixos-server-persistent.md.
         nixos-server = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };

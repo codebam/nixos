@@ -5,6 +5,7 @@
 
     ../../modules/system/nixpkgs.nix
     ../../modules/system/nix.nix
+    ../../modules/system/gcs-nix-cache.nix
     ../../modules/system/journald.nix
     ../../modules/system/sysctl.nix
     ../../modules/system/time.nix
@@ -43,11 +44,9 @@
     ./obsidian-vault-sync.nix
   ];
 
-  # Persistent host initially takes the compute role: the desktop remains the
-  # messaging/Telegram/cron host until a deliberate migration. No Telegram
-  # token or desktop cron fleet is mounted here.
-  # Serve the Hermes Webapp dashboard at https://hermes.codebam.ca through the
-  # persistent server's cloudflared tunnel (does not mount Telegram tokens).
+  # Persistent Hetzner cx33 host: compute role for cron scheduling (desktop
+  # keeps the merge/cron fleet), while owning Telegram long polling and the
+  # public Hermes Webapp dashboard at https://hermes.codebam.ca.
   # Public :22 is closed now that tailnet SSH (tailscale0 trusted interface)
   # is verified; OpenSSH stays enabled for tailnet access with the key-only
   # settings in server/configuration/services.nix.

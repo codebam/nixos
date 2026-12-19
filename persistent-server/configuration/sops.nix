@@ -22,14 +22,11 @@ let
   );
 in
 {
-  # Persistent Vultr server secrets. Same sops-nix conventions as the ephemeral
-  # nixos-server (server/configuration/sops.nix), but this host is long-lived:
-  # give it its own stable age identity, enrolled in .sops.yaml before first
-  # boot (docs/nixos-server-persistent.md). The identity is injected at
-  # /var/lib/sops-nix/key.txt by nixos-anywhere --extra-files. `generateKey`
-  # is only the unenrolled-bootstrap safety net; until its printed public key
-  # is enrolled and secrets re-wrapped, first boot cannot decrypt anything
-  # (sshd on :22 remains reachable because this host opens public 22).
+  # Persistent Hetzner cx33 server secrets. Same sops-nix conventions as
+  # nixos-server-ephemeral (server/configuration/sops.nix), with its own
+  # stable age identity enrolled in .sops.yaml (docs/nixos-server-persistent.md)
+  # and injected at /var/lib/sops-nix/key.txt by nixos-anywhere --extra-files.
+  # Public :22 is closed; access is over Tailscale.
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
     defaultSopsFormat = "yaml";
@@ -83,11 +80,10 @@ in
 
       # Telegram bot token for the Hermes gateway moved to this host
       # (services.hermes.telegramGateway = true).
-      qwen-bot-telegram-key = rootSecret;
+      qwen-bot-telegram-key = agentSecret;
 
       # Repo-scoped GitHub deploy key reused from the ephemeral server's own
-      # file. The manager must add the persistent host's age recipient to the
-      # viewport-deploy-key rule and run `sops updatekeys` on that file too.
+      # file (nixos-server-persistent-pq is enrolled in .sops.yaml).
       viewport-deploy-key = agentSecret // {
         sopsFile = ../../secrets/viewport-deploy-key.yaml;
       };

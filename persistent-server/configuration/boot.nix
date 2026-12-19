@@ -58,7 +58,7 @@ in
     };
     # Required mount (no `nofail`): a missing/unformatted data volume fails
     # boot loudly instead of silently starting an empty CouchDB/git tree on
-    # the root disk. On a fresh 200 GB volume run `mkfs.ext4 -L data /dev/vdb`
+    # the root disk. On a fresh 200 GB volume run `mkfs.ext4 -L data /dev/sdb`
     # once before first boot (docs/nixos-server-persistent.md).
     "/srv" = {
       device = "/dev/disk/by-label/data";

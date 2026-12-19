@@ -33,7 +33,7 @@ in
           group = "navidrome";
         }
         # CouchDB database files and its runtime-writable local.ini live
-        # here (desktop/configuration/obsidian-livesync.nix); root is wiped
+        # here (rollback copy; live service moved to persistent nixos-server via modules/services/obsidian-livesync.nix); root is wiped
         # at boot on this host.
         {
           directory = "/var/lib/couchdb";
@@ -92,11 +92,6 @@ in
             "Android"
             ".android"
             ".config/sunshine"
-            # KDE's GTK integration writes the theme/font bridge here;
-            # kde-gtk-config regenerates these files on login only when it
-            # notices a change, so a wiped copy silently resets GTK apps.
-            ".config/gtk-3.0"
-            ".config/gtk-4.0"
             # Session env/shutdown scripts sourced by startplasma, and the
             # XDG autostart entries the Plasma session launches.
             ".config/plasma-workspace"
@@ -125,12 +120,6 @@ in
             }
             {
               directory = ".local/share/matrix-bridge";
-              mode = "0700";
-            }
-            # The Calendar MCP stores OAuth tokens here; without persistence,
-            # the root wipe requires authenticating again after every boot.
-            {
-              directory = ".config/google-calendar-mcp";
               mode = "0700";
             }
             # Dedicated Google Chrome profile for the off-stream `youtube-music`

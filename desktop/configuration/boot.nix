@@ -75,7 +75,10 @@ in
   # remains the active bootloader; keep stock systemd so chaotic's
   # systemd_cachyos-eac override does not rebuild systemd locally just to add a
   # .signed file that lzbt ignores anyway.
-  chaotic.cachyos-eac.enable = true;
+  chaotic.cachyos-eac = {
+    enable = true;
+    service.enable = true;
+  };
   systemd.package = lib.mkForce pkgs.systemd;
 
   specialisation.eac.configuration = {

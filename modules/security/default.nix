@@ -14,12 +14,6 @@ _: {
       };
     };
 
-    # wrappers = {
-    #   pkexec = {
-    #     enable = lib.mkForce false;
-    #   };
-    # };
-
     polkit = {
       enable = true;
       extraConfig = ''
