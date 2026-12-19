@@ -8,18 +8,11 @@
 let
   # qemu guest images do not share one boot layout: the Netcup/Proxmox
   # variants come up under UEFI and boot systemd-boot from a GPT ESP, while
-  # Hetzner's custom-image VMs need GRUB installed for both firmware paths --
-  # shared (cpx*) instances start under SeaBIOS, dedicated (ccx*) instances
-  # start under UEFI and an MBR-only disk drops them to the UEFI shell. Modules
-  # in `image.modules` are evaluated as an extension of this configuration, so
-  # an image selects its layout for itself, while the host's own evaluation
-  # keeps the default.
-  #
-  # The default is `bios` because this host's own evaluation is what
-  # nixos-anywhere installs onto a Hetzner Cloud server (Server/grid: SeaBIOS,
-  # no UEFI option in the API). server/configuration/disko.nix writes the
-  # matching layout: GPT with a `bios_grub` partition, an ESP at /boot, and
-  # ext4 on `/`.
+  # Ephemeral Vultr KVM instances are installed directly via nixos-anywhere
+  # (no snapshot). Using `bios` with hybrid GRUB installs both the BIOS core
+  # image (`bios_grub`) and the removable UEFI binary on `/boot` so any Vultr
+  # plan boots cleanly regardless of firmware. server/configuration/disko.nix
+  # writes the matching layout on `/dev/vda`.
   biosBoot = config.image.bootMode == "bios";
 in
 {
@@ -32,7 +25,7 @@ in
     description = ''
       Boot layout of this host and of the disk images built from it: `uefi`
       writes a GPT ESP and boots systemd-boot; `bios` writes a hybrid GPT disk
-      (bios_grub partition plus an ESP at /boot) and installs GRUB on /dev/sda
+      (bios_grub partition plus an ESP at /boot) and installs GRUB on /dev/vda
       for hypervisors that only provide SeaBIOS, while the same disk still
       boots under UEFI.
     '';
@@ -54,12 +47,11 @@ in
           {
             # Hybrid: GRUB is installed for BIOS (core image in the GPT
             # bios_grub partition) AND for UEFI (removable-path binary on the
-            # ESP). Shared instances boot SeaBIOS, dedicated instances boot
-            # UEFI from the same snapshot; an MBR-only disk drops a ccx* box
-            # to the UEFI shell. No Secure Boot anywhere in this fleet.
+            # ESP). Supports both SeaBIOS and UEFI on Vultr KVM instances
+            # installed directly with nixos-anywhere. No Secure Boot.
             grub = {
               enable = true;
-              device = "/dev/sda";
+              device = "/dev/vda";
               efiSupport = true;
               efiInstallAsRemovable = true;
             };
@@ -149,50 +141,8 @@ in
           };
         };
 
-      # Hetzner Cloud snapshot: hybrid GPT qcow2 that the Cloud Console accepts
-      # as a custom image upload. "hybrid" (not "legacy") because the mount
-      # contract above always wants /dev/disk/by-label/ESP at /boot and GRUB
-      # needs a bios_grub partition to install its BIOS core image -- an MBR
-      # disk has neither, which left the image mounting an ESP that did not
-      # exist. nixpkgs' hybrid layout is exactly the disko layout: GPT, a 1 MiB
-      # bios_grub partition, a FAT32 ESP labelled ESP, ext4 root labelled
-      # nixos. With image.bootMode = "bios", GRUB is installed for SeaBIOS
-      # (core image into bios_grub) and for UEFI (removable BOOTX64.EFI on the
-      # ESP), so cpx* and ccx* instances boot the same snapshot.
-      # Uncompressed qcow2 on purpose -- Hetzner converts the upload itself,
-      # and a compressed variant buys nothing.
-      hetzner =
-        { config, ... }:
-        {
-          imports = [
-            (modulesPath + "/virtualisation/disk-size-option.nix")
-            (modulesPath + "/image/file-options.nix")
-          ];
-
-          image = {
-            bootMode = "bios";
-            baseName = lib.mkForce "nixos-server";
-            extension = "qcow2";
-          };
-
-          system.build.image = import (modulesPath + "/../lib/make-disk-image.nix") {
-            inherit lib config pkgs;
-            inherit (config.virtualisation) diskSize;
-            baseName = config.image.baseName;
-            format = "qcow2";
-            partitionTableType = "hybrid";
-            copyChannel = false;
-          };
-
-          # No public :22 on any provisioning path, this image included. The
-          # carve-out that used to live here assumed a fresh provision had no
-          # sops age key, so tailscale-join sat out and a closed sshd would
-          # have meant "Hetzner web console or nothing". That assumption is
-          # gone: the install ships a pre-enrolled age identity at
-          # /var/lib/sops-nix/key.txt (docs/hetzner-ephemeral-server.md), the
-          # join succeeds on the first boot, and the tailnet is deliberately
-          # the only way in -- networking.nix already leaves :22 closed.
-        };
+      # No snapshot image output: ephemeral Vultr instances are provisioned
+      # directly on the fly with nixos-anywhere (docs/vultr-ephemeral-server.md).
     };
   };
 }

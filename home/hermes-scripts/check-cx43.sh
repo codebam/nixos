@@ -23,7 +23,7 @@ if [ -z "$TOKEN" ] && [ -r "$token_file" ]; then
   TOKEN="$(tr -d '\n' < "$token_file")"
 fi
 if [ -z "$TOKEN" ]; then
-  echo "cx43-check: no readable Hetzner API token (looked for $token_file); see docs/hetzner-ephemeral-server.md" >&2
+  echo "cx43-check: no readable Hetzner API token (looked for $token_file); see docs/nixos-server-persistent.md" >&2
   exit 1
 fi
 

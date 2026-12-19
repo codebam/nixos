@@ -75,9 +75,8 @@ let
     '';
   };
 
-  # hcloud with its API token read from sops at run time, so the token never
-  # enters the store and no ~/.config/hcloud/cli.toml has to hold it. The
-  # provisioning flow that uses it lives in docs/hetzner-ephemeral-server.md.
+  # hcloud with its API token read from sops at run time (used for persistent
+  # Hetzner nixos-server management).
   hcloudWithToken = pkgs.writeShellApplication {
     name = "hcloud";
     runtimeInputs = [
@@ -87,27 +86,40 @@ let
     text = ''
       token="''${HCLOUD_TOKEN_FILE:-${lib.escapeShellArg osConfig.sops.secrets.hcloud-token.path}}"
       if [[ ! -r "$token" ]]; then
-        echo "hcloud: $token is not readable. Add hcloud-token to secrets/secrets.yaml with 'sops secrets/secrets.yaml', then switch this host; see docs/hetzner-ephemeral-server.md." >&2
+        echo "hcloud: $token is not readable. Add hcloud-token to secrets/secrets.yaml with 'sops secrets/secrets.yaml', then switch this host." >&2
         exit 1
       fi
       HCLOUD_TOKEN="$(cat "$token")" exec hcloud "$@"
     '';
   };
 
-  # Delete the stale ephemeral `nixos-server` tailnet device before a
-  # replacement Hetzner server is created from the snapshot
-  # (docs/hetzner-ephemeral-server.md §4b.5). The device left behind by a
-  # deleted instance keeps the name `nixos-server` registered, so the fresh
-  # boot's `tailscale up --hostname=nixos-server` would collide and come up
-  # as `nixos-server-1`. The snapshot itself carries no tailnet state
-  # (§4b.4 scrub), so pruning the leftover registration at create time is
-  # what guarantees the exact name. Fails closed: refuses while a Hetzner
-  # server with the same name exists (its live device must not be deleted),
-  # refuses non-ephemeral matches, and re-lists after deleting to prove the
-  # name is free. The OAuth secret and access token travel through curl
-  # --config files in a private mktemp dir; nothing secret reaches argv or
-  # stdout. Env overrides (TAILSCALE_API_BASE, *_FILE, HCLOUD_BIN) exist for
-  # the mock-API test; production defaults use the sops mounts above.
+  # vultr-cli with its API key read from sops at run time, so the key never
+  # enters the store or ~/.vultr-cli.yaml. Used for on-demand ephemeral
+  # nixos-server-ephemeral provisioning (docs/vultr-ephemeral-server.md).
+  vultrCliWithToken = pkgs.writeShellApplication {
+    name = "vultr-cli";
+    runtimeInputs = [
+      pkgs.vultr-cli
+      pkgs.coreutils
+    ];
+    text = ''
+      token="''${VULTR_API_KEY_FILE:-${lib.escapeShellArg osConfig.sops.secrets.vultr-api-key.path}}"
+      if [[ ! -r "$token" ]]; then
+        echo "vultr-cli: $token is not readable. Add vultr-api-key to secrets/secrets.yaml with 'sops secrets/secrets.yaml', then switch this host; see docs/vultr-ephemeral-server.md." >&2
+        exit 1
+      fi
+      VULTR_API_KEY="$(cat "$token")" exec vultr-cli "$@"
+    '';
+  };
+
+  # Delete the stale ephemeral `nixos-server-ephemeral` tailnet device before a
+  # replacement Vultr instance is provisioned with nixos-anywhere
+  # (docs/vultr-ephemeral-server.md). Fails closed: refuses while a Vultr
+  # instance with the same label exists (via Vultr REST API v2 with the key
+  # passed over curl --config so nothing secret touches argv), refuses
+  # non-ephemeral matches, and re-lists after deleting to prove the name is
+  # free. Env overrides (TAILSCALE_API_BASE, VULTR_API_BASE, *_FILE) exist for
+  # mock-API testing.
   tailscalePruneNixosServer = pkgs.writeShellApplication {
     name = "tailscale-prune-nixos-server";
     runtimeInputs = [
@@ -117,142 +129,155 @@ let
       pkgs.jq
     ];
     text = ''
-      dry_run=0
-      force=0
-      for arg in "$@"; do
-        case "$arg" in
-          --dry-run) dry_run=1 ;;
-          --force) force=1 ;;
-          -h|--help)
-            echo "usage: tailscale-prune-nixos-server [--dry-run] [--force]"
-            echo "Delete the ephemeral tailnet device named nixos-server-ephemeral (stale leftover"
-            echo "from a deleted Hetzner instance) so the next boot joins with that exact"
-            echo "hostname. --dry-run lists matches without deleting. Refuses while a"
-            echo "Hetzner server named nixos-server-ephemeral exists, unless --force is given."
-            exit 0
-            ;;
-          *)
-            echo "tailscale-prune-nixos-server: unknown argument: $arg" >&2
-            exit 2
-            ;;
-        esac
-      done
+            dry_run=0
+            force=0
+            for arg in "$@"; do
+              case "$arg" in
+                --dry-run) dry_run=1 ;;
+                --force) force=1 ;;
+                -h|--help)
+                  echo "usage: tailscale-prune-nixos-server [--dry-run] [--force]"
+                  echo "Delete the ephemeral tailnet device named nixos-server-ephemeral (stale leftover"
+                  echo "from a deleted Vultr instance) so the next nixos-anywhere boot joins with that"
+                  echo "exact hostname. --dry-run lists matches without deleting. Refuses while a"
+                  echo "Vultr instance labeled nixos-server-ephemeral exists, unless --force is given."
+                  exit 0
+                  ;;
+                *)
+                  echo "tailscale-prune-nixos-server: unknown argument: $arg" >&2
+                  exit 2
+                  ;;
+              esac
+            done
 
-      api_base="''${TAILSCALE_API_BASE:-https://api.tailscale.com}"
-      api_base="''${api_base%/}"
-      device_name="''${TAILSCALE_DEVICE_NAME:-nixos-server-ephemeral}"
-      id_file="''${TAILSCALE_OAUTH_CLIENT_ID_FILE:-/run/secrets/tailscale-oauth-client-id}"
-      secret_file="''${TAILSCALE_OAUTH_CLIENT_SECRET_FILE:-/run/secrets/tailscale-oauth-client-secret}"
-      hcloud_bin="''${HCLOUD_BIN:-hcloud}"
+            api_base="''${TAILSCALE_API_BASE:-https://api.tailscale.com}"
+            api_base="''${api_base%/}"
+            vultr_api_base="''${VULTR_API_BASE:-https://api.vultr.com}"
+            vultr_api_base="''${vultr_api_base%/}"
+            device_name="''${TAILSCALE_DEVICE_NAME:-nixos-server-ephemeral}"
+            id_file="''${TAILSCALE_OAUTH_CLIENT_ID_FILE:-/run/secrets/tailscale-oauth-client-id}"
+            secret_file="''${TAILSCALE_OAUTH_CLIENT_SECRET_FILE:-/run/secrets/tailscale-oauth-client-secret}"
+            vultr_key_file="''${VULTR_API_KEY_FILE:-${lib.escapeShellArg osConfig.sops.secrets.vultr-api-key.path}}"
 
-      if [[ ! -s "$id_file" || ! -s "$secret_file" ]]; then
-        echo "tailscale-prune-nixos-server: Tailscale OAuth credentials not readable ($id_file / $secret_file). Add tailscale-oauth-client-id and tailscale-oauth-client-secret to secrets/secrets.yaml with 'sops secrets/secrets.yaml', then switch this host; see docs/hetzner-ephemeral-server.md." >&2
-        exit 1
-      fi
+            if [[ ! -s "$id_file" || ! -s "$secret_file" ]]; then
+              echo "tailscale-prune-nixos-server: Tailscale OAuth credentials not readable ($id_file / $secret_file). Add tailscale-oauth-client-id and tailscale-oauth-client-secret to secrets/secrets.yaml with 'sops secrets/secrets.yaml', then switch this host; see docs/vultr-ephemeral-server.md." >&2
+              exit 1
+            fi
 
-      # Guard, fail closed: a live Hetzner server with this name owns the
-      # same-named tailnet device, and deleting that device would cut the
-      # tailnet identity out from under a running host (its join marker then
-      # stops tailscale-join from re-joining). Delete the Hetzner server
-      # first; --force is for the known-dead case only.
-      if [[ "$dry_run" == 0 && "$force" == 0 ]]; then
-        if ! server_names="$("$hcloud_bin" server list -o noheader -o columns=name 2>/dev/null)"; then
-          echo "tailscale-prune-nixos-server: could not list Hetzner servers via $hcloud_bin; refusing to prune without knowing whether a live server owns the device. Re-run with --force only if you have confirmed none exists." >&2
-          exit 1
-        fi
-        if printf '%s\n' "$server_names" | grep -qx "$device_name"; then
-          echo "tailscale-prune-nixos-server: a Hetzner server named $device_name exists. Delete it first (hcloud server delete $device_name), then prune its leftover tailnet device, then create the replacement." >&2
-          exit 1
-        fi
-      fi
+            work="$(mktemp -d)"
+            trap 'rm -rf "$work"' EXIT
 
-      work="$(mktemp -d)"
-      trap 'rm -rf "$work"' EXIT
+            # Guard, fail closed: a live Vultr instance with this label owns the
+            # same-named tailnet device, and deleting that device would cut the
+            # tailnet identity out from under a running host. Delete the Vultr
+            # instance first; --force is for the known-dead case only.
+            if [[ "$dry_run" == 0 && "$force" == 0 ]]; then
+              if [[ ! -s "$vultr_key_file" ]]; then
+                echo "tailscale-prune-nixos-server: Vultr API key not readable ($vultr_key_file); refusing to prune without knowing whether a live instance owns the device. Re-run with --force only if you have confirmed none exists." >&2
+                exit 1
+              fi
+              {
+                printf 'url = "%s/v2/instances"
+      ' "$vultr_api_base"
+                printf 'header = "Authorization: Bearer %s"
+      ' "$(<"$vultr_key_file")"
+              } > "$work/vultr-curlrc"
+              if ! vultr_json="$(curl --config "$work/vultr-curlrc" --silent --show-error --fail --max-time 30)"; then
+                rm -f "$work/vultr-curlrc"
+                echo "tailscale-prune-nixos-server: could not list Vultr instances via $vultr_api_base; refusing to prune without knowing whether a live instance owns the device. Re-run with --force only if you have confirmed none exists." >&2
+                exit 1
+              fi
+              rm -f "$work/vultr-curlrc"
+              if printf '%s' "$vultr_json" | jq -e --arg n "$device_name" '.instances[]? | select(.label == $n)' >/dev/null; then
+                echo "tailscale-prune-nixos-server: a Vultr instance labeled $device_name exists. Delete it first (vultr-cli instance delete <id>), then prune its leftover tailnet device, then create the replacement." >&2
+                exit 1
+              fi
+            fi
 
-      # 1. Client-credentials grant: exchange the OAuth client for a
-      # one-hour access token, exactly as tailscale-join does on the server.
-      {
-        printf 'url = "%s"\n' "$api_base/api/v2/oauth/token"
-        printf 'data-urlencode = "client_id=%s"\n' "$(<"$id_file")"
-        printf 'data-urlencode = "client_secret=%s"\n' "$(<"$secret_file")"
-        printf 'data-urlencode = "grant_type=client_credentials"\n'
-      } > "$work/token-curlrc"
-      response="$(curl --config "$work/token-curlrc" --silent --show-error --fail)"
-      rm -f "$work/token-curlrc"
+            # 1. Client-credentials grant: exchange the OAuth client for a
+            # one-hour access token, exactly as tailscale-join does on the server.
+            {
+              printf 'url = "%s"\n' "$api_base/api/v2/oauth/token"
+              printf 'data-urlencode = "client_id=%s"\n' "$(<"$id_file")"
+              printf 'data-urlencode = "client_secret=%s"\n' "$(<"$secret_file")"
+              printf 'data-urlencode = "grant_type=client_credentials"\n'
+            } > "$work/token-curlrc"
+            response="$(curl --config "$work/token-curlrc" --silent --show-error --fail)"
+            rm -f "$work/token-curlrc"
 
-      token="$(printf '%s' "$response" | jq -r '.access_token // empty')"
-      if [[ -z "$token" ]]; then
-        echo "tailscale-prune-nixos-server: the Tailscale OAuth token endpoint returned no access token." >&2
-        exit 1
-      fi
+            token="$(printf '%s' "$response" | jq -r '.access_token // empty')"
+            if [[ -z "$token" ]]; then
+              echo "tailscale-prune-nixos-server: the Tailscale OAuth token endpoint returned no access token." >&2
+              exit 1
+            fi
 
-      list_devices() {
-        {
-          printf 'url = "%s"\n' "$api_base/api/v2/tailnet/-/devices"
-          printf 'header = "Authorization: Bearer %s"\n' "$token"
-        } > "$work/devices-curlrc"
-        curl --config "$work/devices-curlrc" --silent --show-error --fail
-        rm -f "$work/devices-curlrc"
-      }
+            list_devices() {
+              {
+                printf 'url = "%s"\n' "$api_base/api/v2/tailnet/-/devices"
+                printf 'header = "Authorization: Bearer %s"\n' "$token"
+              } > "$work/devices-curlrc"
+              curl --config "$work/devices-curlrc" --silent --show-error --fail
+              rm -f "$work/devices-curlrc"
+            }
 
-      devices="$(list_devices)"
-      matches="$(printf '%s' "$devices" | jq -c --arg n "$device_name" '[.devices[] | select((.hostname // "") == $n or (((.name // "") | startswith($n + "."))))]')"
+            devices="$(list_devices)"
+            matches="$(printf '%s' "$devices" | jq -c --arg n "$device_name" '[.devices[] | select((.hostname // "") == $n or (((.name // "") | startswith($n + "."))))]')"
 
-      # Only ever delete the ephemeral leftovers this script exists for. A
-      # same-named non-ephemeral device is a different, deliberate machine;
-      # refuse (and delete nothing) rather than guess.
-      non_ephemeral="$(printf '%s' "$matches" | jq -r '.[] | select(.isEphemeral != true) | .id')"
-      if [[ -n "$non_ephemeral" ]]; then
-        echo "tailscale-prune-nixos-server: device(s) named $device_name exist but are not ephemeral (id: $non_ephemeral); refusing to delete anything. Investigate by hand." >&2
-        exit 1
-      fi
+            # Only ever delete the ephemeral leftovers this script exists for. A
+            # same-named non-ephemeral device is a different, deliberate machine;
+            # refuse (and delete nothing) rather than guess.
+            non_ephemeral="$(printf '%s' "$matches" | jq -r '.[] | select(.isEphemeral != true) | .id')"
+            if [[ -n "$non_ephemeral" ]]; then
+              echo "tailscale-prune-nixos-server: device(s) named $device_name exist but are not ephemeral (id: $non_ephemeral); refusing to delete anything. Investigate by hand." >&2
+              exit 1
+            fi
 
-      # Suffixed leftovers (nixos-server-1, ...) do not block the exact name,
-      # so they are reported, not deleted: they are outside the create-time
-      # contract and may still be telling a story worth keeping.
-      printf '%s' "$devices" | jq -r --arg n "$device_name" '.devices[] | select(((.hostname // "") | startswith($n + "-"))) | "tailscale-prune-nixos-server: warning: suffixed device \(.hostname) (id \(.id)) also exists; left untouched"' || true
+            # Suffixed leftovers (nixos-server-1, ...) do not block the exact name,
+            # so they are reported, not deleted: they are outside the create-time
+            # contract and may still be telling a story worth keeping.
+            printf '%s' "$devices" | jq -r --arg n "$device_name" '.devices[] | select(((.hostname // "") | startswith($n + "-"))) | "tailscale-prune-nixos-server: warning: suffixed device \(.hostname) (id \(.id)) also exists; left untouched"' || true
 
-      mapfile -t ids < <(printf '%s' "$matches" | jq -r '.[].id')
+            mapfile -t ids < <(printf '%s' "$matches" | jq -r '.[].id')
 
-      if [[ "''${#ids[@]}" == 0 ]]; then
-        echo "tailscale-prune-nixos-server: no ephemeral device named $device_name; nothing to prune."
-        exit 0
-      fi
+            if [[ "''${#ids[@]}" == 0 ]]; then
+              echo "tailscale-prune-nixos-server: no ephemeral device named $device_name; nothing to prune."
+              exit 0
+            fi
 
-      for id in "''${ids[@]}"; do
-        if [[ "$dry_run" == 1 ]]; then
-          echo "tailscale-prune-nixos-server: dry-run: would delete device $id ($device_name)."
-          continue
-        fi
-        {
-          printf 'url = "%s"\n' "$api_base/api/v2/device/$id"
-          printf 'request = "DELETE"\n'
-          printf 'header = "Authorization: Bearer %s"\n' "$token"
-        } > "$work/delete-curlrc"
-        http_code="$(curl --config "$work/delete-curlrc" --silent --show-error -o "$work/delete-response" -w '%{http_code}')"
-        rm -f "$work/delete-curlrc"
-        case "$http_code" in
-          200|204) echo "tailscale-prune-nixos-server: deleted device $id ($device_name)." ;;
-          *)
-            echo "tailscale-prune-nixos-server: DELETE device $id failed with HTTP $http_code: $(cat "$work/delete-response")" >&2
-            exit 1
-            ;;
-        esac
-      done
+            for id in "''${ids[@]}"; do
+              if [[ "$dry_run" == 1 ]]; then
+                echo "tailscale-prune-nixos-server: dry-run: would delete device $id ($device_name)."
+                continue
+              fi
+              {
+                printf 'url = "%s"\n' "$api_base/api/v2/device/$id"
+                printf 'request = "DELETE"\n'
+                printf 'header = "Authorization: Bearer %s"\n' "$token"
+              } > "$work/delete-curlrc"
+              http_code="$(curl --config "$work/delete-curlrc" --silent --show-error -o "$work/delete-response" -w '%{http_code}')"
+              rm -f "$work/delete-curlrc"
+              case "$http_code" in
+                200|204) echo "tailscale-prune-nixos-server: deleted device $id ($device_name)." ;;
+                *)
+                  echo "tailscale-prune-nixos-server: DELETE device $id failed with HTTP $http_code: $(cat "$work/delete-response")" >&2
+                  exit 1
+                  ;;
+              esac
+            done
 
-      if [[ "$dry_run" == 1 ]]; then
-        exit 0
-      fi
+            if [[ "$dry_run" == 1 ]]; then
+              exit 0
+            fi
 
-      # Prove the name is free before anyone creates the replacement server:
-      # a create that races a still-registered device is exactly the
-      # nixos-server-1 failure this script exists to prevent.
-      remaining="$(list_devices | jq --arg n "$device_name" '[.devices[] | select((.hostname // "") == $n or (((.name // "") | startswith($n + "."))))] | length')"
-      if [[ "$remaining" != 0 ]]; then
-        echo "tailscale-prune-nixos-server: $remaining device(s) named $device_name still exist after deletion; do not create the server yet." >&2
-        exit 1
-      fi
-      echo "tailscale-prune-nixos-server: no device named $device_name remains; safe to create the replacement server."
+            # Prove the name is free before anyone creates the replacement server:
+            # a create that races a still-registered device is exactly the
+            # nixos-server-1 failure this script exists to prevent.
+            remaining="$(list_devices | jq --arg n "$device_name" '[.devices[] | select((.hostname // "") == $n or (((.name // "") | startswith($n + "."))))] | length')"
+            if [[ "$remaining" != 0 ]]; then
+              echo "tailscale-prune-nixos-server: $remaining device(s) named $device_name still exist after deletion; do not create the server yet." >&2
+              exit 1
+            fi
+            echo "tailscale-prune-nixos-server: no device named $device_name remains; safe to create the replacement server."
     '';
   };
 
@@ -332,13 +357,14 @@ in
       # to use it.
       # Launches the vendor AppImage kept at ~/Downloads (pkgs/polariumcode).
       polariumcode
-      # Provisioning for the ephemeral Hetzner nixos-server
-      # (docs/hetzner-ephemeral-server.md): the wrapper above, not plain
-      # pkgs.hcloud, so the API token comes from sops.
+      # Hetzner Cloud CLI wrapper (persistent nixos-server management).
       hcloudWithToken
-      # Pre-create prune of the stale ephemeral tailnet device (§4b.5); the
-      # OAuth client comes from the sops mounts in
-      # desktop/configuration/sops.nix.
+      # On-demand Vultr provisioning for nixos-server-ephemeral via
+      # nixos-anywhere (no snapshot; docs/vultr-ephemeral-server.md).
+      vultrCliWithToken
+      nixos-anywhere
+      # Pre-create prune of the stale ephemeral tailnet device; OAuth client
+      # and Vultr API key come from desktop/configuration/sops.nix.
       tailscalePruneNixosServer
       youtubeMusic
       privateAudio

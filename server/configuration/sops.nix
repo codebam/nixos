@@ -25,11 +25,11 @@ in
     age = {
       sshKeyPaths = [ ];
       keyFile = "/var/lib/sops-nix/key.txt";
-      # This host is reprovisioned from a snapshot onto fresh Hetzner hardware,
-      # so it must be able to mint its own age identity on first boot: enroll
-      # the printed public key in .sops.yaml (docs/hetzner-ephemeral-server.md)
-      # and the secrets below decrypt on the next boot. A pre-existing key file
-      # is left untouched, so the persistent Netcup host is unaffected.
+      # Each ephemeral Vultr instance receives the pre-enrolled age identity
+      # via nixos-anywhere --extra-files at /var/lib/sops-nix/key.txt
+      # (docs/vultr-ephemeral-server.md). Keeping generateKey = true lets a
+      # bare bootstrap without --extra-files still boot cleanly without
+      # clobbering a pre-seeded key file.
       generateKey = true;
     };
 
@@ -74,18 +74,13 @@ in
       hermes-webapp-secret = agentSecret;
 
       # Ephemeral provisioning (server/configuration/tailscale.nix and
-      # docs/hetzner-ephemeral-server.md):
-      #   hcloud-token                  hcloud CLI credential
+      # docs/vultr-ephemeral-server.md):
       #   tailscale-oauth-client-id     OAuth client (auth_keys scope, tag:server
       #   tailscale-oauth-client-secret   selected) used to mint single-use keys
       #   tailscale-authkey             fallback: one hand-minted auth key
       #
-      # sops-install-secrets validates the manifest at build time, so a
-      # declaration for a key that is not in secrets/secrets.yaml fails the
-      # whole toplevel. Declare each one only once its key is there: add the
-      # value with `sops secrets/secrets.yaml` and the declaration below picks
-      # it up on the next evaluation, no edit needed.
-      hcloud-token = agentSecret;
+      # sops-install-secrets validates the manifest at build time, so declare
+      # each one only once its key exists in secrets/secrets.yaml.
 
       # The only GitHub credential this host is given: an SSH deploy key that
       # GitHub scopes to codebam/viewport (write) and refuses for every other
@@ -95,7 +90,7 @@ in
       # (.sops.yaml) -- declaring it in the fleet file would hand a compute
       # host's push credential to every device. server/home.nix pins it as
       # github.com's only identity; rotation is in
-      # docs/hetzner-ephemeral-server.md ("GitHub credential").
+      # docs/vultr-ephemeral-server.md.
       viewport-deploy-key = agentSecret // {
         sopsFile = ../../secrets/viewport-deploy-key.yaml;
       };

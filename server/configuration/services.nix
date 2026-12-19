@@ -107,7 +107,7 @@
         };
       };
     };
-    # Netcup SCP uses qemu-guest-agent for graceful shutdown/reboot and IP reporting.
+    # Guest agent for graceful shutdown/reboot and IP reporting on KVM hosts.
     qemuGuest.enable = true;
 
     # Declarative user/group management matching the rest of the fleet. Also
@@ -142,8 +142,8 @@
       enable = true;
       # Tailnet-only on the ephemeral server: tailscale0 is trusted in
       # networking.firewall; public 22 stays closed now that Tailscale is
-      # enrolled (matches modules/services). mkDefault so the persistent Vultr
-      # host can open 22 until its tailnet path is verified.
+      # enrolled (matches modules/services). mkDefault so other server hosts
+      # can override if needed during bootstrap.
       openFirewall = lib.mkDefault false;
       settings = {
         PasswordAuthentication = false;

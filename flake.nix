@@ -194,25 +194,7 @@
       #   nix profile install github:codebam/nixos#xerj
       # `voxtype-plainify` is not here: it is a sed program, not a package
       # (see pkgs/default.nix).
-      packages = forAllSystemsUnfree (
-        pkgs:
-        import ./pkgs { inherit pkgs; }
-        // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
-          # Hetzner-ready image of the `server` host: hybrid GPT qcow2 with GRUB
-          # installed for both SeaBIOS and UEFI, built through
-          # `image.modules.hetzner` (server/configuration/boot.nix).
-          # No nixos-generators input: nixpkgs' own image.modules machinery
-          # already produces this shape, and the netcup image in the same file
-          # proves it. Hetzner has no image-upload API or console page, so this
-          # is the disk Hetzner's rescue-mode provisioning writes (nixos-anywhere)
-          # and a source for `hcloud server create-image`; see
-          # docs/hetzner-ephemeral-server.md. `nix flake check` builds packages,
-          # so this adds a few GB to a full check -- same closure as the toplevel.
-          #   nix build .#nixos-server-hetzner
-          nixos-server-hetzner =
-            inputs.self.nixosConfigurations.nixos-server-ephemeral.config.system.build.images.hetzner;
-        }
-      );
+      packages = forAllSystemsUnfree (pkgs: import ./pkgs { inherit pkgs; } // { });
 
       # For a NixOS config or another flake that wants the same definitions as
       # `pkgs.<name>`:
@@ -344,16 +326,16 @@
             { home-manager.users.codebam.imports = [ ./steamdeck/home.nix ]; }
           ];
         };
-        # Minimal headless server variant for a Hetzner Cloud server (and,
-        # historically, Netcup KVM). Composed directly rather than via
-        # mkNixosSystem so lanzaboote, preservation, stylix, chaotic, voxtype,
-        # and the desktop ./home tree stay out of the closure while
+        # Minimal headless ephemeral compute host for Vultr KVM, spun up on the
+        # fly with nixos-anywhere (no snapshot). Composed directly rather than
+        # via mkNixosSystem so lanzaboote, preservation, stylix, chaotic,
+        # voxtype, and the desktop ./home tree stay out of the closure while
         # home/agents.nix and home/rewrite.nix stay single-sourced.
         #
         # disko is imported (its devices are defined in
-        # server/configuration/disko.nix) because this host is installed
-        # straight onto a Hetzner Cloud server with nixos-anywhere rather than
-        # booted from an uploaded image; see docs/hetzner-ephemeral-server.md.
+        # server/configuration/disko.nix, /dev/vda) because every instance is
+        # installed straight onto a fresh Vultr VM with nixos-anywhere; see
+        # docs/vultr-ephemeral-server.md.
         nixos-server-ephemeral = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [

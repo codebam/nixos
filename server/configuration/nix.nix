@@ -7,9 +7,9 @@ _:
     # in wheel on this VPS and only authorizes the user's own keys in users.nix.
     trusted-users = [ "codebam" ];
 
-    # 8 EPYC vCPUs + 15 GiB RAM (+ zram): 2 jobs x 4 cores fills all 8 vCPUs
-    # while letting single heavy C++/HIP derivations (e.g. exllamav3_ext) build
-    # twice as fast as the shared 8x2 default without OOMing parallel LLVM jobs.
+    # Conservative default for on-demand Vultr compute instances (plan picked
+    # per session via vultr-cli): 2 jobs x 4 cores avoids OOMing LLVM builds
+    # on mid-size plans.
     max-jobs = 2;
     cores = 4;
     min-free = 5 * 1024 * 1024 * 1024;

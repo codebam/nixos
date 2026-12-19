@@ -63,7 +63,7 @@ in
       # Hetzner Cloud API token: read by the cx43 restock cron script
       # (home/hermes-scripts/check-cx43.sh). Codebam-owned so the Hermes cron
       # can read /run/secrets/hcloud-token directly; same sops key the desktop
-      # and ephemeral server mount (docs/hetzner-ephemeral-server.md).
+      # (shared with desktop for Hetzner cx33 management).
       hcloud-token = agentSecret;
       hermes-webapp-password = agentSecret;
       hermes-webapp-secret = agentSecret;

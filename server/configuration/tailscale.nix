@@ -51,7 +51,7 @@ let
 
       token="$(printf '%s' "$response" | jq -r '.access_token // empty')"
       if [[ -z "$token" ]]; then
-        echo "tailscale-join: the Tailscale OAuth token endpoint returned no access token. The OAuth client needs the auth_keys scope (with tag:server selected); see docs/hetzner-ephemeral-server.md." >&2
+        echo "tailscale-join: the Tailscale OAuth token endpoint returned no access token. The OAuth client needs the auth_keys scope (with tag:server selected); see docs/vultr-ephemeral-server.md." >&2
         exit 1
       fi
 
@@ -70,7 +70,7 @@ let
 
       key="$(printf '%s' "$response" | jq -r '.key // empty')"
       if [[ -z "$key" ]]; then
-        echo "tailscale-join: the Tailscale API returned no auth key. tag:server must be owned by the OAuth client in the ACL tagOwners section; see docs/hetzner-ephemeral-server.md." >&2
+        echo "tailscale-join: the Tailscale API returned no auth key. tag:server must be owned by the OAuth client in the ACL tagOwners section; see docs/vultr-ephemeral-server.md." >&2
         exit 1
       fi
       printf '%s' "$key" > "$key_file"
@@ -93,8 +93,8 @@ let
     # `tailscale up` rewrites the whole pref set, and dropping the flag here
     # would silently take the host out of its exit-node role.
     # Keep the tailnet node name aligned with the NixOS hostname. The
-    # on-demand ephemeral host is `nixos-server-ephemeral`; the persistent
-    # Vultr host owns the canonical `nixos-server` name.
+    # on-demand ephemeral Vultr host is `nixos-server-ephemeral`; the
+    # persistent Hetzner host owns the canonical `nixos-server` name.
     ${tailscale} up \
       --auth-key="file:$key_file" \
       --hostname=${config.networking.hostName} \
@@ -143,18 +143,13 @@ in
       "tailscaled.service"
       "sops-install-secrets.service"
     ];
-    # One join per boot is enough. /var/lib/tailscale-join survives reboots on a
-    # persistent-via-recreate host only within one instance's life: snapshots
-    # are taken with the state scrubbed (docs/hetzner-ephemeral-server.md
-    # §4b.4 stops tailscaled and removes /var/lib/tailscale and this marker
-    # before create-image), so a server restored from a snapshot always
-    # starts unjoined and mints a fresh ephemeral key at boot. A snapshot
-    # that kept either path would bake in a node identity whose ephemeral
-    # registration expires while the host is off -- unrecoverable except via
-    # the Hetzner console -- which is why the scrub is a hard provisioning
-    # step, not housekeeping. The stale registration left in the tailnet by
-    # the deleted instance is pruned before create (§4b.5), so the join
-    # lands on the exact hostname with no `-1` suffix.
+    # One join per boot is enough. Each ephemeral Vultr instance is installed
+    # fresh with nixos-anywhere (no snapshot; docs/vultr-ephemeral-server.md),
+    # so /var/lib/tailscale and this marker always start empty and first boot
+    # mints a fresh ephemeral key. Any stale tailnet registration left by a
+    # previously deleted instance is pruned before create via
+    # `tailscale-prune-nixos-server`, so the join lands on the exact hostname
+    # with no `-1` suffix.
     unitConfig = {
       ConditionPathExists = "!/var/lib/tailscale-join/done";
       StartLimitIntervalSec = 300;

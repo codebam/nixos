@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Durable round trip for unfinished Kanban cards (ephemeral host teardown).
 
-The compute host (``nixos-server``, Hetzner) is destroyed when a session
-ends (docs/hetzner-ephemeral-server.md §7), and its local ``viewport`` board
+The ephemeral compute host (``nixos-server-ephemeral``, Vultr) is destroyed
+when a session ends (docs/vultr-ephemeral-server.md), and its local ``viewport`` board
 would lose every unfinished card with it.  This script is the explicit,
 runbook-driven export/import that carries those cards back to the desktop's
 long-lived ``viewport`` board:

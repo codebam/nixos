@@ -30,10 +30,8 @@
     ./system.nix
   ];
 
-  # Explicit compute role (modules/system/hermes-role.nix): no Telegram
-  # token, no cloudflared tunnel, no scheduling crons on this host -- a
-  # batch host cannot receive chat messages and is steered by Kanban
-  # card comments only. Declared here rather than inferred from the
-  # hostname, which this config shares with the legacy server.
+  # Explicit compute role (modules/system/hermes-role.nix): ephemeral Vultr
+  # host provisioned on the fly with nixos-anywhere (no snapshot). No Telegram
+  # token, no cloudflared tunnel, and no scheduling crons run here.
   services.hermes.role = "compute";
 }

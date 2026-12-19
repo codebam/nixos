@@ -24,7 +24,7 @@
     secretKeyFile = config.sops.secrets.nix-serve-key.path;
   };
 
-  # 8 vCPU / 15 GiB builder host: cache must never starve builds.
+  # Ephemeral builder host: cache must never starve builds.
   systemd.services.nix-serve.serviceConfig = {
     MemoryMax = "2G";
     CPUQuota = "200%";

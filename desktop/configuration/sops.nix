@@ -63,8 +63,15 @@ in
         mode = "0400";
       };
       # Hetzner Cloud API token, read by the `hcloud` wrapper in
-      # desktop/home.nix. Provisioning steps: docs/hetzner-ephemeral-server.md.
+      # desktop/home.nix (persistent nixos-server management).
       hcloud-token = {
+        owner = "codebam";
+        mode = "0400";
+      };
+      # Vultr API key, read by `vultr-cli` and `tailscale-prune-nixos-server`
+      # in desktop/home.nix for on-demand ephemeral Vultr provisioning via
+      # nixos-anywhere (docs/vultr-ephemeral-server.md).
+      vultr-api-key = {
         owner = "codebam";
         mode = "0400";
       };
@@ -249,10 +256,11 @@ in
     }
     # Tailscale OAuth client, mounted on the desktop (the provisioning host)
     # so tailscale-prune-nixos-server (desktop/home.nix) can mint a
-    # client_credentials token and delete the stale ephemeral `nixos-server`
-    # device before a replacement server is created from the snapshot --
+    # client_credentials token and delete the stale ephemeral
+    # `nixos-server-ephemeral` device before a replacement Vultr instance is
+    # provisioned with nixos-anywhere (docs/vultr-ephemeral-server.md) --
     # otherwise the fresh join collides with the leftover device and comes
-    # up as `nixos-server-1` (docs/hetzner-ephemeral-server.md §4b.5). The
+    # up as `nixos-server-ephemeral-1`. The
     # server mounts the same keys for its own first-boot join. Declared only
     # once each key exists in secrets/secrets.yaml, for the same build-time
     # validation reason as on the server: zero exposure change if the client

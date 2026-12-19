@@ -5,8 +5,8 @@
   systemd.network = {
     enable = true;
     wait-online.enable = false;
-    # Netcup KVM presents a single virtio-net NIC (typically ens3/enp*s* or
-    # eth0); DHCPv4 + IPv6 RA bring up the uplink automatically on first boot.
+    # Vultr KVM presents a virtio-net NIC (typically enp1s0/ens3/eth0);
+    # DHCPv4 + IPv6 RA bring up the uplink automatically on first boot.
     networks = {
       "10-uplink" = {
         matchConfig.Name = "en* eth*";

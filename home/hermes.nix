@@ -179,7 +179,7 @@ let
     "model-policy.py"
     # Not a cron entry: the runbook-driven unfinished-card export/import
     # that carries the compute host's board back to the desktop before
-    # teardown (docs/hetzner-ephemeral-server.md §7). Deployed to both
+    # teardown (docs/vultr-ephemeral-server.md). Deployed to desktop and servers
     # hosts like the rest; the /etc/hermes-role check keeps direction.
     "kanban-survival.py"
     # Shared worker branch-publish + follow-up model rule read by
@@ -1816,7 +1816,9 @@ in
           # Hermes cron resolves paths and rejects symlinks targeting /nix/store.
           ${lib.concatMapStringsSep "\n" (name: ''
             run ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
-            run ${pkgs.coreutils}/bin/install -m ${if lib.hasSuffix ".md" name then "0600" else "0700"} ${lib.escapeShellArg "${hermesScriptsDir}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
+            run ${pkgs.coreutils}/bin/install -m ${
+              if lib.hasSuffix ".md" name then "0600" else "0700"
+            } ${lib.escapeShellArg "${hermesScriptsDir}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
           '') hermesCronScripts}
         ''
       );

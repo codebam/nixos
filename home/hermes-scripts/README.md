@@ -120,7 +120,7 @@ the sole scheduling fleet.
 Plus: the `viewport` kanban board created on the host, the repo
 checkout at the canonical path above, and no tripped
 model-fallback flag in the image. See section 6a of
-`docs/hetzner-ephemeral-server.md` for the full provisioning context.
+`docs/vultr-ephemeral-server.md` for the full ephemeral provisioning context.
 
 ## Kanban survival: unfinished cards across host teardown
 
