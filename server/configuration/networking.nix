@@ -21,7 +21,7 @@
   };
 
   networking = {
-    hostName = "nixos-server";
+    hostName = "nixos-server-ephemeral";
     # Mirror of the desktop's pin (desktop/configuration/networking.nix):
     # home/agents.nix addresses the desktop's llama-server at
     # nixos-desktop.tail7d7a2.ts.net:8080 from this host. tailscaled's MagicDNS

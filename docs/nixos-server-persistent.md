@@ -1,5 +1,17 @@
 # `nixos-server-persistent` — persistent Vultr server (own CouchDB + R2 backup)
 
+> **2026-12-18 update:** this host is now named `nixos-server` (flake host
+> `.#nixos-server`, Tailscale MagicDNS `nixos-server.tail7d7a2.ts.net`). The
+> old on-demand ephemeral profile moved to `.#nixos-server-ephemeral`
+> (`nixos-server-ephemeral.tail7d7a2.ts.net`); desktop's remote builder and
+> `tailscale-prune-nixos-server` target the ephemeral profile. The persistent
+> server also owns the Hermes Telegram gateway
+> (`services.hermes.telegramGateway = true`; desktop keeps
+> `role = "messaging"` for its cron fleet with `telegramGateway = false`) and
+> runs the Obsidian intake cron against a headless LiveSync mirror (see
+> `docs/obsidian-livesync.md`). R2 backups now use prefix
+> `nixos-server/obsidiannotes/`.
+
 Pre-provisioning configuration for the persistent server that will replace
 the ephemeral Hetzner `nixos-server` for durable work (Hermes, its own
 Obsidian Self-hosted LiveSync CouchDB, and a nightly CouchDB dump to

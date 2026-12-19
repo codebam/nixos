@@ -8,7 +8,7 @@ _:
         # Offload heavy builds (e.g. ROCm/exllamav3) to the 8-core EPYC VPS over
         # the tailnet; results stay in nixos-server's store and are immediately
         # served by its primary nix-serve-ng cache.
-        hostName = "nixos-server.tail7d7a2.ts.net";
+        hostName = "nixos-server-ephemeral.tail7d7a2.ts.net";
         protocol = "ssh-ng";
         systems = [
           "x86_64-linux"
@@ -32,8 +32,8 @@ _:
   # Ephemeral root wipes /root/.ssh/known_hosts at boot; pin the current
   # nixos-server snapshot's host key system-wide so SSH and nix-daemon trust
   # every instance restored from it without host-key mismatch errors.
-  programs.ssh.knownHosts."nixos-server.tail7d7a2.ts.net" = {
-    extraHostNames = [ "nixos-server" ];
+  programs.ssh.knownHosts."nixos-server-ephemeral.tail7d7a2.ts.net" = {
+    extraHostNames = [ "nixos-server-ephemeral" ];
     publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGmA2hJmBCbyT0Co3j0Tv92/H496ijXS5ytXTrIC/VGn";
   };
 }

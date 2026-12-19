@@ -1601,7 +1601,7 @@ let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
   isServer = builtins.elem osConfig.networking.hostName [
     "nixos-server"
-    "nixos-server-persistent"
+    "nixos-server-ephemeral"
   ];
   hasDshWeb = isDesktop || isServer;
 

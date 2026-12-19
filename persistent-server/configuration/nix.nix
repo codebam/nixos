@@ -1,7 +1,7 @@
 _: {
   nix.settings = {
     # Allow the tailnet desktop to offload remote builds here over
-    # ssh-ng://codebam@nixos-server-persistent.tail7d7a2.ts.net.
+    # ssh-ng://codebam@nixos-server.tail7d7a2.ts.net.
     trusted-users = [ "codebam" ];
 
     # Vultr vc2-2c-4gb: 2 vCPU / 4 GiB RAM / 80 GiB local SSD (OS + packages

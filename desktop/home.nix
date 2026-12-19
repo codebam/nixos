@@ -125,10 +125,10 @@ let
           --force) force=1 ;;
           -h|--help)
             echo "usage: tailscale-prune-nixos-server [--dry-run] [--force]"
-            echo "Delete the ephemeral tailnet device named nixos-server (stale leftover"
+            echo "Delete the ephemeral tailnet device named nixos-server-ephemeral (stale leftover"
             echo "from a deleted Hetzner instance) so the next boot joins with that exact"
             echo "hostname. --dry-run lists matches without deleting. Refuses while a"
-            echo "Hetzner server named nixos-server exists, unless --force is given."
+            echo "Hetzner server named nixos-server-ephemeral exists, unless --force is given."
             exit 0
             ;;
           *)
@@ -140,7 +140,7 @@ let
 
       api_base="''${TAILSCALE_API_BASE:-https://api.tailscale.com}"
       api_base="''${api_base%/}"
-      device_name="''${TAILSCALE_DEVICE_NAME:-nixos-server}"
+      device_name="''${TAILSCALE_DEVICE_NAME:-nixos-server-ephemeral}"
       id_file="''${TAILSCALE_OAUTH_CLIENT_ID_FILE:-/run/secrets/tailscale-oauth-client-id}"
       secret_file="''${TAILSCALE_OAUTH_CLIENT_SECRET_FILE:-/run/secrets/tailscale-oauth-client-secret}"
       hcloud_bin="''${HCLOUD_BIN:-hcloud}"

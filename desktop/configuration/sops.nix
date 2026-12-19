@@ -295,9 +295,7 @@ in
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
-          ${lib.optionalString (
-            config.services.hermes.role == "messaging"
-          ) "TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}\n"}
+          ${lib.optionalString config.services.hermes.telegramGateway "TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}\n"}
           HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
           HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}

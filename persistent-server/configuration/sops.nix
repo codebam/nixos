@@ -75,6 +75,10 @@ in
       obsidian-livesync-e2ee-passphrase = rootSecret;
       obsidian-livesync-id-derivation-key-encrypted = rootSecret;
 
+      # Telegram bot token for the Hermes gateway moved to this host
+      # (services.hermes.telegramGateway = true).
+      qwen-bot-telegram-key = rootSecret;
+
       # Repo-scoped GitHub deploy key reused from the ephemeral server's own
       # file. The manager must add the persistent host's age recipient to the
       # viewport-deploy-key rule and run `sops updatekeys` on that file too.
@@ -104,9 +108,9 @@ in
         ]
     );
 
-    # Assembled .env for Hermes (home/hermes.nix's environmentFiles). Telegram
-    # and desktop cron credentials are deliberately absent: this host is
-    # services.hermes.role = "compute" until a deliberate messaging migration.
+    # Assembled .env for Hermes (home/hermes.nix's environmentFiles). Desktop
+    # cron credentials stay absent (role=compute), but this host now owns the
+    # Telegram gateway via services.hermes.telegramGateway = true.
     templates = {
       "hermes-env" = {
         content = ''
@@ -119,7 +123,7 @@ in
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
-          HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
+          ${lib.optionalString config.services.hermes.telegramGateway "TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}\n"}HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
           HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}
         '';

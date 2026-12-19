@@ -92,9 +92,9 @@ let
     # --advertise-exit-node repeats services.tailscale.extraSetFlags:
     # `tailscale up` rewrites the whole pref set, and dropping the flag here
     # would silently take the host out of its exit-node role.
-    # Keep the tailnet node name aligned with the NixOS hostname: the ephemeral
-    # nixos-server stays `nixos-server`, while the persistent Vultr server joins
-    # as `nixos-server-persistent` instead of colliding with it.
+    # Keep the tailnet node name aligned with the NixOS hostname. The
+    # on-demand ephemeral host is `nixos-server-ephemeral`; the persistent
+    # Vultr host owns the canonical `nixos-server` name.
     ${tailscale} up \
       --auth-key="file:$key_file" \
       --hostname=${config.networking.hostName} \

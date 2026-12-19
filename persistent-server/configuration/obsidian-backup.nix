@@ -44,7 +44,7 @@ in
     };
     prefix = lib.mkOption {
       type = lib.types.str;
-      default = "nixos-server-persistent/obsidiannotes";
+      default = "nixos-server/obsidiannotes";
       description = "Object key prefix inside the R2 bucket.";
     };
     localDir = lib.mkOption {

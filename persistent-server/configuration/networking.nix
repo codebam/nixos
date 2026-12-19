@@ -21,7 +21,7 @@
   };
 
   networking = {
-    hostName = "nixos-server-persistent";
+    hostName = "nixos-server";
     # Keep the desktop's stable tailnet address resolvable without depending on
     # tailscaled's MagicDNS state, matching the existing server.
     hosts = {

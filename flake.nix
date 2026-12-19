@@ -210,7 +210,7 @@
           # so this adds a few GB to a full check -- same closure as the toplevel.
           #   nix build .#nixos-server-hetzner
           nixos-server-hetzner =
-            inputs.self.nixosConfigurations.nixos-server.config.system.build.images.hetzner;
+            inputs.self.nixosConfigurations.nixos-server-ephemeral.config.system.build.images.hetzner;
         }
       );
 
@@ -354,7 +354,7 @@
         # server/configuration/disko.nix) because this host is installed
         # straight onto a Hetzner Cloud server with nixos-anywhere rather than
         # booted from an uploaded image; see docs/hetzner-ephemeral-server.md.
-        nixos-server = nixpkgs.lib.nixosSystem {
+        nixos-server-ephemeral = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [
             { nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux"; }
@@ -393,7 +393,7 @@
         # ephemeral nixos-server compute profile, with its own
         # CouchDB/LiveSync instance and nightly R2 backup. See
         # docs/nixos-server-persistent.md.
-        nixos-server-persistent = nixpkgs.lib.nixosSystem {
+        nixos-server = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [
             { nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux"; }

@@ -6,8 +6,8 @@
   # Outbound-only Cloudflare tunnel so nothing listens on the WAN.
   # tg.codebam.ca serves the Matrix appservice webhook bridge (/_matrix/,
   # /healthz -> :3081) through a loopback-only nginx vhost below, and
-  # hermes.codebam.ca and obsidian.codebam.ca moved to nixos-server-persistent's
-  # own cloudflared tunnel; the desktop connector now serves only tg and llm.
+  # hermes.codebam.ca and obsidian.codebam.ca moved to nixos-server's own
+  # cloudflared tunnel; the desktop connector now serves only tg and llm.
   # Hermes Telegram delivery remains outbound long polling from the desktop
   # gateway itself (home/hermes.nix); the persistent compute host serves the
   # public Hermes webapp via its explicit allowPublicWebapp opt-in.

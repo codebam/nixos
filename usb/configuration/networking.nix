@@ -9,9 +9,13 @@
         "nixos-desktop"
         "nixos-desktop.tail7d7a2.ts.net"
       ];
-      "100.122.189.88" = [
+      "100.122.147.18" = [
         "nixos-server"
         "nixos-server.tail7d7a2.ts.net"
+      ];
+      "100.122.189.88" = [
+        "nixos-server-ephemeral"
+        "nixos-server-ephemeral.tail7d7a2.ts.net"
       ];
     };
     networkmanager = {
@@ -67,18 +71,26 @@
       ];
       publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBXDw2gbAdpXNw9qNgE73f6UHT09fk5pFAxepu7RaVFd";
     };
-    "nixos-server-mldsa" = {
-      hostNames = [
-        "nixos-server"
-        "nixos-server.tail7d7a2.ts.net"
-        "100.122.189.88"
-      ];
-      publicKey = "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkAAAVA7RSLQxPO69jn61HVPy8d8Pme6Y0UPeCBcMTD5YoNe5QOSwaFJuLK1ko+o4cZARXBr2dbfma0OpMCsKsWL7KBraaEWDe//LdrftTCPOxhFa2fOOuSQdxbCeXqA6wFObyYEm7FMADuuPjkea3rVs8plniPVaXUv7kMZsQz64WHA9oz9ovfHhEl4gVPZe103W91ac+P8bhd112PLjvX0AQEfl7ZBQZOxObCCoAURGkKNVUUkUqafdP4YkQEwcqd9yc2EamXw6OQQqDCpgRktTjsrvmILyCEYQgmEYVB4DdxmgtmVC/mnQxISCb9s0RFE2QN7/ALnBQ9wEr8wFqYg8IfgidAJfuzlX8bChBe0RnapNJn9r6qU/f4GGPdV6sS/YfAO4U79v+hQqnmsoH4H7cppzzee71nSdyoucxvIfqx4uHI4hlAODoemR3v3CrwNZO+UfPJXbGeYPGyyK9KydWUC34I8EwpkR64FXxw4MrLEL52mBBIaYcdlYh7dRFWve8Sgnl7K0MmjTJynH0LuVmMz2QEk5mJhGwpLKZFdIpbubZralzEpKB4AoV21yEQ8BWVazrmpjoARm4KSW76RX5+akOj9mTJfXLqmh0JLrJ8r2G2mXFLcYP9X9fHEuOywDnIp5dTD5a/bSa/N59pzFMcbULsLwURoG25X75rXBkQn+pA4Ms+pgtB2MBkUmT+NLfIJk8XC9VXQUXo/FScXNf+OgS3h9Si0wHQq+xt81pyjRf2v4Bhp12js1g2lN4kdUJSoqCA14n5ZuZHrtY4YdI9SiOuSYHDowfA5JitL2YSly1EZYfOvRBpH7k5Qbl7XF5mLpAsHZiU4YQvAwpLdANVG2k8KeSzvxR1dqmxizGxhRGVV7XG4JdlAQqfa6U1aDEKp7ykwCAzhqKD75QzCAwbyX661Sh9LP16Jb1e5y6nrRG7Iv8Q0PtNsej3IfRCzzWZb4eUYMTunC7OXhqtQ2Xs4EOK1csOi5eX54FU5YUij6H1nTnWOov/i0zH9QZB2dXX2rWi9hm8n9fH5TFo3qtvP5eTux25j3UudKdep3uh1XHRwKdOHPjCyOt2AVoETBYsM+ejHldmZs96++BykDveaFBKno/lnAUFUC4GNm3CqKH3b8NrA/fd7m7IRY9beeQyOw8rJ40LzTaNRhAO80WC9AV0qlBWDxwuyN7/Cl8ry/oS7YHU/YvVX1POACEofR9Sk3ymSnAFGYQHqrDYxypQQkUp25SFp6xXtlqJIex1pYXBiTYWX4PGYQ4vuAeeqawPDvCFB4/E8MMEW701DsxtkLfePeA+Z6cscmkAXn/y2JXIQgeU+rn/7ioGeON5tvRnTX7ZPIntW4idQxHZaSMAZRDote/5lSKS2yZl8WXmzoVQDzUWWI2QnkyLI4C7ejp00za+R6p/eRw4IWakE7GuyJaypqwu2YBeYdaNXOCj6cJMo78l75/Fx4+41x4CxsqCXOH2j2DtzIhwx7ToDBuQ9RVUhTLgEC3Utwd+0pZBWr3KyRjJBthBJKnlA3RiZ6XSMgNqHeq7qsyrNc4BNJhih+IfEKZFbrKOmyCNEscc3PXYcpScmJBWOgFzQfOdlMTS97cNHupNiBaNVaFJR7rFs50wFw32Y3c1zJT6dKFLsEqhXLWpMrXbtNsTrVpIEluZoGiY93q8SPw1TvepP0z7xBnaukxLutAcqfT15YA40LCNAaLdqPNWlvSfj5xr5Jr//hUwDTCddj786Bjrwb+XYWDoClwsWJaAQ6+N0hmcpmq1UCVZm/7nMCw8nK9pw03t";
-    };
     "nixos-server-ed25519" = {
       hostNames = [
         "nixos-server"
         "nixos-server.tail7d7a2.ts.net"
+        "100.122.147.18"
+      ];
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINwlTZL9p4Tiq4S5zU5CxLN8m6eDiK1NlwOMPg2z5rXN";
+    };
+    "nixos-server-ephemeral-mldsa" = {
+      hostNames = [
+        "nixos-server-ephemeral"
+        "nixos-server-ephemeral.tail7d7a2.ts.net"
+        "100.122.189.88"
+      ];
+      publicKey = "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkAAAVA7RSLQxPO69jn61HVPy8d8Pme6Y0UPeCBcMTD5YoNe5QOSwaFJuLK1ko+o4cZARXBr2dbfma0OpMCsKsWL7KBraaEWDe//LdrftTCPOxhFa2fOOuSQdxbCeXqA6wFObyYEm7FMADuuPjkea3rVs8plniPVaXUv7kMZsQz64WHA9oz9ovfHhEl4gVPZe103W91ac+P8bhd112PLjvX0AQEfl7ZBQZOxObCCoAURGkKNVUUkUqafdP4YkQEwcqd9yc2EamXw6OQQqDCpgRktTjsrvmILyCEYQgmEYVB4DdxmgtmVC/mnQxISCb9s0RFE2QN7/ALnBQ9wEr8wFqYg8IfgidAJfuzlX8bChBe0RnapNJn9r6qU/f4GGPdV6sS/YfAO4U79v+hQqnmsoH4H7cppzzee71nSdyoucxvIfqx4uHI4hlAODoemR3v3CrwNZO+UfPJXbGeYPGyyK9KydWUC34I8EwpkR64FXxw4MrLEL52mBBIaYcdlYh7dRFWve8Sgnl7K0MmjTJynH0LuVmMz2QEk5mJhGwpLKZFdIpbubZralzEpKB4AoV21yEQ8BWVazrmpjoARm4KSW76RX5+akOj9mTJfXLqmh0JLrJ8r2G2mXFLcYP9X9fHEuOywDnIp5dTD5a/bSa/N59pzFMcbULsLwURoG25X75rXBkQn+pA4Ms+pgtB2MBkUmT+NLfIJk8XC9VXQUXo/FScXNf+OgS3h9Si0wHQq+xt81pyjRf2v4Bhp12js1g2lN4kdUJSoqCA14n5ZuZHrtY4YdI9SiOuSYHDowfA5JitL2YSly1EZYfOvRBpH7k5Qbl7XF5mLpAsHZiU4YQvAwpLdANVG2k8KeSzvxR1dqmxizGxhRGVV7XG4JdlAQqfa6U1aDEKp7ykwCAzhqKD75QzCAwbyX661Sh9LP16Jb1e5y6nrRG7Iv8Q0PtNsej3IfRCzzWZb4eUYMTunC7OXhqtQ2Xs4EOK1csOi5eX54FU5YUij6H1nTnWOov/i0zH9QZB2dXX2rWi9hm8n9fH5TFo3qtvP5eTux25j3UudKdep3uh1XHRwKdOHPjCyOt2AVoETBYsM+ejHldmZs96++BykDveaFBKno/lnAUFUC4GNm3CqKH3b8NrA/fd7m7IRY9beeQyOw8rJ40LzTaNRhAO80WC9AV0qlBWDxwuyN7/Cl8ry/oS7YHU/YvVX1POACEofR9Sk3ymSnAFGYQHqrDYxypQQkUp25SFp6xXtlqJIex1pYXBiTYWX4PGYQ4vuAeeqawPDvCFB4/E8MMEW701DsxtkLfePeA+Z6cscmkAXn/y2JXIQgeU+rn/7ioGeON5tvRnTX7ZPIntW4idQxHZaSMAZRDote/5lSKS2yZl8WXmzoVQDzUWWI2QnkyLI4C7ejp00za+R6p/eRw4IWakE7GuyJaypqwu2YBeYdaNXOCj6cJMo78l75/Fx4+41x4CxsqCXOH2j2DtzIhwx7ToDBuQ9RVUhTLgEC3Utwd+0pZBWr3KyRjJBthBJKnlA3RiZ6XSMgNqHeq7qsyrNc4BNJhih+IfEKZFbrKOmyCNEscc3PXYcpScmJBWOgFzQfOdlMTS97cNHupNiBaNVaFJR7rFs50wFw32Y3c1zJT6dKFLsEqhXLWpMrXbtNsTrVpIEluZoGiY93q8SPw1TvepP0z7xBnaukxLutAcqfT15YA40LCNAaLdqPNWlvSfj5xr5Jr//hUwDTCddj786Bjrwb+XYWDoClwsWJaAQ6+N0hmcpmq1UCVZm/7nMCw8nK9pw03t";
+    };
+    "nixos-server-ephemeral-ed25519" = {
+      hostNames = [
+        "nixos-server-ephemeral"
+        "nixos-server-ephemeral.tail7d7a2.ts.net"
         "100.122.189.88"
       ];
       publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMDEm52Zq8P2hATWDIVMQ0q+8DyBsCpiR1z5lybDxx0Y";

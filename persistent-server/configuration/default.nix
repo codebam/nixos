@@ -52,8 +52,11 @@
   # is verified; OpenSSH stays enabled for tailnet access with the key-only
   # settings in server/configuration/services.nix.
   services = {
-    hermes.role = "compute";
-    hermes.allowPublicWebapp = true;
+    hermes = {
+      role = "compute";
+      allowPublicWebapp = true;
+      telegramGateway = true;
+    };
     openssh.openFirewall = false;
   };
 }

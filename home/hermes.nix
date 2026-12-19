@@ -9,10 +9,10 @@
 
 let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
-  isPersistentServer = osConfig.networking.hostName == "nixos-server-persistent";
+  isPersistentServer = osConfig.networking.hostName == "nixos-server";
   isServer = builtins.elem osConfig.networking.hostName [
     "nixos-server"
-    "nixos-server-persistent"
+    "nixos-server-ephemeral"
   ];
   hasHermes = isDesktop || isServer;
   # Runtime scripts must be materialized as their own store paths: in a flake,
@@ -612,16 +612,14 @@ let
     TERMINAL_LOCAL_MEMORY_MAX_MB = terminalLocalMemoryMaxMb;
     CARGO_BUILD_JOBS = cargoBuildJobs;
   }
-  // lib.optionalAttrs (osConfig.services.hermes.role == "messaging") {
+  // lib.optionalAttrs osConfig.services.hermes.telegramGateway {
     # Telegram long polling on the messaging host ONLY (role-gated; see
     # modules/system/hermes-role.nix). The bot token rides the
-    # sops hermes-env (desktop/configuration/sops.nix). No WEBHOOK_URL is set
-    # anywhere: polling needs no tunnel/listener and deletes any stale
-    # webhook registration on connect, so flipping the token to the desktop
-    # self-cleans Telegram's side. The ephemeral nixos-server must never take
-    # Telegram delivery (no token mounted there, no cloudflared tunnel) --
-    # it is short-lived batch compute, while the desktop is the durable
-    # merge/cron host (see home/hermes-scripts/README.md, "Host rule").
+    # sops hermes-env. No WEBHOOK_URL is set anywhere: polling needs no
+    # tunnel/listener and deletes any stale webhook registration on connect.
+    # Only the explicit services.hermes.telegramGateway host polls Telegram;
+    # nixos-server owns it now, while the desktop keeps role=messaging for
+    # the merge/cron scheduling scripts with telegramGateway=false.
     TELEGRAM_ALLOWED_USERS = "69148517";
     TELEGRAM_HOME_CHANNEL = "69148517";
     TELEGRAM_HOME_CHANNEL_NAME = "Sean";
@@ -772,7 +770,7 @@ let
         body="$diagnosis"
       fi
 
-      ${lib.optionalString (osConfig.services.hermes.role == "messaging") ''
+      ${lib.optionalString osConfig.services.hermes.telegramGateway ''
         printf '%s\n' "$body" |           HERMES_HOME=${lib.escapeShellArg hermesHome}           SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt           ${lib.escapeShellArg hermesBin} send --to telegram --subject "[steward] Host health alert" --file - || true
       ''}
       printf '%s\n' "$body" >&2
