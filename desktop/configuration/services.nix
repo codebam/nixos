@@ -1004,6 +1004,9 @@ in
         # the local preserved cache path with `-00002-of-00002.gguf` symlinked
         # to `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`.
         gsqRcoDir = "/var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF";
+        # OpenFace-pulled HF cache snapshot (hf-hub, preserved under
+        # /var/cache/llama-server) for Muse Glimmer 1.5 30B INT4 + DFlash-2.
+        museGlimmerDir = "/var/cache/llama-server/hf-hub/models--meta-models--Muse-Glimmer-1.5-30B-GGUF/snapshots/916bf4e6737f6e99751310a7d4c569f21da516aa";
         llamaPresets = pkgs.writeText "llama-models.ini" ''
           version = 1
 
@@ -1081,6 +1084,23 @@ in
           cache-type-k-draft = q8_0
           cache-type-v-draft = q8_0
           ctx-size = 131072
+          load-on-startup = false
+
+          # Muse Glimmer 1.5 30B INT4 Q4_K with its bundled DFlash-2 drafter.
+          # The pinned llama.cpp fork predates vision PR #35153, so the
+          # muse-glimmer-1.5 mmproj is omitted and the preset is text-only.
+          # Q8_0 KV fits 128k ctx on the 7900 XTX; top-k 64 is the model
+          # card's recommended sampling value.
+          [muse-glimmer-1.5-30b]
+          model = ${museGlimmerDir}/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+          model-draft = ${museGlimmerDir}/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+          spec-type = draft-dflash
+          spec-draft-n-max = 15
+          n-gpu-layers-draft = 999
+          cache-type-k = q8_0
+          cache-type-v = q8_0
+          ctx-size = 131072
+          top-k = 64
           load-on-startup = false
         '';
 

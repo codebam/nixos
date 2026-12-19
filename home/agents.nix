@@ -2212,6 +2212,24 @@ let
               max = "high";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 114688; # 128k ctx less 16k output headroom
+            id = "muse-glimmer-1.5-30b";
+            input = [ "text" ];
+            maxTokens = 65536;
+            name = "Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 128k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "low";
+              minimal = "low";
+              low = "low";
+              medium = "medium";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
         ];
       };
 
@@ -2643,6 +2661,18 @@ let
               reasoningEfforts:
                 off: none
                 high: high
+            - id: muse-glimmer-1.5-30b
+              name: Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 128k)
+              contextWindow: 114688
+              maxTokens: 65536
+              input:
+                - text
+              reasoningEfforts:
+                off: low
+                low: low
+                medium: medium
+                high: high
+                xhigh: xhigh
         # DeepSeek V4.1 Flash (OpenCode model id `deepseek-flash`) is served by
         # OpenCode Go but is not in pi-ai's bundled `opencode-go` catalog
         # (1.8.0), and a hand-declared model cannot be appended to that route:
@@ -3998,6 +4028,20 @@ in
               };
               "nanbeige4.3-3b-dflash2" = {
                 name = "Nanbeige4.3 3B (Q8_0 + DFlash2, 128k)";
+                attachment = false;
+                reasoning = true;
+                tool_call = true;
+                limit = {
+                  context = 114688;
+                  output = 65536;
+                };
+                modalities = {
+                  input = [ "text" ];
+                  output = [ "text" ];
+                };
+              };
+              "muse-glimmer-1.5-30b" = {
+                name = "Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 128k)";
                 attachment = false;
                 reasoning = true;
                 tool_call = true;
