@@ -27,6 +27,7 @@
     ../../server/configuration/services.nix
     ../../server/configuration/system.nix
     ../../server/configuration/tailscale.nix
+    ../../server/configuration/nix-serve.nix
     ../../server/configuration/users.nix
     ../../server/configuration/virtualisation.nix
 
