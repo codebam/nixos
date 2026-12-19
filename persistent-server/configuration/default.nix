@@ -41,6 +41,7 @@
     ./users.nix
     ./couchdb.nix
     ./obsidian-backup.nix
+    ./restic-backup.nix
     ./obsidian-vault-sync.nix
   ];
 
