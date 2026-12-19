@@ -46,9 +46,9 @@
   # token or desktop cron fleet is mounted here.
   services.hermes.role = "compute";
 
-  # Public :22 on the Vultr instance is key-only (keyboard-interactive and root login
-  # stay disabled in server/configuration/services.nix) until the tailnet path
-  # is verified; close it later by flipping this to false once tailnet SSH is
-  # proven (docs/nixos-server-persistent.md).
-  services.openssh.openFirewall = true;
+  # Public :22 is closed now that tailnet SSH (tailscale0 trusted interface)
+  # is verified. OpenSSH stays enabled for tailnet access with the key-only
+  # settings in server/configuration/services.nix; only the public firewall
+  # hole is removed.
+  services.openssh.openFirewall = false;
 }
