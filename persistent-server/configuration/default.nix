@@ -45,11 +45,14 @@
   # Persistent host initially takes the compute role: the desktop remains the
   # messaging/Telegram/cron host until a deliberate migration. No Telegram
   # token or desktop cron fleet is mounted here.
-  services.hermes.role = "compute";
-
+  # Serve the Hermes Webapp dashboard at https://hermes.codebam.ca through the
+  # persistent server's cloudflared tunnel (does not mount Telegram tokens).
   # Public :22 is closed now that tailnet SSH (tailscale0 trusted interface)
-  # is verified. OpenSSH stays enabled for tailnet access with the key-only
-  # settings in server/configuration/services.nix; only the public firewall
-  # hole is removed.
-  services.openssh.openFirewall = false;
+  # is verified; OpenSSH stays enabled for tailnet access with the key-only
+  # settings in server/configuration/services.nix.
+  services = {
+    hermes.role = "compute";
+    hermes.allowPublicWebapp = true;
+    openssh.openFirewall = false;
+  };
 }

@@ -5,6 +5,16 @@
   # box and the legacy server, so whether a host may take Telegram delivery
   # is a declared option, set per host (desktop/configuration/default.nix,
   # server/configuration/default.nix), never inferred from the hostname.
+  options.services.hermes.allowPublicWebapp = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Allow a compute-role host to be the origin for hermes.codebam.ca via
+      cloudflared (the persistent server's Hermes Webapp dashboard). Does not
+      mount Telegram credentials or switch the messaging role.
+    '';
+  };
+
   options.services.hermes.role = lib.mkOption {
     type = lib.types.enum [
       "messaging"
@@ -37,10 +47,11 @@
         # the messaging host, so no host needs this ingress at all today.
         assertion =
           config.services.hermes.role == "messaging"
+          || config.services.hermes.allowPublicWebapp
           || !lib.any (tunnel: lib.any (host: host == "hermes.codebam.ca") (lib.attrNames tunnel.ingress)) (
             lib.attrValues config.services.cloudflared.tunnels
           );
-        message = "services.hermes.role=compute hosts must not route hermes.codebam.ca via cloudflared; Telegram delivery is messaging-host (desktop) only";
+        message = "services.hermes.role=compute hosts must not route hermes.codebam.ca via cloudflared unless services.hermes.allowPublicWebapp is explicitly true; Telegram delivery is messaging-host (desktop) only";
       }
     ];
   };
