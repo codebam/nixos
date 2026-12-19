@@ -46,7 +46,14 @@
     # Hermes's `stable` channel is a release tag (upstream has no stable git
     # branch). Pin the Nix-built package to that stable release; bump the tag
     # deliberately when moving the fleet to a newer stable release.
-    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.7";
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent/v1.0.7";
+      # Keep nixpkgs separate (upstream patches patchelf 0.19.2; root has 0.15.2).
+      inputs = {
+        flake-parts.follows = "stylix/flake-parts";
+        home-manager.follows = "home-manager";
+      };
+    };
     stylix = {
       url = "github:danth/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -74,18 +81,27 @@
         # viewport declares its own rust-overlay; root already carries one for
         # lanzaboote, so follow it rather than locking a second copy.
         rust-overlay.follows = "rust-overlay";
+        crane.follows = "lanzaboote/crane";
+        flake-utils.inputs.systems.follows = "stylix/systems";
       };
     };
     # Pinned to v1.3.2 (update deliberately: whisper model behavior
     # and CLI flags shift between releases; bump + re-test dictation).
     voxtype = {
       url = "github:peteonrails/voxtype/v1.3.2";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.follows = "viewport/flake-utils";
+      };
     };
     # Discord Phoenix + Sunbird, configured through the Home Manager module.
     nixcord = {
       url = "github:4evy/nixcord";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        home-manager.follows = "home-manager";
+        nixpkgs-ci.follows = "nixcord/nixpkgs-packages";
+      };
     };
   };
 
