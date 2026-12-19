@@ -1,16 +1,16 @@
 """Model policy helpers shared by cron autonomy scripts (imported via
 execfile-style load in balancer/watch, or run standalone for checks).
 
-Policy: DeepSeek V4.1 Flash (1214) on `opencode-go/deepseek-v4.1-flash` is the
+Policy: DeepSeek Flash direct API (`deepseek/deepseek-flash`) is the
 default for ALL kanban work. Fall back to NanoGPT DeepSeek V4 Flash Latest
-(`nano-gpt/deepseek/deepseek-v4-flash-latest`) ONLY when the primary opencode-go
-chain is exhausted, detected as a provider quota/rate-limit error on a failed
-card/worker.
+(`nano-gpt/deepseek/deepseek-v4-flash-latest`) ONLY when the primary direct
+DeepSeek endpoint is exhausted, detected as a provider quota/rate-limit error
+on a failed card/worker.
 """
 import re, sqlite3, subprocess, os
 
 NANOGPT = ("deepseek/deepseek-v4-flash-latest", "nano-gpt")
-DEEPSEEK = ("deepseek-chat", "deepseek")
+DEEPSEEK = ("deepseek-flash", "deepseek")
 PRIMARY = DEEPSEEK
 FALLBACK = NANOGPT
 # Legacy alias kept so older scripts importing EMBER still resolve cleanly.
@@ -40,7 +40,7 @@ def exhausted_flag():
 def trip_flag(reason):
     os.makedirs(os.path.dirname(FLAG), exist_ok=True)
     with open(FLAG, "w") as f:
-        f.write(reason or "opencode-go quota error\n")
+        f.write(reason or "deepseek quota error\n")
     return True
 
 def clear_flag():
@@ -66,7 +66,7 @@ def hard_failure_scan(db_path, since_minutes=65):
             "SELECT t.id, r.status, r.outcome, r.error FROM task_runs r "
             "JOIN tasks t ON t.id=r.task_id "
             "WHERE r.started_at > (strftime('%s','now') - ?) "
-            "AND (t.model_override='deepseek-v4.1-flash' OR t.model_override='opencode-go/deepseek-v4.1-flash') "
+            "AND (t.model_override='deepseek-flash' OR t.model_override='deepseek/deepseek-flash') "
             "AND r.status IN ('failed','gave_up','spawn_failed','crashed') "
             "AND r.outcome NOT LIKE '%rate_limit%' ORDER BY r.started_at DESC LIMIT 10",
             (since_minutes * 60,)).fetchall()

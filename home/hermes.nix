@@ -182,6 +182,9 @@ let
     # teardown (docs/hetzner-ephemeral-server.md §7). Deployed to both
     # hosts like the rest; the /etc/hermes-role check keeps direction.
     "kanban-survival.py"
+    # Shared worker branch-publish + follow-up model rule read by
+    # fix-balancer.py and merge-train.sh.
+    "worker-contract.md"
   ];
   emailMcp = import ./email-mcp.nix { inherit pkgs; };
   obsidianMcp = import ./obsidian-mcp.nix { inherit config pkgs; };
@@ -1813,7 +1816,7 @@ in
           # Hermes cron resolves paths and rejects symlinks targeting /nix/store.
           ${lib.concatMapStringsSep "\n" (name: ''
             run ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
-            run ${pkgs.coreutils}/bin/install -m 0700 ${lib.escapeShellArg "${hermesScriptsDir}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
+            run ${pkgs.coreutils}/bin/install -m ${if lib.hasSuffix ".md" name then "0600" else "0700"} ${lib.escapeShellArg "${hermesScriptsDir}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
           '') hermesCronScripts}
         ''
       );

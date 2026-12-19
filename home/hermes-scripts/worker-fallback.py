@@ -4,7 +4,7 @@
 Kanban workers are pinned per card and do NOT use the gateway fallback
 chain: a rate-limited DeepSeek card just requeues and retries DeepSeek. This
 walks each rate-limited open card one step down the chain
-  opencode-go/deepseek-v4.1-flash -> nano-gpt/deepseek/deepseek-v4-flash-latest
+  deepseek/deepseek-flash -> nano-gpt/deepseek/deepseek-v4-flash-latest
 and trips the global exhaustion flag (so NEW tasks pin NanoGPT) when the
 window shows a provider-wide quota wall. Silent unless it acts.
 """
@@ -15,7 +15,7 @@ spec = importlib.util.spec_from_file_location(
 mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
 
 CHAIN = [
-    ("deepseek-v4.1-flash", "opencode-go"),
+    ("deepseek-flash", "deepseek"),
     ("deepseek/deepseek-v4-flash-latest", "nano-gpt"),
 ]
 # Canonical board slug on every host; the legacy per-host board is

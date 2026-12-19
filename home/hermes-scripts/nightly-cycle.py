@@ -30,7 +30,7 @@ try:
     EMBER, DEEPSEEK = _mp.EMBER, _mp.DEEPSEEK
     _exhausted = _mp.exhausted_flag
 except Exception:
-    EMBER = ("deepseek/deepseek-v4-flash-latest", "nano-gpt"); DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
+    EMBER = ("deepseek/deepseek-v4-flash-latest", "nano-gpt"); DEEPSEEK = ("deepseek-flash", "deepseek")
     _exhausted = lambda: False
 
 STATE = os.path.expanduser("~/.hermes/cache/scratch/nightly/cycle.state.json")

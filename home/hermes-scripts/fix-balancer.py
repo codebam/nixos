@@ -33,7 +33,7 @@ try:
     _scan = _mp.scan_for_exhaustion
 except Exception:
     EMBER = ("deepseek/deepseek-v4-flash-latest", "nano-gpt")
-    DEEPSEEK = ("deepseek-v4.1-flash", "opencode-go")
+    DEEPSEEK = ("deepseek-flash", "deepseek")
     _exhausted = lambda: False
     _trip = lambda r: True
     _scan = lambda db, **k: (False, "")
