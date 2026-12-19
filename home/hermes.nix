@@ -120,7 +120,18 @@ let
   # Upstream Hermes Agent as a real store path, pinned to the stable release tag
   # in flake.nix. Every fleet host runs this package; there is no writable
   # checkout or self-updating install.
-  hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  #
+  # Upstream's Nix package never passes `version` to nix/hermes-agent.nix, so
+  # install-stamp.json (and `hermes --version`) reports 0.0.0 and any plugin
+  # with a `requires_hermes` gate refuses to install (the official `google`
+  # provider plugin needs >= 0.23.6). Pass the release tag from the flake.lock
+  # pin back in so the stamp names the release the pin points at.
+  hermesPinVersion = lib.removePrefix "v" (
+    (builtins.fromJSON (builtins.readFile ../flake.lock)).nodes.hermes-agent.original.ref or "0.0.0"
+  );
+  hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+    version = hermesPinVersion;
+  };
 
   # Enforceable batch deadline. The plan's "60 minutes then stop" could not be
   # enforced because workers are detached `systemd-run --user --scope` units:
@@ -163,6 +174,8 @@ let
     "autonomy-watch.py"
     "disk-guard.py"
     "worker-fallback.py"
+    # Hetzner cx43 availability watchdog (nixos-server, --no-agent).
+    "check-cx43.sh"
     "model-policy.py"
     # Not a cron entry: the runbook-driven unfinished-card export/import
     # that carries the compute host's board back to the desktop before
