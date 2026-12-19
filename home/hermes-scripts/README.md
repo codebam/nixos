@@ -66,24 +66,6 @@ desktop). Cron definitions themselves stay runtime state inside each host's Herm
   is per-host runtime state with a 6h TTL. A fresh host correctly
   starts without it; never snapshot a tripped flag into an image.
 
-## cx43 restock watch (nixos-server)
-
-`check-cx43.sh` backs the `cx43-availability` Hermes cron on `nixos-server`
-(`0 9,21 * * *`, `--no-agent --script check-cx43.sh --deliver telegram`,
-`--no-wrap-response`). It queries
-`GET https://api.hetzner.cloud/v1/server_types?name=cx43` with the
-`hcloud-token` sops secret (`/run/secrets/hcloud-token`, mounted for codebam
-by `persistent-server/configuration/sops.nix`) and prints one line naming the
-available locations once any reports `available: true`; while every location
-reports false the script prints nothing and the silent stdout suppresses
-delivery. A missing token or API error exits non-zero so the cron failure
-notice surfaces. The cron entry is runtime state; create it with:
-
-```sh
-hermes cron create --name cx43-availability --no-agent --script check-cx43.sh \
-  --deliver telegram --no-wrap-response '0 9,21 * * *'
-```
-
 ## What an ephemeral host still needs (imperative, per provision)
 
 Scripts are no longer on this list — they arrive with the

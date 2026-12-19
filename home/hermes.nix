@@ -174,8 +174,6 @@ let
     "autonomy-watch.py"
     "disk-guard.py"
     "worker-fallback.py"
-    # Hetzner cx43 availability watchdog (nixos-server, --no-agent).
-    "check-cx43.sh"
     "model-policy.py"
     # Not a cron entry: the runbook-driven unfinished-card export/import
     # that carries the compute host's board back to the desktop before

@@ -66,10 +66,9 @@ in
       quflip-api-key = agentSecret;
       tavily-api-key = agentSecret;
 
-      # Hetzner Cloud API token: read by the cx43 restock cron script
-      # (home/hermes-scripts/check-cx43.sh). Codebam-owned so the Hermes cron
-      # can read /run/secrets/hcloud-token directly; same sops key the desktop
-      # (shared with desktop for Hetzner cx43 management).
+      # Hetzner Cloud API token: shared with the desktop hcloud wrapper for
+      # Hetzner server management. Codebam-owned so server-side tooling can
+      # read /run/secrets/hcloud-token directly.
       hcloud-token = agentSecret;
       hermes-webapp-password = agentSecret;
       hermes-webapp-secret = agentSecret;
