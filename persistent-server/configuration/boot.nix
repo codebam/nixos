@@ -7,7 +7,7 @@ let
   rootDisk = config.nixosServerPersistent.rootDisk;
 in
 {
-  # Hetzner Cloud cx33 boot layout: the 80 GB local SSD is exposed as /dev/sda
+  # Hetzner Cloud cx43 boot layout: the 160 GB local SSD is exposed as /dev/sda
   # by default (override nixosServerPersistent.rootDisk if the host exposes it
   # under another name). Hybrid GRUB supports both SeaBIOS and UEFI:
   # - bios_grub room for GRUB's i386-pc core image;

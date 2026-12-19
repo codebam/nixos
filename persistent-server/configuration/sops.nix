@@ -22,7 +22,7 @@ let
   );
 in
 {
-  # Persistent Hetzner cx33 server secrets. Same sops-nix conventions as
+  # Persistent Hetzner cx43 server secrets. Same sops-nix conventions as
   # nixos-server-ephemeral (server/configuration/sops.nix), with its own
   # stable age identity enrolled in .sops.yaml (docs/nixos-server-persistent.md)
   # and injected at /var/lib/sops-nix/key.txt by nixos-anywhere --extra-files.
@@ -69,7 +69,7 @@ in
       # Hetzner Cloud API token: read by the cx43 restock cron script
       # (home/hermes-scripts/check-cx43.sh). Codebam-owned so the Hermes cron
       # can read /run/secrets/hcloud-token directly; same sops key the desktop
-      # (shared with desktop for Hetzner cx33 management).
+      # (shared with desktop for Hetzner cx43 management).
       hcloud-token = agentSecret;
       hermes-webapp-password = agentSecret;
       hermes-webapp-secret = agentSecret;

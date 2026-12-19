@@ -6,7 +6,7 @@ let
   inherit (config.nixosServerPersistent) rootDisk;
 in
 {
-  # Install-time disk layout for nixos-anywhere (run on the Hetzner Cloud cx33). disko only partitions and mounts the 80 GB local SSD (/dev/sda by default) during
+  # Install-time disk layout for nixos-anywhere (run on the Hetzner Cloud cx43). disko only partitions and mounts the 160 GB local SSD (/dev/sda by default) during
   # install; the installed system's boot.nix mounts the labelled filesystems
   # above.
   #

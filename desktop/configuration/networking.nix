@@ -57,7 +57,7 @@ in
     # tailnet address is minted per Vultr nixos-anywhere provision.
     hosts = {
       "100.101.46.50" = [ "nixos-desktop.tail7d7a2.ts.net" ];
-      # Persistent Hetzner cx33 host (stable tailnet IP).
+      # Persistent Hetzner cx43 host (stable tailnet IP).
       "100.72.128.18" = [
         "nixos-server"
         "nixos-server.tail7d7a2.ts.net"

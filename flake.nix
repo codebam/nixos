@@ -384,7 +384,7 @@
           ];
         };
 
-        # Persistent Hetzner Cloud cx33 host (4 vCPU / 8 GiB RAM / 80 GB root
+        # Persistent Hetzner Cloud cx43 host (8 vCPU / 16 GiB RAM / 160 GB root
         # SSD + 200 GB Hetzner Cloud Volume at /srv; no impermanence): owns
         # Telegram long polling, CouchDB/LiveSync, obsidian-vault-sync, public
         # hermes.codebam.ca, and nightly R2 backups. See

@@ -5,8 +5,8 @@
       type = lib.types.str;
       default = "/dev/sda";
       description = ''
-        Block device for the 80 GB local SSD that holds only the OS and Nix
-        packages. Hetzner Cloud cx33 exposes the instance's local SSD as
+        Block device for the 160 GB local SSD that holds only the OS and Nix
+        packages. Hetzner Cloud cx43 exposes the instance's local SSD as
         /dev/sda by default; adjust before provisioning if `lsblk` shows
         another name. disko partitions and formats this disk only.
       '';

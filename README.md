@@ -12,7 +12,7 @@ the Android Linux Terminal VM (aarch64 Debian).
 | `nixos-desktop` | x86_64 | btrfs on LUKS | Patriot P400L 1 TB |
 | `nixos-laptop` | x86_64 | btrfs on LUKS | Samsung MZVLB1T0HALR 1 TB |
 | `nixos-steamdeck` | x86_64 | btrfs | Micron 2500 1 TB |
-| `nixos-server` | x86_64 | ext4 + `/srv` volume | Hetzner Cloud cx33 (persistent: Telegram, CouchDB/LiveSync, R2 backups) |
+| `nixos-server` | x86_64 | ext4 + `/srv` volume | Hetzner Cloud cx43 (persistent: Telegram, CouchDB/LiveSync, R2 backups) |
 | `nixos-server-ephemeral` | x86_64 | ext4 (hybrid GPT) | Vultr KVM on-demand via `nixos-anywhere` (no snapshot) |
 | `nixos-usb` | x86_64 | btrfs on LUKS2 | 32 GiB portable multiboot USB |
 
