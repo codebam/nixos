@@ -27,9 +27,15 @@ if [ -z "$TOKEN" ]; then
   exit 1
 fi
 
-resp="$(curl -fsS --max-time 20 \
-  -H "Authorization: Bearer $TOKEN" \
-  "https://api.hetzner.cloud/v1/server_types?name=cx43")"
+curlrc="$(mktemp)"
+chmod 0600 "$curlrc"
+trap 'rm -f "$curlrc"' EXIT
+{
+  printf 'url = "%s"\n' "https://api.hetzner.cloud/v1/server_types?name=cx43"
+  printf 'header = "Authorization: Bearer %s"\n' "$TOKEN"
+} > "$curlrc"
+resp="$(curl -fsS --max-time 20 --config "$curlrc")"
+rm -f "$curlrc"
 
 available="$(jq -r '
   .server_types[]? | select(.name == "cx43")

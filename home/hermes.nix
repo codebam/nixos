@@ -789,6 +789,9 @@ let
       ${lib.optionalString osConfig.services.hermes.telegramGateway ''
         printf '%s\n' "$body" |           HERMES_HOME=${lib.escapeShellArg hermesHome}           SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt           ${lib.escapeShellArg hermesBin} send --to telegram --subject "[steward] Host health alert" --file - || true
       ''}
+      ${lib.optionalString isDesktop ''
+        ${pkgs.libnotify}/bin/notify-send -u critical "[steward] Host health alert" "$(printf '%s' "$body" | head -c 500)" 2>/dev/null || true
+      ''}
       printf '%s\n' "$body" >&2
     '';
   };
@@ -833,9 +836,9 @@ in
   # flake.nix (stable release tag), with settings, MCP servers, SOUL.md, sops
   # secrets, specialist profiles, plugins, and the gateway systemd unit all
   # declared here. There is no writable checkout or self-updater. Interactive
-  # CLI, Webapp gateway, and delegator run on both nixos-desktop and
-  # nixos-server; Telegram (long polling) runs on nixos-desktop only -- the
-  # ephemeral server never mounts the bot token.
+  # CLI, Webapp gateway, and delegator run on nixos-desktop, nixos-server, and
+  # nixos-server-ephemeral; Telegram (long polling) runs on persistent
+  # nixos-server only (services.hermes.telegramGateway = true).
   #
   # `settings` and `hermesBin` share this one `services.hermes` set, with
   # `profiles` left as a separate dotted key below: statix's repeated_keys lint
@@ -1087,24 +1090,21 @@ in
       # unable to resolve DNS, probe TLS or hit any HTTP endpoint.
       plugins.entries.bubblewrap.settings = {
         profile = "network";
-        # Persistent Vultr host is 4 GiB total; 1 GiB sandbox cap there,
-        # 4096 MB on the ephemeral compute host/desktop.
+        # Persistent Hetzner cx33 host is 8 GiB total (2048 MiB sandbox cap);
+        # 4096 MiB on the ephemeral compute host and desktop.
         memory_mb = bubblewrapMemoryMb;
         cpu_seconds = 600;
         max_procs = 256;
       };
       # Kanban dispatcher concurrency: host-wide cap on running workers
-      # (24 ephemeral server / 2 persistent server / 18 desktop; scopes
+      # (24 ephemeral server / 3 persistent server / 18 desktop; scopes
       # capped per-host via TERMINAL_LOCAL_MEMORY_MAX_MB above: ephemeral
-      # server 4096, persistent server 1024, desktop 2048; CARGO_BUILD_JOBS
-      # caps per-worker cargo: ephemeral server 12, persistent server 1,
+      # server 4096, persistent server 2048, desktop 2048; CARGO_BUILD_JOBS
+      # caps per-worker cargo: ephemeral server 12, persistent server 2,
       # desktop 2).
-      # Ephemeral server sizing is for the CCX53 (32 vCPU / 128 GiB):
-      # 24 workers × 4 GiB peak = 96 GiB, leaving ~30 GiB for the
-      # gateway/OS; desktop keeps 18 workers under its 2048MiB ceiling.
-      # Persistent Vultr vc2-2c-4gb sizing is 2 vCPU / 4 GiB RAM: 2 workers
-      # × 1 GiB command cap = 2 GiB, with a 3G gateway cgroup and 50% zram
-      # swap leaving ~1 GiB for the kernel/OS. Both caps are far below the
+      # Persistent Hetzner cx33 sizing is 4 vCPU / 8 GiB RAM: 3 workers
+      # (2 per profile) × 2 GiB cap with a 6G gateway cgroup and 50% zram
+      # swap leaving headroom for CouchDB and obsidian-vault-sync. Caps stay below the
       # 24-worker ceiling because the persistent host is also the durable
       # CouchDB/home-server box and must stay responsive under pressure.
       # Raised from 8 alongside the narrower worker test scope
@@ -1242,10 +1242,10 @@ in
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${gatewayPath}
-      # Persistent Vultr vc2-2c-4gb has 4 GiB RAM: cap the gateway cgroup at
-      # 3G so ~1 GiB stays for the kernel/OS and zram (50%) can absorb
-      # worker spill instead of the OOM killer taking the gateway. On the
-      # ephemeral CCX53 / desktop the gateway must not be the thing the OOM
+      # Persistent Hetzner cx33 has 8 GiB RAM: cap the gateway cgroup at
+      # 6G so ~2 GiB stays for the kernel/OS, CouchDB, and obsidian-vault-sync
+      # while zram (50%) absorbs spill. On the ephemeral Vultr host / desktop
+      # the gateway must not be the thing the OOM
       # killer picks while worker scopes and nix builds compete, so keep 48G
       # leaving the kernel, the store and the workers' own scopes headroom.
       MemoryMax=${gatewayMemoryMax}
@@ -1464,7 +1464,7 @@ in
           kanbanAssigneeGuardPlugin
         ];
         skills = [
-          "research/blocked-page-recovery"
+          "web/blocked-page-recovery"
           "research/grounded-citations"
         ];
         cronScripts = [ vaultIntakePendingPy ];
@@ -1538,7 +1538,6 @@ in
         skills = [
           "software-development/github"
           "research/competitor-news-monitor"
-          "research/nixos-news-digest"
         ];
         extraPackages = [
           pkgs.curl
@@ -1710,7 +1709,7 @@ in
         ];
         skills = [
           "autonomous-ai-agents/computer-use"
-          "research/blocked-page-recovery"
+          "web/blocked-page-recovery"
         ];
         extraPackages = botScreenPackages;
         envFile = osConfig.sops.templates."hermes-profile-watcher-env".path;
@@ -1887,7 +1886,7 @@ in
         ''
       );
 
-      # Persistent Vultr host keeps durable git checkouts and Hermes Kanban
+      # Persistent Hetzner cx33 host keeps durable git checkouts and Hermes Kanban
       # workspaces on the separate 200 GB block volume at /srv, not on the
       # 80 GB OS root, so an OS reinstall or fresh VM that re-attaches the
       # volume keeps them. persistent-server/configuration/data-layout.nix

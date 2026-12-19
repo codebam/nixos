@@ -1,11 +1,9 @@
 # Hermes cron scripts (Viewport fleet)
 
 Declarative copies of the Hermes cron scripts that run the Viewport
-autonomy loop. `home/hermes.nix` symlinks them into
-`~/.hermes/scripts/<name>` on both hosts (desktop + server) via the
-`hermesAgentSetup` activation (`ln -sfn`, same pattern as the
-nix-managed plugins), so a freshly provisioned host gets them from
-the flake — no imperative rsync of script files.
+autonomy loop. `home/hermes.nix` copies them into `~/.hermes/scripts/<name>`
+on desktop and server hosts via `hermesAgentSetup` (Hermes cron rejects
+symlinks pointing into `/nix/store`).
 
 | Script | Cron job | Schedule | Deliver | Role |
 |---|---|---|---|---|
@@ -15,7 +13,7 @@ the flake — no imperative rsync of script files.
 | `autonomy-watch.py` | `autonomy-watch` | every 20m | telegram | Resume paused crons, quota/hard-failure scan, blocked-card triage |
 | `disk-guard.py` | `disk-guard` | every 10m | telegram | Reclaim build state when root usage exceeds 92% |
 | `worker-fallback.py` | `worker-fallback` | every 5m | telegram | Step rate-limited kanban cards down the model fallback chain; trip the exhaustion flag |
-| `model-policy.py` | — (imported) | — | — | Shared Ember/DeepSeek policy helpers loaded by the scripts above |
+| `model-policy.py` | — (imported) | — | — | Shared `deepseek/deepseek-flash` (fallback `nano-gpt/deepseek/deepseek-v4-flash-latest`) policy helpers |
 | `kanban-survival.py` | — (runbook, §7) | — | — | Export/import unfinished `viewport` cards across ephemeral-host teardown (see below) |
 
 ## Archiver profile cron script
@@ -34,37 +32,25 @@ capture directly under `~/Documents/notes/Intake/` (skipping `README.md`,
 hidden files, subdirectories such as `Processed/`, and non
 `.md`/`.markdown`/`.txt` files). See `docs/obsidian-livesync.md`.
 
-## Host rule: desktop owns scheduling + Telegram
+## Host rule: desktop owns scheduling; persistent `nixos-server` owns Telegram
 
-`fix-balancer-7030`, `nightly-cycle`, `nightly-merge-watch` and
-`autonomy-watch` are **desktop-only** (`nixos-desktop` is the durable
-merge/cron/Telegram host) and refuse to run on any other hostname.
-Never recreate them on the ephemeral `nixos-server`: its local `wt/`
-queue is empty while a batch is in flight (finished branches live on
-the desktop merge train), so `nightly-cycle` would launch a rival
-28-area round on shared API quota, `fix-balancer` would file fix tasks
-against the ephemeral host's own board, and `nightly-merge-watch`
-would bump the `/etc/nixos` flake pin prematurely. The ephemeral host
-likewise mounts no Telegram bot token and runs no cloudflared tunnel
-(`server/configuration/sops.nix`), so it can never take Telegram
-delivery mid-batch; polling runs on the desktop gateway only. The
-gate is the explicit `services.hermes.role` option
-(`modules/system/hermes-role.nix`, default `compute`), not the
-hostname — `nixos-server` names both the ephemeral box and the legacy
-server. A batch host cannot receive chat messages; it is steered by
-Kanban card comments only. The `/etc/hermes-role` marker that option
-writes is what the script guards read at runtime. Only
-the host-local safety crons `worker-fallback` and `disk-guard` may be
-recreated on the ephemeral host (see below).
+`fix-balancer-7030`, `nightly-cycle`, `nightly-merge-watch`, and
+`autonomy-watch` are **desktop-only** (`services.hermes.role = "messaging"` on
+`nixos-desktop`) and refuse to run on compute hosts. Never recreate them on
+`nixos-server-ephemeral` (Vultr) or persistent `nixos-server` (Hetzner cx33):
+their `/etc/hermes-role` reads `compute`.
+
+Telegram long polling runs on **persistent `nixos-server` only**
+(`services.hermes.telegramGateway = true`); `nixos-server-ephemeral` mounts no
+Telegram token and runs no cloudflared tunnel. Only the host-local safety crons
+`worker-fallback` and `disk-guard` may run on `nixos-server-ephemeral`.
 
 All cron jobs are `--no-agent --script <name>`. Note the one delivery
 change from the original server fleet: `fix-balancer-7030` was
 `deliver=origin` on nixos-server; on nixos-desktop it is
 `deliver=telegram` like the other five (the staged recreation chose
 telegram; an `origin` local session is not a useful target on the
-desktop). Everything else matches the server definitions, which are
-preserved verbatim in `~/.hermes/scripts/server-cron-jobs.json` on
-nixos-desktop.
+desktop). Cron definitions themselves stay runtime state inside each host's Hermes home.
 
 ## Canonical assumptions (no per-host branches)
 

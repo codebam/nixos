@@ -21,6 +21,7 @@ Each run:
 Idempotent: a fix|<area>|<title> key that already exists (any status)
 is never re-created; a processed analysis id is skipped.
 """
+import re
 import json, os, re, socket, sqlite3, subprocess, sys, tempfile, textwrap
 sys.path.insert(0, os.path.expanduser("~/.hermes/scripts"))
 try:
@@ -245,7 +246,7 @@ def main():
     created = 0
     for a in analyses:
         if a["id"] in state["processed_analyses"] and a.get("status") != "scheduled": continue
-        area = a["title"].removeprefix("Analyze (round 2): ").removeprefix("Analyze: ").strip()
+        area = re.sub(r"^Analyze(?: \(round \d+\))?:\s*", "", a["title"]).strip()
         fresh = []
         for f in parse_findings(a["text"]):
             key = f"fix|{area[:30]}|{norm(f['title'])}"

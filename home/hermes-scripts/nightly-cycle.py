@@ -190,16 +190,38 @@ def launch_round(round_no, tip):
     log(f"launched round {round_no} at tip {tip[:8]}: created={created} model={mdl} (all on local viewport board)")
     return created
 
+def _acquire_lock(path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            return fd
+        except FileExistsError:
+            try:
+                pid = int(open(path).read().strip() or "0")
+                if pid > 0:
+                    os.kill(pid, 0)
+                    return None
+            except ProcessLookupError:
+                pass
+            except (ValueError, OSError):
+                if (time.time() - os.path.getmtime(path)) < 3600:
+                    return None
+            try:
+                os.unlink(path)
+            except OSError:
+                return None
+    return None
+
 def main():
     if not _messaging_host():
         return
     if not os.path.isdir(REPO):
         print(f"nightly-cycle: canonical repo missing at {REPO}")
         sys.exit(1)
-    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
-    try:
-        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
+    fd = _acquire_lock(LOCK)
+    if fd is None:
         log("another cycle run holds the lock; skipping"); return
     try:
         auto_unblock()

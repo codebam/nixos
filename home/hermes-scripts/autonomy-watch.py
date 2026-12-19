@@ -57,16 +57,37 @@ def _messaging_host():
 def run(cmd, timeout=300):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
+def _acquire_lock(path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            return fd
+        except FileExistsError:
+            try:
+                pid = int(open(path).read().strip() or "0")
+                if pid > 0:
+                    os.kill(pid, 0)
+                    return None
+            except ProcessLookupError:
+                pass
+            except (ValueError, OSError):
+                if (time.time() - os.path.getmtime(path)) < 3600:
+                    return None
+            try:
+                os.unlink(path)
+            except OSError:
+                return None
+    return None
+
 def main():
     if not _messaging_host():
         return
-    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
-    try:
-        fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
+    fd = _acquire_lock(LOCK)
+    if fd is None:
         log("another autonomy run holds the lock; skipping"); return
     try:
-        os.write(fd, str(os.getpid()).encode())
         state = {}
         if os.path.exists(STATE):
             try: state = json.load(open(STATE))
@@ -76,7 +97,7 @@ def main():
         # 1. ensure crons alive
         out = run(["hermes", "cron", "list"], timeout=120).stdout or ""
         for job in ("fix-balancer-7030",):
-            if job in out and f"{job}" in out:
+            if job in out:
                 # paused jobs show [paused]; resume balancer/watch/cycle only
                 # if WE paused them for gaming (split re-enabled check left to
                 # the user-facing toggle; here: resume balancer always,

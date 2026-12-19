@@ -31,6 +31,11 @@
 #    real branch either.
 set -uo pipefail
 
+if [ -r /etc/hermes-role ] && [ "$(tr -d '[:space:]' < /etc/hermes-role)" != "messaging" ] && [ "${MERGE_TRAIN_FORCE:-0}" != "1" ]; then
+  echo "merge-train: refusing to run on non-messaging host (set MERGE_TRAIN_FORCE=1 to override)" >&2
+  exit 1
+fi
+
 REPO="${MERGE_TRAIN_REPO:-$HOME/Documents/git/Viewport}"
 LOG_DIR="${HOME}/.hermes/logs"
 LOG="${LOG_DIR}/merge-train.log"

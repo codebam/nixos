@@ -75,7 +75,7 @@ let
           default = [ ];
           description = ''
             List of skill names (relative to `sharedSkillsDir`, e.g.
-            `"research/blocked-page-recovery"`) or absolute paths symlinked
+            `"web/blocked-page-recovery"`) or absolute paths symlinked
             into `~/.hermes/profiles/<name>/skills/`.
           '';
         };
@@ -276,8 +276,10 @@ let
           --unsetenv NANOGPT_API_KEY
           --unsetenv NANO_GPT_API_KEY
           --unsetenv GEMINI_API_KEY
+          --unsetenv GOOGLE_GENERATIVE_AI_API_KEY
           --unsetenv GOOGLE_CLOUD_API_KEY
           --unsetenv GOOGLE_VERTEX_API_KEY
+          --unsetenv CONTEXT7_API_KEY
           --unsetenv CLOUDFLARE_API_KEY
           --unsetenv CLOUDFLARE_API_TOKEN
           --unsetenv CLOUDFLARE_ACCOUNT_ID
@@ -287,6 +289,8 @@ let
           --unsetenv MCP_AUTH_TOKEN
           --unsetenv LLAMA_API_KEY
           --unsetenv TAVILY_API_KEY
+          --unsetenv HERMES_DASHBOARD_BASIC_AUTH_PASSWORD
+          --unsetenv HERMES_DASHBOARD_BASIC_AUTH_SECRET
         )
 
         # PM takes flock locks and writes process-lifetime lease files under

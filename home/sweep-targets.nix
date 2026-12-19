@@ -1,4 +1,9 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  osConfig,
+  ...
+}:
 
 let
   sweepPy = builtins.path {
@@ -8,6 +13,11 @@ let
   sweepScript = pkgs.writeShellScriptBin "hermes-sweep-targets" ''
     exec ${pkgs.python3}/bin/python3 ${sweepPy} "$@"
   '';
+  hasHermes = builtins.elem osConfig.networking.hostName [
+    "nixos-desktop"
+    "nixos-server"
+    "nixos-server-ephemeral"
+  ];
 in
 {
   # Periodic sweep of stale cargo target/ dirs under
@@ -17,7 +27,7 @@ in
   # their checkout but lose the rebuildable target/ cache (workers
   # rebuild into a fresh dir). Daily at 05:17 (*-*-* 05:17:00; systemd calendar syntax) (staggered off the 03:15
   # GC / 04:30 optimise window), Persistent so a missed day still runs.
-  systemd.user.services.hermes-sweep-targets = {
+  systemd.user.services.hermes-sweep-targets = lib.mkIf hasHermes {
     Unit.Description = "Sweep stale viewport worktree cargo targets";
     Service = {
       Type = "oneshot";
@@ -27,7 +37,7 @@ in
     };
   };
 
-  systemd.user.timers.hermes-sweep-targets = {
+  systemd.user.timers.hermes-sweep-targets = lib.mkIf hasHermes {
     Unit.Description = "Daily sweep of stale viewport worktree cargo targets";
     Timer = {
       OnCalendar = "*-*-* 05:17:00";
@@ -37,5 +47,5 @@ in
     Install.WantedBy = [ "timers.target" ];
   };
 
-  home.packages = [ sweepScript ];
+  home.packages = lib.mkIf hasHermes [ sweepScript ];
 }
