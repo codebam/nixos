@@ -16,6 +16,12 @@ it, so work lands only if the branch itself reaches origin.
 
 ## Follow-up Kanban cards (required)
 
-If you create any follow-up Kanban card via `kanban_create`, ALWAYS pin
-`provider="deepseek"` and `model="deepseek-flash"` (never omit them
-and never route automated cards onto coding-agent subscription accounts).
+Follow-up Kanban cards created via `kanban_create` may use the same provider
+and model as the card you are working on:
+
+- **Human-initiated card chains** may stay on `opencode` (or the same
+  provider/model the human initiated the card with).
+- **Automated card chains** (cron, `fix-balancer.py`, `merge-train.sh` —
+  not initially initiated by a human) MUST pin `provider="deepseek"` and
+  `model="deepseek-flash"` (never route automated cards onto coding-agent
+  subscription accounts).
