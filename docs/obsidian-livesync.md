@@ -188,7 +188,7 @@ hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
   `Intake/<slug>-answers.md`, which the next intake run merges into the note.
   Blocked items are never invented or started.
 - **Server-side intake (2026-12-18):** the cron now runs on `nixos-server`
-  as archiver job id `67115e1db3b7`; the desktop archiver job was removed.
+  as archiver job id `e265cf1557c9` (previously `67115e1db3b7` on Vultr); the desktop archiver job was removed.
   The persistent host keeps a headless filesystem mirror of the vault with
   `obsidian-vault-sync.service` (`persistent-server/configuration/obsidian-vault-sync.nix`):
   the official `ghcr.io/vrtmrz/livesync-cli` container (pinned by digest)

@@ -1,5 +1,18 @@
 # `nixos-server-persistent` — persistent Vultr server (own CouchDB + R2 backup)
 
+> **2026-12-19 Hetzner `cx33` migration:** moved from Vultr `vc2-2c-4gb`
+> (4 GiB RAM) to Hetzner Cloud `cx33` (`fsn1`, 4 vCPU / 8 GiB RAM / 80 GB
+> `/dev/sda` local SSD, server id `181652087`, IPv4 `167.233.239.24`,
+> Tailscale `100.72.128.18`) with a separate 200 GB Hetzner Cloud Volume
+> (`nixos-server-data`, id `107941252`, `/dev/sdb`, `LABEL=data` mounted at
+> `/srv`). Hermes caps updated for 8 GiB RAM (`MemoryMax=6G`,
+> `TERMINAL_LOCAL_MEMORY_MAX_MB=2048`, `CARGO_BUILD_JOBS=2`,
+> `kanban.max_in_progress=3`, per-profile `2`). CouchDB (`obsidiannotes`,
+> 473 docs) and `_local/obsidian_livesync_sync_parameters` PBKDF2 salt were
+> restored from the R2 backup (`obsidiannotes-20261219T042255Z.json.gz`),
+> archiver cron recreated as `e265cf1557c9`, and the Cloudflare tunnel
+> (`hermes-telegram-server`) + Telegram gateway are live on the new host.
+
 > **2026-12-18 update:** this host is now named `nixos-server` (flake host
 > `.#nixos-server`, Tailscale MagicDNS `nixos-server.tail7d7a2.ts.net`). The
 > old on-demand ephemeral profile moved to `.#nixos-server-ephemeral`

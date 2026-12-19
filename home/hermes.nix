@@ -35,42 +35,42 @@ let
   # cargo-lock ceilings on one ephemeral compute host.
   computeHostWorkerCeiling = 24;
   # Host-specific Hermes memory/concurrency sizing. The persistent host is a
-  # Vultr vc2-2c-4gb (2 vCPU / 4 GiB RAM / 80 GiB root + 200 GB /srv block
-  # volume): cap each worker command at 1 GiB and run at most 2 workers
-  # (1 per profile) with a single cargo job, leaving ~1 GiB for the kernel/OS
-  # plus the 50% zram swap while the gateway cgroup is capped at 3G. The
-  # ephemeral nixos-server (32 vCPU / 128 GiB CCX53) and desktop keep their
-  # existing large-host values unchanged.
+  # Hetzner Cloud cx33 (4 vCPU / 8 GiB RAM / 80 GiB root + 200 GB /srv block
+  # volume): cap each worker command at 2 GiB and run at most 3 workers
+  # (2 per profile) with 2 cargo jobs, leaving ~2 GiB for the kernel/OS,
+  # CouchDB, and obsidian-vault-sync plus the 50% zram swap while the gateway
+  # cgroup is capped at 6G. The ephemeral nixos-server-ephemeral (32 vCPU /
+  # 128 GiB CCX53) and desktop keep their existing large-host values unchanged.
   terminalLocalMemoryMaxMb =
     if isPersistentServer then
-      "1024"
+      "2048"
     else if isServer then
       "4096"
     else
       "2048";
   cargoBuildJobs =
     if isPersistentServer then
-      "1"
+      "2"
     else if isServer then
       "12"
     else
       "2";
-  bubblewrapMemoryMb = if isPersistentServer then 1024 else 4096;
+  bubblewrapMemoryMb = if isPersistentServer then 2048 else 4096;
   kanbanMaxInProgress =
     if isPersistentServer then
-      2
+      3
     else if isServer then
       computeHostWorkerCeiling
     else
       18;
   kanbanMaxInProgressPerProfile =
     if isPersistentServer then
-      1
+      2
     else if isServer then
       12
     else
       4;
-  gatewayMemoryMax = if isPersistentServer then "3G" else "48G";
+  gatewayMemoryMax = if isPersistentServer then "6G" else "48G";
   # Official Hermes plugins pinned declaratively for features not bundled in
   # core. The `google` provider plugin is intentionally NOT symlinked here:
   # Hermes manages/updates its own writable copy under `~/.hermes/plugins/google`

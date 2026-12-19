@@ -7,16 +7,15 @@ let
   rootDisk = config.nixosServerPersistent.rootDisk;
 in
 {
-  # Vultr vc2-2c-4gb boot layout: the 80 GB local SSD is exposed as virtio-blk
-  # (/dev/vda by default; override nixosServerPersistent.rootDisk if the host
-  # exposes it under another name). Hybrid GRUB supports both SeaBIOS and
-  # UEFI:
+  # Hetzner Cloud cx33 boot layout: the 80 GB local SSD is exposed as /dev/sda
+  # by default (override nixosServerPersistent.rootDisk if the host exposes it
+  # under another name). Hybrid GRUB supports both SeaBIOS and UEFI:
   # - bios_grub room for GRUB's i386-pc core image;
   # - a 512 MiB ESP mounted at /boot for UEFI.
-  # The separate 200 GB block volume (/dev/vdb) is data only and is mounted at
-  # /srv by label `data`. It is formatted once outside disko and is never
-  # included in the install-time disk layout, so detaching/reattaching it or
-  # reinstalling the OS cannot wipe it.
+  # The separate 200 GB Hetzner Cloud Volume (/dev/sdb) is data only and is
+  # mounted at /srv by label `data`. It is formatted once outside disko and is
+  # never included in the install-time disk layout, so detaching/reattaching it
+  # or reinstalling the OS cannot wipe it.
   boot = {
     kernelPackages = pkgs.linuxPackages;
 

@@ -5,7 +5,7 @@
   systemd.network = {
     enable = true;
     wait-online.enable = false;
-    # Vultr vc2-2c-4gb exposes a virtio-net NIC; DHCPv4 + IPv6 RA bring it up on
+    # Hetzner Cloud cx33 exposes a virtio-net NIC; DHCPv4 + IPv6 RA bring it up on
     # first boot without hardcoding an interface name.
     networks = {
       "10-uplink" = {
