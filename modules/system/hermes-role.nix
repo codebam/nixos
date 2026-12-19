@@ -25,10 +25,11 @@
     description = ''
       Role of this host in the Hermes fleet. "messaging" (nixos-desktop
       only) mounts the Telegram bot token, runs the scheduling cron fleet
-      and stays the merge host. "compute" (ephemeral nixos-server) gets no
-      Telegram delivery surface and no cloudflared tunnel route to
-      hermes.codebam.ca: a batch host cannot receive chat messages and is
-      steered by Kanban card comments only.
+      and stays the merge host. "compute" (ephemeral nixos-server and
+      persistent server) gets no Telegram delivery surface; a compute host
+      may serve the Hermes webapp at hermes.codebam.ca only with the explicit
+      `services.hermes.allowPublicWebapp = true` opt-in (used by
+      nixos-server-persistent), never by accident.
     '';
   };
 

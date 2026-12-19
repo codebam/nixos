@@ -1,29 +1,32 @@
 # Obsidian vault + Self-hosted LiveSync (CouchDB)
 
 Obsidian vault at `~/Documents/notes` is also XERJ's canonical human-facing
-memory (prefix `notes`). Cross-device sync runs through a local single-node
-CouchDB exposed at <https://obsidian.codebam.ca> for Self-hosted LiveSync
-(`obsidian-livesync`, currently 1.0.57). The desktop app is installed on
-`nixos-desktop` only (`desktop/home.nix`, allowlisted in `pkgs/unfree.nix`).
+memory (prefix `notes`). Cross-device sync runs through the single-node CouchDB
+on `nixos-server-persistent`, exposed at <https://obsidian.codebam.ca> for
+Self-hosted LiveSync (`obsidian-livesync`, currently 1.0.57). The desktop app
+is installed on `nixos-desktop` only (`desktop/home.nix`, allowlisted in
+`pkgs/unfree.nix`); the desktop CouchDB service was retired after the
+2026-12-18 cutover.
 
 ## Architecture
 
 ```text
 Obsidian clients (desktop/mobile)
   -> https://obsidian.codebam.ca (Cloudflare edge, proxied CNAME)
-  -> hermes-telegram tunnel 5e149af8-034b-4b5f-818c-eab0b43fc44b
-  -> cloudflared (desktop/configuration/cloudflared.nix)
+  -> hermes-telegram-server tunnel 94f313ae-dda9-4ed8-bac3-708efdc20d50
+  -> cloudflared (persistent-server/configuration/cloudflared.nix)
   -> loopback nginx 127.0.0.1:80, Host obsidian.codebam.ca
-  -> CouchDB 127.0.0.1:5984 (loopback only)
+  -> CouchDB 127.0.0.1:5984 on nixos-server-persistent (data in /srv/couchdb)
 ```
 
-- The tunnel routes `obsidian.codebam.ca` to `http://127.0.0.1:80`; nginx
-  terminates the vhost on loopback and proxies to CouchDB at root `/`.
-- A second, initially empty instance is pre-provisioned on
-  `nixos-server-persistent` with its own `/srv/couchdb` data directory and
-  R2 backup; `obsidian.codebam.ca` stays on the desktop tunnel until the
-  deferred CouchDB replication + DNS cutover in
-  `docs/nixos-server-persistent.md`.
+- The persistent tunnel routes `obsidian.codebam.ca` to `http://127.0.0.1:80`;
+  nginx terminates the vhost on loopback and proxies to CouchDB at root `/`.
+- Cutover completed 2026-12-18 22:09 EST after one-shot replication (432 docs)
+  and authenticated public validation; the persistent `/srv/couchdb` is now
+  the authoritative store and the nightly R2 backup target. The desktop
+  CouchDB service, nginx vhost, and desktop tunnel ingress for
+  `obsidian.codebam.ca` were removed on 2026-12-18 (commit `8d5d340`).
+  `/var/lib/couchdb` remains preserved on the desktop as a rollback copy.
 - There is **no Cloudflare Access** in front of the host: the Obsidian plugin
   cannot complete Access OAuth. Protection is TLS at the edge plus CouchDB's
   own `require_valid_user` auth and the dedicated `obsidiannotes` database
@@ -33,21 +36,34 @@ Obsidian clients (desktop/mobile)
 - CouchDB runs with `couchdb.single_node = true` and the official
   self-hosted-livesync-server settings (large document/request limits, CORS
   for `app://obsidian.md`, `capacitor://localhost`, `http://localhost`).
-- `/var/lib/couchdb` is preserved across the boot-time root wipe
-  (`desktop/configuration/preservation.nix`).
 
-### Applied Cloudflare change
+## Applied Cloudflare change
 
 The record lives in Cloudflare, not in git; this runbook is the change log:
 
 | field | value |
 | --- | --- |
 | record id | `400351953f4ff797216da12c64067c62` |
-| type / name | CNAME `obsidian.codebam.ca` -> `5e149af8-034b-4b5f-818c-eab0b43fc44b.cfargotunnel.com` |
+| type / name | CNAME `obsidian.codebam.ca` -> `94f313ae-dda9-4ed8-bac3-708efdc20d50.cfargotunnel.com` |
 | proxied | `true` |
 | ttl | `1` (auto) |
-| comment | Self-hosted LiveSync CouchDB for the Obsidian vault (desktop/configuration/obsidian-livesync.nix) |
-| created | 2026-12-18 |
+| comment | LiveSync CouchDB on nixos-server-persistent |
+| created / updated | 2026-12-18 / 2026-12-18 22:09 EST cutover |
+
+| field | value |
+| --- | --- |
+| record id | `f8506a885a0b06d29087df8813a12491` |
+| type / name | CNAME `hermes.codebam.ca` -> `94f313ae-dda9-4ed8-bac3-708efdc20d50.cfargotunnel.com` |
+| proxied | `true` |
+| ttl | `1` (auto) |
+| comment | Hermes Webapp on nixos-server-persistent |
+| updated | 2026-12-18 22:09 EST cutover |
+
+Cutover verification (2026-12-18): tunnel `hermes-telegram-server` healthy with
+four connections from `149.248.59.69`; unauthenticated
+`https://obsidian.codebam.ca/obsidiannotes` -> 401, authenticated as `livesync`
+-> 200 (`doc_count: 432`); `https://hermes.codebam.ca/` -> 302 `/login` and
+`/login` -> 200. Desktop CouchDB inactive and no local `:5984` listener.
 
 ## NixOS surface
 
@@ -56,7 +72,7 @@ The record lives in Cloudflare, not in git; this runbook is the change log:
 | CouchDB service, SOPS templates, bootstrap oneshot, nginx vhost (shared with `nixos-server-persistent`) | `modules/services/obsidian-livesync.nix` (imported by `desktop/configuration/default.nix` and `persistent-server/configuration/default.nix`) |
 | persistent host CouchDB data dir (`/srv/couchdb`) and ownership of own instance | `persistent-server/configuration/couchdb.nix` |
 | nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server-persistent.md` |
-| tunnel ingress `obsidian.codebam.ca` | `desktop/configuration/cloudflared.nix` |
+| tunnel ingress `obsidian.codebam.ca` + `hermes.codebam.ca` | `persistent-server/configuration/cloudflared.nix` |
 | `couchdb-admin-password`, `livesync-password` | `desktop/configuration/sops.nix` + `secrets/secrets.yaml` |
 | `/var/lib/couchdb` preservation | `desktop/configuration/preservation.nix` |
 | vault autoindex watcher `xerj-autoindex-notes.service` | `home/agents.nix` (desktop-only) |

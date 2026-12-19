@@ -307,7 +307,7 @@ run0 bash -lc 'set -a; . /run/secrets/rendered/couchdb-livesync.env; set +a;
 
 ### Later migration and cutover (not in this change)
 
-Do not point `obsidian.codebam.ca` at this host yet. When ready:
+Cutover was completed on 2026-12-18 (see status section above). Historical procedure:
 
 1. Wait for the persistent host's bootstrap to create empty `obsidiannotes`.
 2. From the desktop, open a temporary SSH tunnel to the persistent CouchDB
@@ -479,33 +479,29 @@ The ephemeral server and desktop keep their existing large-host values.
 The directories owned by `codebam` are created at boot by
 `persistent-server/configuration/data-layout.nix`.
 
-## What remains before Vultr provisioning
+## Provisioning + cutover status (2026-12-18)
 
-- OVH was cancelled; the Vultr Toronto `vc2-2c-4gb` instance and its separate
-  200 GB premium block volume are not created yet (no Vultr API contact was
-  made by this change). No host switch/install has been attempted.
-- The persistent host's age key is not generated/enrolled in `.sops.yaml`
-  (manager step above) and `secrets/viewport-deploy-key.yaml` has not been
-  re-wrapped for it; re-run `sops updatekeys` on `secrets/secrets.yaml` (which
-  now includes the R2 keys) and `secrets/viewport-deploy-key.yaml` after
-  enrolling the persistent recipient. Until that happens first boot cannot
-  decrypt secrets.
-- R2 is ready: bucket `obsidian-livesync-backups`, endpoint
-  `https://5e7670a7340327298ac4d77ab58b1893.r2.cloudflarestorage.com`, region
-  `auto`, lifecycle 7 days, and both exact SOPS keys are in
-  `secrets/secrets.yaml` at commit `255ea1b`. This branch predates that commit;
-  after merging master the backup units enable automatically on rebuild.
-- `/dev/vda` (80 GB local SSD) and `/dev/vdb` (200 GB block volume) must be
-  confirmed on the provisioned Vultr box; adjust
-  `persistent-server/configuration/disks.nix` if Vultr names them differently.
-- On a fresh empty data volume run `mkfs.ext4 -L data /dev/vdb` once outside
-  disko before first boot; on reattach/reinstall/fresh-VM flows attach the
-  already-formatted volume and do not format it. disko only partitions
-  `/dev/vda`.
-- Debian 13 minimal is the preferred trampoline; use Debian 12 minimal if
-  Vultr does not offer 13 minimal for the `vc2-2c-4gb` plan.
-- `obsidian.codebam.ca` cutover, CouchDB replication, and tunnel/DNS changes
-  are intentionally deferred; the desktop CouchDB/tunnel are untouched.
-- After merge, rebuild/lint `nixos-desktop` (shared module import path moved
-  and shared server parameterization edited; behavior unchanged) before
-  switching the desktop.
+- **Deployed:** Vultr Toronto `yto`, `vc2-2c-4gb` (2 vCPU / 4 GiB / 80 GB local
+  SSD) + 200 GB premium block volume `/dev/vdb` (ext4 label `data`, `/srv`),
+  instance `c8d25325-6e14-45dc-ba25-ee1b20693128`, public `149.248.59.69`,
+  tailnet `100.122.147.18`; NixOS 27.05 installed via Debian 13 trampoline.
+  SOPS age key generated and enrolled (`ac93646`); `d7a9378` fixed fresh-host
+  Home Manager activation by materializing runtime scripts via `builtins.path`.
+- **Obsidian cutover complete:** one-shot replication copied 432 docs from the
+  desktop to the persistent `/srv/couchdb`; both `obsidian.codebam.ca` and
+  `hermes.codebam.ca` CNAMEs moved to the persistent tunnel
+  `hermes-telegram-server` (`94f313ae-dda9-4ed8-bac3-708efdc20d50`) at
+  2026-12-18 22:09 EST. Public validation: LiveSync auth 200 (432 docs),
+  Hermes `/` 302 -> `/login` 200; tunnel healthy with origin `149.248.59.69`.
+  Desktop CouchDB service/route and desktop ingress for both hostnames were
+  removed (`8d5d340`); `/var/lib/couchdb` preserved for rollback. The desktop
+  connector now serves only `tg.codebam.ca` and `llm.codebam.ca`.
+- **Hermes webapp:** persistent host sets `services.hermes.allowPublicWebapp =
+  true` and `webapp.public_url = https://hermes.codebam.ca`
+  (`persistent-server/configuration/cloudflared.nix`, `96e17c9`); nginx vhost
+  loopback proxies to `127.0.0.1:9119`. Role remains `compute` (no Telegram
+  mount).
+- **Backups:** R2 backup verified with real data (`obsidiannotes-20261219T030239Z.json.gz`,
+  184 KB); timer daily ~02:38 EST. Public :22 closed (`23aea60`).
+- **Still open:** optional removal of unused OVH credentials after refund;
+  populate `/srv/git`; review Vultr auto-pay/credit (~$27.20/mo).
