@@ -104,7 +104,7 @@
 
       # Unfree names the hosts permit, from the single shared list. The
       # standalone `packages` output below needs the same predicate: three
-      # local derivations (ssg, sigmashake-desktop, polariumcode) are unfree,
+      # local derivations (antigravity-cli, xerj, xerj-model-bundle) are unfree,
       # and `nix flake check` forces every package, so without it the output
       # would refuse to even evaluate. The predicate is eval-only, so the store
       # paths stay identical to the ones the hosts install.
@@ -190,7 +190,6 @@
       # Each local derivation on its own, so anyone can install one without
       # adopting a host:
       #   nix run   github:codebam/nixos#ripwire
-      #   nix build github:codebam/nixos#dsh
       #   nix profile install github:codebam/nixos#xerj
       # `voxtype-plainify` is not here: it is a sed program, not a package
       # (see pkgs/default.nix).

@@ -21,17 +21,10 @@ rec {
   # Home-manager both installs this and names it in a tmux popup binding.
   agent-overview = pkgs.callPackage ./agent-overview.nix { };
 
-  # Vendor ships a prebuilt Wails + WebKitGTK tarball, no nixpkgs package.
-  # Neither the desktop app nor the ssg CLI is currently installed on hosts.
-  sigmashake-desktop = pkgs.callPackage ./sigmashake-desktop.nix { };
-
   # Named by both the system gnupg.agent and codebam's home-manager one.
   pinentry-auto = pkgs.callPackage ./pinentry-auto.nix {
     terminal = pkgs.ghostty;
   };
-
-  # Official CLI from https://sigmashake.com/install (static Go binary).
-  ssg = pkgs.callPackage ./ssg.nix { };
 
   # Google's Antigravity CLI (`agy`). Closed-source Go binary from the
   # upstream release tarballs; the derivation tracks the upstream release
@@ -84,29 +77,6 @@ rec {
     base = prev.playwright-mcp;
   };
 
-  # DeepSeek Harness CLI (@deepseek-ai/dsh). The 0.2.2-rc.2 release was never
-  # published to npm, so the derivation builds the release tarballs from the
-  # GitHub tag and installs those; it also wraps the bin to start node with
-  # --expose-internals (its HMR plugin requires it). See pkgs/dsh.nix.
-  dsh = pkgs.callPackage ./dsh.nix { };
-
-  # @xmanrui/dsh-im: the npm IM bridge (Telegram, WhatsApp, Slack, ...).
-  # The registry ships prebuilt lib/ and no lockfile; pkgs/dsh-im.nix vendors
-  # the lock and packages the full runtime dependency tree for the dsh web
-  # profile. home/agents.nix stages it into $DSH_HOME.
-  dsh-im = pkgs.callPackage ./dsh-im.nix { };
-
-  # Appservice webhook bridge for the Matrix channel. Replaces dsh-im's
-  # /sync-based Matrix transport so the homeserver pushes events instead.
-  matrix-bridge = pkgs.callPackage ./matrix-bridge.nix { };
-
-  # dsh's model-facing Nushell (`nu`) tool. It consumes the existing ctx.shell
-  # provider (bash-sandbox in dsh's built-in world), so the stock bash tool and
-  # execution world stay mounted; home/agents.nix copies it into $DSH_HOME next
-  # to the profile's node_modules. Pinned in its own repository so it stays
-  # independently publishable to npm.
-  dsh-tool-nu = pkgs.callPackage ./dsh-tool-nu.nix { };
-
   # dsh's model-facing Viewport tool. It drives the compositor through the
   # session's own `viewport msg` client (the only client the control socket
   # trusts for synthetic input) and captures through grim; home/agents.nix
@@ -119,19 +89,6 @@ rec {
   # differ. See pkgs/mcp-viewport.nix.
   mcp-viewport = pkgs.callPackage ./mcp-viewport.nix { inherit dsh-tool-viewport; };
 
-  # OpenCode's v2 CLI from npm (@opencode/cli, installed as `opencode`): the
-  # derivation pins the registry's per-platform binary tarballs directly.
-  opencode-cli = pkgs.callPackage ./opencode-cli.nix { };
-
-  # The v2 desktop that pairs with that CLI and hosts the browser the agent's
-  # browser.* tools attach to. Upstream ships it as a prebuilt AppImage; see
-  # pkgs/opencode-desktop-beta.nix.
-  opencode-desktop-beta = pkgs.callPackage ./opencode-desktop-beta.nix { };
-
-  # Qwen Code CLI: nixpkgs' package rebuilt from QwenLM/qwen-code main (the
-  # pin carries 0.26.7). See pkgs/qwen-code.nix.
-  qwen-code = pkgs.callPackage ./qwen-code.nix { base = prev.qwen-code; };
-
   # Personal quantum Universe Splitter CLI (github:codebam/usplit). home/home.nix
   # wraps the binary so QUFLIP_API_KEY is read from /run/secrets/quflip-api-key
   # at runtime rather than baked into the store.
@@ -140,13 +97,6 @@ rec {
   # OpenFace CLI (github:openface-ai/openface): deterministic BitTorrent v2
   # archival, zero-copy HF cache seeding, and drop-in HF_ENDPOINT proxy.
   openface = pkgs.callPackage ./openface.nix { };
-
-  # Polarium Code desktop app. The vendor ships only an AppImage and gates the
-  # download behind an account, so there is no URL to pin a hash against:
-  # pkgs/polariumcode wraps the AppImage kept at ~/Downloads and extracts it to
-  # the user cache at first start (see that file for why it cannot be a plain
-  # store fetch).
-  polariumcode = pkgs.callPackage ./polariumcode { };
 
   # Rebuild sequoia-sq against OpenSSL 3.5+ instead of nixpkgs' default Nettle
   # 3.10 backend so OpenPGP v6 post-quantum algorithms (ML-DSA-65+Ed25519 and

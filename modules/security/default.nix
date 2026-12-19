@@ -7,13 +7,6 @@ _: {
   system.tools.nixos-rebuild.enableRun0Elevation = true;
 
   security = {
-    acme = {
-      acceptTerms = true;
-      defaults = {
-        email = "codebam@riseup.net";
-      };
-    };
-
     polkit = {
       enable = true;
       extraConfig = ''

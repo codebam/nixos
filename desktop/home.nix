@@ -352,11 +352,6 @@ in
     # `nix shell nixpkgs#android-studio` when it is actually needed.
     packages = with pkgs; [
       # SigmaShake's desktop app and CLI stay packaged
-      # (pkgs/sigmashake-desktop.nix, pkgs/ssg.nix) but are not on PATH:
-      # dsh's built-in sandbox is the working boundary now. Re-add either here
-      # to use it.
-      # Launches the vendor AppImage kept at ~/Downloads (pkgs/polariumcode).
-      polariumcode
       # Hetzner Cloud CLI wrapper (persistent nixos-server management).
       hcloudWithToken
       # On-demand Vultr provisioning for nixos-server-ephemeral via

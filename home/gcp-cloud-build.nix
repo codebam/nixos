@@ -212,13 +212,6 @@ in
     # source file so instructions cannot drift.
     file = {
       ".agents/skills/gcp-nix-build/SKILL.md".source = ./skills/gcp-nix-build/SKILL.md;
-      ".claude/skills/gcp-nix-build/SKILL.md".source = ./skills/gcp-nix-build/SKILL.md;
-      ".dsh/skills/gcp-nix-build/SKILL.md".source = ./skills/gcp-nix-build/SKILL.md;
-      ".qwen/skills/gcp-nix-build/SKILL.md".source = ./skills/gcp-nix-build/SKILL.md;
     };
-  };
-
-  xdg.configFile = {
-    "opencode/skills/gcp-nix-build/SKILL.md".source = ./skills/gcp-nix-build/SKILL.md;
   };
 }

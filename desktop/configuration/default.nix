@@ -7,7 +7,6 @@
     ./environment.nix
     ./flaresolverr.nix
     ./hardware.nix
-    # ./cloudflare-ddns.nix
     ./networking.nix
     ./nix.nix
     ./nix-serve.nix
