@@ -384,8 +384,8 @@
           ];
         };
 
-        # Persistent Hetzner Cloud cx43 host (8 vCPU / 16 GiB RAM / 160 GB root
-        # SSD + 200 GB Hetzner Cloud Volume at /srv; no impermanence): owns
+        # Persistent Hetzner Cloud cx53 host (16 vCPU / 32 GiB RAM / 320 GB
+        # root SSD; /srv data lives on the main disk, no impermanence): owns
         # Telegram long polling, CouchDB/LiveSync, obsidian-vault-sync, public
         # hermes.codebam.ca, and nightly R2 backups. See
         # docs/nixos-server-persistent.md.

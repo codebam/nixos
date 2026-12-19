@@ -22,7 +22,7 @@ let
   );
 in
 {
-  # Persistent Hetzner cx43 server secrets. Same sops-nix conventions as
+  # Persistent Hetzner cx53 server secrets. Same sops-nix conventions as
   # nixos-server-ephemeral (server/configuration/sops.nix), with its own
   # stable age identity enrolled in .sops.yaml (docs/nixos-server-persistent.md)
   # and injected at /var/lib/sops-nix/key.txt by nixos-anywhere --extra-files.

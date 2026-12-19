@@ -45,7 +45,7 @@
     ./obsidian-vault-sync.nix
   ];
 
-  # Persistent Hetzner cx43 host: compute role for cron scheduling (desktop
+  # Persistent Hetzner cx53 host: compute role for cron scheduling (desktop
   # keeps the merge/cron fleet), while owning Telegram long polling and the
   # public Hermes Webapp dashboard at https://hermes.codebam.ca.
   # Public :22 is closed now that tailnet SSH (tailscale0 trusted interface)

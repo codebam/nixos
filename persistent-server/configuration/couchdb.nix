@@ -1,9 +1,8 @@
 _: {
-  # Persistent host data lives on the 200 GB block volume mounted at /srv, so
-  # CouchDB state (and its local backup staging) survives reboots and OS
-  # reinstalls and is separate from the 160 GB root filesystem. The shared
-  # LiveSync module owns the loopback listener, SOPS templates, and bootstrap
-  # service.
+  # Persistent host data lives under /srv on the main 320 GB local SSD (the
+  # separate block volume was retired), so CouchDB state and its local backup
+  # staging live on the root disk. The shared LiveSync module owns the
+  # loopback listener, SOPS templates, and bootstrap service.
   services.couchdb = {
     databaseDir = "/srv/couchdb";
     viewIndexDir = "/srv/couchdb";

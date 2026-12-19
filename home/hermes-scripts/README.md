@@ -37,7 +37,7 @@ hidden files, subdirectories such as `Processed/`, and non
 `fix-balancer-7030`, `nightly-cycle`, `nightly-merge-watch`, and
 `autonomy-watch` are **desktop-only** (`services.hermes.role = "messaging"` on
 `nixos-desktop`) and refuse to run on compute hosts. Never recreate them on
-`nixos-server-ephemeral` (Vultr) or persistent `nixos-server` (Hetzner cx43):
+`nixos-server-ephemeral` (Vultr) or persistent `nixos-server` (Hetzner cx53):
 their `/etc/hermes-role` reads `compute`.
 
 Telegram long polling runs on **persistent `nixos-server` only**

@@ -1,4 +1,4 @@
-# `nixos-server` — persistent Hetzner cx43 server (own CouchDB + R2 backup)
+# `nixos-server` — persistent Hetzner cx53 server (own CouchDB + R2 backup)
 
 > **2026-12-19 Hetzner `cx33` migration:** moved from Vultr `vc2-2c-4gb`
 > (4 GiB RAM) to Hetzner Cloud `cx33` (`fsn1`, 4 vCPU / 8 GiB RAM / 80 GB
@@ -24,6 +24,19 @@
 > profile); Nix `max-jobs=4`, `cores=2`, GC `min-free=8 GiB` /
 > `max-free=16 GiB`.
 
+> **2026-12-19 `cx43` → `cx53` rescale + de-volume:** rescaled in place
+> with Hetzner `change_type` (`upgrade_disk: true`) to `cx53` (16 vCPU /
+> 32 GiB RAM / 320 GB `/dev/sda` local SSD) — same server id `181652087`,
+> IPv4 `167.233.239.24`, Tailscale `100.72.128.18`. Root grew online to
+> 300 GiB usable. All `/srv` data (CouchDB, LiveSync state, git, Kanban
+> workspaces, backup staging) was copied byte-identically (sha256 manifest)
+> onto the main disk, and the 200 GB Hetzner Cloud Volume `107941252`
+> (`nixos-server-data`) was detached and deleted. Hermes caps raised for
+> 32 GiB (`MemoryMax=24G`, `TERMINAL_LOCAL_MEMORY_MAX_MB=4096`,
+> `CARGO_BUILD_JOBS=8`, bubblewrap `memory_mb=4096`,
+> `kanban.max_in_progress=12` / `6` per profile); Nix `max-jobs=8`,
+> `cores=2`, GC `min-free=16 GiB` / `max-free=32 GiB`.
+
 > **2026-12-18 update:** this host is now named `nixos-server` (flake host
 > `.#nixos-server`, Tailscale MagicDNS `nixos-server.tail7d7a2.ts.net`). The
 > old on-demand ephemeral profile moved to `.#nixos-server-ephemeral`
@@ -38,44 +51,41 @@
 
 Long-lived persistent server for durable work (Hermes, its own Obsidian
 Self-hosted LiveSync CouchDB, and a nightly CouchDB dump to Cloudflare R2),
-now a **Hetzner Cloud `cx43` (`fsn1`)**: 8 vCPU / 16 GiB RAM / 160 GB local
-SSD for OS/packages only, plus the separate 200 GB Hetzner Cloud Volume
-(`/dev/sdb`, `LABEL=data`) mounted at `/srv` for data. Rescaled in place
-from `cx33` on 2026-12-19 (same server, IPs, volume, and sops key). The R2
-bucket and its SOPS credentials are already provisioned (see below).
+now a **Hetzner Cloud `cx53` (`fsn1`)**: 16 vCPU / 32 GiB RAM / 320 GB local
+SSD holding the OS, packages, and all persistent data under `/srv`. Rescaled
+in place from `cx33` via `cx43` on 2026-12-19 (same server, IPs, and sops
+key); the separate 200 GB Cloud Volume was retired once its data moved onto
+the main disk. The R2 bucket and its SOPS credentials are already
+provisioned (see below).
 
 ## Decisions and target
 
-- **Target:** Hetzner Cloud `cx43` (`fsn1`) — 8 vCPU, 16 GiB RAM, 160 GB
-  local SSD for the OS and Nix packages only — plus the separate **200 GB
-  Hetzner Cloud Volume** (`nixos-server-data`, id `107941252`) for data.
-  Rescaled in place from `cx33` on 2026-12-19; no new server or volume.
-- **Storage separation:** disko in `persistent-server/configuration/disko.nix`
-  partitions **only the 160 GB local SSD (`/dev/sda`)**: GPT with a 1 MiB
-  `bios_grub` partition, a 512 MiB ESP (label `ESP`, mounted `/boot`), and an
-  ext4 root (label `nixos`, mounted `/`, filling the disk). It never includes
-  or formats the data volume. The 200 GB block volume appears as `/dev/sdb`
-  after attach, is formatted **once** outside disko on a fresh volume with
-  `mkfs.ext4 -L data /dev/sdb`, and is mounted at **`/srv`** by
-  `persistent-server/configuration/boot.nix` from `/dev/disk/by-label/data`
-  (ext4, `noatime`, required mount). It detaches/re-attaches cleanly and is
-  never wiped by an OS reinstall or fresh-VM flow: a replacement VM attaches
-  the already-formatted volume and does **not** reformat it.
+- **Target:** Hetzner Cloud `cx53` (`fsn1`) — 16 vCPU, 32 GiB RAM, 320 GB
+  local SSD holding the OS, Nix packages, and all persistent data. Rescaled
+  in place from `cx33` via `cx43` on 2026-12-19; no separate data volume.
+- **Single-disk storage:** disko in `persistent-server/configuration/disko.nix`
+  partitions the 320 GB local SSD (`/dev/sda`): GPT with a 1 MiB `bios_grub`
+  partition, a 512 MiB ESP (label `ESP`, mounted `/boot`), and an ext4 root
+  (label `nixos`, mounted `/`, filling the disk). Durable data lives under
+  `/srv` on that root filesystem; the former 200 GB Cloud Volume was
+  detached and deleted after a verified copy.
 - **Hostname:** `nixos-server` (renamed from `nixos-server-persistent`);
   flake output `nixosConfigurations.nixos-server` in `flake.nix`.
 - **No impermanence / no `/persistent`:** standard NixOS filesystem layout.
-  The 160 GB root holds only the OS and packages. The 200 GB block volume at
-  `/srv` holds all durable data: CouchDB state (`/srv/couchdb`), local backup
-  staging (`/srv/backups/obsidian-couchdb`), git repositories (`/srv/git`),
-  and Hermes Kanban workspaces (`/srv/hermes/workspaces`).
-- **Data-volume paths:** `systemd.tmpfiles` in
-  `persistent-server/configuration/data-layout.nix` creates `/srv/git`,
-  `/srv/hermes`, and `/srv/hermes/workspaces` owned by `codebam:users` on
-  boot. Home Manager activation (`hermesPersistentDataPaths` in
-  `home/hermes.nix`) symlinks `~/Documents/git` → `/srv/git` and
-  `~/.hermes/kanban/workspaces` → `/srv/hermes/workspaces`, so the canonical
-  `~/Documents/git/Viewport`, `hermes-skills`, `CARGO_TARGET_DIR`, merge-train,
-  kanban bootstrap, and Kanban workspace paths all land on the block volume.
+  The 320 GB root holds the OS, packages, and all durable data under `/srv`:
+  CouchDB state (`/srv/couchdb`), LiveSync mirror state
+  (`/srv/obsidian/livesync-db`), local backup staging
+  (`/srv/backups/obsidian-couchdb`), git repositories (`/srv/git`), and
+  Hermes Kanban workspaces (`/srv/hermes/workspaces`).
+- **Data paths:** `systemd.tmpfiles` in
+  `persistent-server/configuration/data-layout.nix` creates `/srv`,
+  `/srv/git`, `/srv/hermes`, and `/srv/hermes/workspaces` at boot (the /srv
+  dirs owned by `codebam:users`). Home Manager activation
+  (`hermesPersistentDataPaths` in `home/hermes.nix`) symlinks
+  `~/Documents/git` → `/srv/git` and `~/.hermes/kanban/workspaces` →
+  `/srv/hermes/workspaces`, so the canonical `~/Documents/git/Viewport`,
+  `hermes-skills`, `CARGO_TARGET_DIR`, merge-train, kanban bootstrap, and
+  Kanban workspace paths all land under `/srv`.
 - **Profile:** based on the ephemeral `nixos-server` compute profile and
   reusing `server/home.nix`, `home/agents.nix`, `home/hermes.nix`,
   `home/rewrite.nix`, `home/gcp-cloud-build.nix`, `home/sweep-targets.nix`,
@@ -87,8 +97,8 @@ bucket and its SOPS credentials are already provisioned (see below).
   merge train). No Telegram token, desktop cron configs, Matrix bridge token,
   or cloudflared tunnel is mounted on this host. A future deliberate migration
   can change the role/mount the messaging secret set; it is not part of this
-  change. Hermes memory/concurrency limits are host-specific for the 4 GiB
-  box (see below).
+  change. Hermes memory/concurrency limits are host-specific for the
+  persistent host (see below).
 - **SSH bootstrap key:** a new post-quantum
   `ssh-mldsa44-ed25519` key generated at
   `~/.ssh/id_mldsa44_ed25519_nixos_server_persistent.pub`
@@ -113,12 +123,10 @@ bucket and its SOPS credentials are already provisioned (see below).
   `tailscale-oauth-client-id`/`secret` (or `tailscale-authkey`) coalesce
   pattern as `nixos-server`.
 - **Disk device assumption:** Hetzner Cloud exposes the local SSD as
-  `/dev/sda` (160 GB root) and the attached Cloud Volume as `/dev/sdb`
-  (200 GB, label `data`). Both are declared once in
+  `/dev/sda` (320 GB root, containing `/srv`). Declared once in
   `persistent-server/configuration/disks.nix` as
-  `nixosServerPersistent.rootDisk` / `.dataDisk`; only `rootDisk` is used by
-  disko and GRUB. Check `lsblk` before provisioning if a host exposes them
-  under another name.
+  `nixosServerPersistent.rootDisk`; used by disko and GRUB. Check `lsblk`
+  before provisioning if a host exposes it under another name.
 
 ## Host layout
 
@@ -126,24 +134,22 @@ bucket and its SOPS credentials are already provisioned (see below).
 | --- | --- |
 | `flake.nix` `nixosConfigurations.nixos-server` | host composition |
 | `persistent-server/configuration/default.nix` | imports, role, SSH firewall override |
-| `persistent-server/configuration/disks.nix` | root/data block device options (`/dev/sda` local SSD, `/dev/sdb` attached block volume; data not used by disko) |
-| `persistent-server/configuration/disko.nix` | install-time GPT layout **only** on the 160 GB `/dev/sda` local SSD: hybrid `bios_grub` + ESP + ext4 `nixos` root; never touches the 200 GB data volume; `disko.enableConfig = false` |
-| `persistent-server/configuration/boot.nix` | GRUB hybrid BIOS/UEFI on root disk; mounted labels `nixos` (`/`), `ESP` (`/boot`), `data` (`/srv`, required, `noatime`); no preservation |
-| `persistent-server/configuration/data-layout.nix` | boot `tmpfiles` creates `/srv/git`, `/srv/hermes`, `/srv/hermes/workspaces` owned by `codebam:users` |
+| `persistent-server/configuration/disks.nix` | root disk option (`/dev/sda`, 320 GB local SSD) |
+| `persistent-server/configuration/disko.nix` | install-time GPT layout on the 320 GB `/dev/sda` local SSD: hybrid `bios_grub` + ESP + ext4 `nixos` root; `disko.enableConfig = false` |
+| `persistent-server/configuration/boot.nix` | GRUB hybrid BIOS/UEFI on root disk; mounted labels `nixos` (`/`), `ESP` (`/boot`); `/srv` is a plain directory on the root filesystem; no preservation |
+| `persistent-server/configuration/data-layout.nix` | boot `tmpfiles` creates `/srv`, `/srv/git`, `/srv/hermes`, `/srv/hermes/workspaces` owned by `codebam:users` |
 | `persistent-server/configuration/networking.nix` | Hetzner virtio DHCP networkd, hostname, firewall, desktop hosts pin |
-| `persistent-server/configuration/nix.nix` | 8 vCPU / 16 GiB / 160 GiB build concurrency (`max-jobs = 4`, `cores = 2`, GC `min-free = 8 GiB` / `max-free = 16 GiB`) and trusted user |
+| `persistent-server/configuration/nix.nix` | 16 vCPU / 32 GiB / 320 GiB build concurrency (`max-jobs = 8`, `cores = 2`, GC `min-free = 16 GiB` / `max-free = 32 GiB`) and trusted user |
 | `persistent-server/configuration/sops.nix` | persistent host age identity, coding-agent/CouchDB/R2 secrets and Hermes templates |
 | `persistent-server/configuration/users.nix` | appends the new ML-DSA public key to the reused server user config |
-| `persistent-server/configuration/couchdb.nix` | moves CouchDB state to `/srv/couchdb` and requires the `/srv` mount |
+| `persistent-server/configuration/couchdb.nix` | sets CouchDB state to `/srv/couchdb` on the main disk and requires `/srv/couchdb` |
 | `persistent-server/configuration/obsidian-backup.nix` | optional R2 backup templates/service/timer and options |
 | `persistent-server/configuration/obsidian-backup.sh` | dump → gzip → upload → retention script |
 | `modules/services/obsidian-livesync.nix` | shared loopback CouchDB, LiveSync bootstrap, SOPS templates, `obsidian.codebam.ca` nginx vhost (moved from desktop-only; desktop import updated) |
 
-`/srv` is a required mount (`fileSystems."/srv"`, no `nofail`). If the
-200 GB block volume is missing, unlabelled, or misnamed, the host fails to
-boot rather than silently initialising an empty CouchDB/git tree on the
-160 GB root disk; CouchDB and the backup unit also carry
-`RequiresMountsFor = [ "/srv" ... ]`.
+`/srv` is an ordinary directory on the root filesystem. CouchDB and the
+backup unit still carry `RequiresMountsFor = [ "/srv" ... ]` (now resolving
+to the root mount) so they wait for the disk.
 
 ### Build and eval gates (before Vultr exists)
 
@@ -480,39 +486,41 @@ secret. A later deliberate migration (if desired) must flip the role, move
 Telegram tokens/cron/tunnel configuration, and rebuild both hosts — not done
 here.
 
-### Hermes limits for the 16 GiB Hetzner cx43 host
+### Hermes limits for the 32 GiB Hetzner cx53 host
 
 `home/hermes.nix` distinguishes the persistent `nixos-server` from the
 larger ephemeral `nixos-server-ephemeral`:
 
-| setting | persistent (16 GiB) | ephemeral `nixos-server-ephemeral` | desktop |
+| setting | persistent (32 GiB) | ephemeral `nixos-server-ephemeral` | desktop |
 | --- | --- | --- | --- |
 | `TERMINAL_LOCAL_MEMORY_MAX_MB` (`hermesEnv` + gateway `90-nix.conf`) | `4096` | `4096` | `2048` |
-| `CARGO_BUILD_JOBS` (`hermesEnv` + gateway `90-nix.conf`) | `4` | `12` | `2` |
+| `CARGO_BUILD_JOBS` (`hermesEnv` + gateway `90-nix.conf`) | `8` | `12` | `2` |
 | Bubblewrap plugin `memory_mb` | `4096` | `4096` | `4096` |
-| `kanban.max_in_progress` | `6` | `24` | `18` |
-| `kanban.max_in_progress_per_profile` | `3` | `12` | `4` |
-| `hermes-gateway.service` `MemoryMax` | `12G` | `48G` | `48G` |
+| `kanban.max_in_progress` | `12` | `24` | `18` |
+| `kanban.max_in_progress_per_profile` | `6` | `12` | `4` |
+| `hermes-gateway.service` `MemoryMax` | `24G` | `48G` | `48G` |
 
-The 6 workers × 4 GiB command cap, 12G gateway cgroup cap, and shared 50%
-zram swap keep the durable host responsive on 16 GiB RAM. Nix build
-concurrency on the persistent host is `max-jobs = 4`, `cores = 2`, with
-`min-free = 8 GiB` / `max-free = 16 GiB` GC bounds on the 160 GiB root disk.
+The 12 workers × 4 GiB command cap, 24G gateway cgroup cap, and shared 50%
+zram swap keep the durable host responsive on 32 GiB RAM. Nix build
+concurrency on the persistent host is `max-jobs = 8`, `cores = 2`, with
+`min-free = 16 GiB` / `max-free = 32 GiB` GC bounds on the 320 GiB root disk.
 The ephemeral server and desktop keep their existing large-host values.
 
-### Data-volume paths on `/srv`
+### Data paths under `/srv`
 
 - `/srv/git` — git repositories (`Viewport`, `hermes-skills`, ...);
   `~/Documents/git` is symlinked here by Home Manager activation, so
   `~/Documents/git/Viewport`, `CARGO_TARGET_DIR`, merge-train, kanban
-  bootstrap, and skills paths resolve onto the block volume.
+  bootstrap, and skills paths resolve here.
 - `/srv/hermes/workspaces` — Hermes Kanban worker workspaces;
   `~/.hermes/kanban/workspaces` is symlinked here.
 - `/srv/couchdb` — CouchDB state (owned by the CouchDB service).
+- `/srv/obsidian/livesync-db` — headless LiveSync mirror state.
 - `/srv/backups/obsidian-couchdb` — local R2 backup staging (root-owned).
 
-The directories owned by `codebam` are created at boot by
-`persistent-server/configuration/data-layout.nix`.
+All of these live on the main disk's `/srv` directory (the block volume was
+detached and deleted on 2026-12-19). The directories owned by `codebam` are
+created at boot by `persistent-server/configuration/data-layout.nix`.
 
 ## Historical provisioning + cutover status (2026-12-18, superseded by the Hetzner cx33/cx43 moves)
 

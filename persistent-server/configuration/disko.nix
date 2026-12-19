@@ -6,15 +6,11 @@ let
   inherit (config.nixosServerPersistent) rootDisk;
 in
 {
-  # Install-time disk layout for nixos-anywhere (run on the Hetzner Cloud cx43). disko only partitions and mounts the 160 GB local SSD (/dev/sda by default) during
-  # install; the installed system's boot.nix mounts the labelled filesystems
-  # above.
-  #
-  # The separate 200 GB Hetzner Cloud Volume (/dev/sdb, mounted at /srv)
-  # is intentionally absent here. It is formatted once externally with
-  # `mkfs.ext4 -L data /dev/sdb`, and leaving it out of disko guarantees an
-  # install, reinstall, or fresh-VM flow can never partition or wipe it; it
-  # detaches/re-attaches cleanly and boot.nix finds it by label `data`.
+  # Install-time disk layout for nixos-anywhere (run on the Hetzner Cloud
+  # cx53). disko partitions and mounts the 320 GB local SSD (/dev/sda by
+  # default) during install; the installed system's boot.nix mounts the
+  # labelled filesystems above. All persistent data now lives on this disk
+  # under /srv; the separate 200 GB Cloud Volume was retired.
   disko.enableConfig = false;
 
   disko.devices.disk = {

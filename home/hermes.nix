@@ -35,12 +35,12 @@ let
   # cargo-lock ceilings on one ephemeral compute host.
   computeHostWorkerCeiling = 24;
   # Host-specific Hermes memory/concurrency sizing. The persistent host is a
-  # Hetzner Cloud cx43 (8 vCPU / 16 GiB RAM / 160 GiB root + 200 GB /srv block
-  # volume): cap each worker command at 4 GiB and run at most 6 workers
-  # (3 per profile) with 4 cargo jobs, leaving ~4 GiB for the kernel/OS,
-  # CouchDB, and obsidian-vault-sync plus the 50% zram swap while the gateway
-  # cgroup is capped at 12G. The ephemeral nixos-server-ephemeral (32 vCPU /
-  # 128 GiB CCX53) and desktop keep their existing large-host values unchanged.
+  # Hetzner Cloud cx53 (16 vCPU / 32 GiB RAM / 320 GiB root): cap each worker
+  # command at 4 GiB and run at most 12 workers (6 per profile) with 8 cargo
+  # jobs, leaving ~8 GiB for the kernel/OS, CouchDB, and obsidian-vault-sync
+  # plus the 50% zram swap while the gateway cgroup is capped at 24G. The
+  # ephemeral nixos-server-ephemeral (32 vCPU / 128 GiB CCX53) and desktop
+  # keep their existing large-host values unchanged.
   terminalLocalMemoryMaxMb =
     if isPersistentServer then
       "4096"
@@ -50,7 +50,7 @@ let
       "2048";
   cargoBuildJobs =
     if isPersistentServer then
-      "4"
+      "8"
     else if isServer then
       "12"
     else
@@ -58,19 +58,19 @@ let
   bubblewrapMemoryMb = 4096;
   kanbanMaxInProgress =
     if isPersistentServer then
-      6
+      12
     else if isServer then
       computeHostWorkerCeiling
     else
       18;
   kanbanMaxInProgressPerProfile =
     if isPersistentServer then
-      3
+      6
     else if isServer then
       12
     else
       4;
-  gatewayMemoryMax = if isPersistentServer then "12G" else "48G";
+  gatewayMemoryMax = if isPersistentServer then "24G" else "48G";
   # Official Hermes plugins pinned declaratively for features not bundled in
   # core. The `google` provider plugin is intentionally NOT symlinked here:
   # Hermes manages/updates its own writable copy under `~/.hermes/plugins/google`
@@ -1088,20 +1088,20 @@ in
       # unable to resolve DNS, probe TLS or hit any HTTP endpoint.
       plugins.entries.bubblewrap.settings = {
         profile = "network";
-        # Persistent Hetzner cx43 host is 16 GiB total; same 4096 MiB
+        # Persistent Hetzner cx53 host is 32 GiB total; same 4096 MiB
         # sandbox cap as the ephemeral compute host and desktop.
         memory_mb = bubblewrapMemoryMb;
         cpu_seconds = 600;
         max_procs = 256;
       };
       # Kanban dispatcher concurrency: host-wide cap on running workers
-      # (24 ephemeral server / 6 persistent server / 18 desktop; scopes
+      # (24 ephemeral server / 12 persistent server / 18 desktop; scopes
       # capped per-host via TERMINAL_LOCAL_MEMORY_MAX_MB above: ephemeral
       # server 4096, persistent server 4096, desktop 2048; CARGO_BUILD_JOBS
-      # caps per-worker cargo: ephemeral server 12, persistent server 4,
+      # caps per-worker cargo: ephemeral server 12, persistent server 8,
       # desktop 2).
-      # Persistent Hetzner cx43 sizing is 8 vCPU / 16 GiB RAM: 6 workers
-      # (3 per profile) × 4 GiB cap with a 12G gateway cgroup and 50% zram
+      # Persistent Hetzner cx53 sizing is 16 vCPU / 32 GiB RAM: 12 workers
+      # (6 per profile) × 4 GiB cap with a 24G gateway cgroup and 50% zram
       # swap leaving headroom for CouchDB and obsidian-vault-sync. Caps stay below the
       # 24-worker ceiling because the persistent host is also the durable
       # CouchDB/home-server box and must stay responsive under pressure.
@@ -1240,8 +1240,8 @@ in
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${gatewayPath}
-      # Persistent Hetzner cx43 has 16 GiB RAM: cap the gateway cgroup at
-      # 12G so ~4 GiB stays for the kernel/OS, CouchDB, and obsidian-vault-sync
+      # Persistent Hetzner cx53 has 32 GiB RAM: cap the gateway cgroup at
+      # 24G so ~8 GiB stays for the kernel/OS, CouchDB, and obsidian-vault-sync
       # while zram (50%) absorbs spill. On the ephemeral Vultr host / desktop
       # the gateway must not be the thing the OOM
       # killer picks while worker scopes and nix builds compete, so keep 48G
@@ -1884,22 +1884,21 @@ in
         ''
       );
 
-      # Persistent Hetzner cx43 host keeps durable git checkouts and Hermes Kanban
-      # workspaces on the separate 200 GB block volume at /srv, not on the
-      # 160 GB OS root, so an OS reinstall or fresh VM that re-attaches the
-      # volume keeps them. persistent-server/configuration/data-layout.nix
+      # Persistent Hetzner cx53 host keeps durable git checkouts and Hermes Kanban
+      # workspaces under /srv on the main 320 GB disk (the separate block
+      # volume was retired). persistent-server/configuration/data-layout.nix
       # creates /srv/git and /srv/hermes/workspaces owned by codebam at boot;
       # these user-level symlinks make the canonical Hermes paths
       # (~/Documents/git/Viewport, CARGO_TARGET_DIR, merge-train, kanban
-      # bootstrap, ~/.hermes/kanban/workspaces) resolve onto that volume.
+      # bootstrap, ~/.hermes/kanban/workspaces) resolve onto /srv.
       hermesPersistentDataPaths = lib.mkIf isPersistentServer (
         lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
           [ -d /srv/git ] || {
-            echo "hermes-persistent-data-paths: /srv/git missing (is the data volume mounted at /srv?)" >&2
+            echo "hermes-persistent-data-paths: /srv/git missing (is /srv populated?)" >&2
             exit 1
           }
           [ -d /srv/hermes/workspaces ] || {
-            echo "hermes-persistent-data-paths: /srv/hermes/workspaces missing (is the data volume mounted at /srv?)" >&2
+            echo "hermes-persistent-data-paths: /srv/hermes/workspaces missing (is /srv populated?)" >&2
             exit 1
           }
           run ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/Documents"

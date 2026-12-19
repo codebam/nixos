@@ -7,15 +7,13 @@ let
   rootDisk = config.nixosServerPersistent.rootDisk;
 in
 {
-  # Hetzner Cloud cx43 boot layout: the 160 GB local SSD is exposed as /dev/sda
+  # Hetzner Cloud cx53 boot layout: the 320 GB local SSD is exposed as /dev/sda
   # by default (override nixosServerPersistent.rootDisk if the host exposes it
   # under another name). Hybrid GRUB supports both SeaBIOS and UEFI:
   # - bios_grub room for GRUB's i386-pc core image;
   # - a 512 MiB ESP mounted at /boot for UEFI.
-  # The separate 200 GB Hetzner Cloud Volume (/dev/sdb) is data only and is
-  # mounted at /srv by label `data`. It is formatted once outside disko and is
-  # never included in the install-time disk layout, so detaching/reattaching it
-  # or reinstalling the OS cannot wipe it.
+  # All persistent data lives on this disk under /srv; the separate 200 GB
+  # Hetzner Cloud Volume was retired once its data moved onto the main disk.
   boot = {
     kernelPackages = pkgs.linuxPackages;
 
@@ -40,8 +38,7 @@ in
 
   # Explicitly standard NixOS layout: no impermanence/preservation and no
   # /persistent paths. Labels `nixos` and `ESP` are created by
-  # persistent-server/configuration/disko.nix on rootDisk; label `data` exists
-  # only on the externally formatted 200 GB block volume.
+  # persistent-server/configuration/disko.nix on rootDisk.
   fileSystems = {
     "/" = {
       device = "/dev/disk/by-label/nixos";
@@ -55,15 +52,6 @@ in
         "fmask=0077"
         "dmask=0077"
       ];
-    };
-    # Required mount (no `nofail`): a missing/unformatted data volume fails
-    # boot loudly instead of silently starting an empty CouchDB/git tree on
-    # the root disk. On a fresh 200 GB volume run `mkfs.ext4 -L data /dev/sdb`
-    # once before first boot (docs/nixos-server-persistent.md).
-    "/srv" = {
-      device = "/dev/disk/by-label/data";
-      fsType = "ext4";
-      options = [ "noatime" ];
     };
   };
 }
