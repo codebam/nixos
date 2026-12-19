@@ -2,6 +2,8 @@
 {
   stylix = {
     enable = true;
+    # Stylix lags nixos-unstable (26.11 vs 27.05); drop once stylix#2570 merges.
+    enableReleaseChecks = false;
     autoEnable = false;
     polarity = "dark";
     targets = {

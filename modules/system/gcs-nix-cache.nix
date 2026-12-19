@@ -20,7 +20,8 @@
     defaultSopsFile = lib.mkDefault ../../secrets/secrets.yaml;
     defaultSopsFormat = lib.mkDefault "yaml";
     age = {
-      sshKeyPaths = lib.mkDefault [ ];
+      # mkForce so nixpkgs' default host-key path isn't concatenated at mkDefault priority.
+      sshKeyPaths = lib.mkForce [ ];
       keyFile = lib.mkDefault "/persistent/home/codebam/.config/sops/age/keys.txt";
       generateKey = lib.mkDefault false;
     };

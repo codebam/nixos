@@ -82,7 +82,7 @@
       max-free = lib.mkDefault (30 * 1024 * 1024 * 1024);
       builders-use-substitutes = true;
     };
-    # nh clean (weekly, below) was not enough on its own: its Nov 2 run marked
+    # Historical note: weekly nh clean (since removed) was not enough on its own: its Nov 2 run marked
     # only 8 of ~1350 old system generations for deletion (3052-3059) and left
     # everything older untouched, so generations piled up to 1451 by Nov 15
     # (~225G of store). nix-collect-garbage prunes by generation date across

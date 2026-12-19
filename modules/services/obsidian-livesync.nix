@@ -173,8 +173,8 @@ in
     ];
   };
 
-  # Single-node CouchDB for Self-hosted LiveSync, shared by the desktop
-  # (local vault) and, later, the persistent server (own instance/data dir).
+  # Single-node CouchDB for Self-hosted LiveSync on persistent nixos-server
+  # (data dir /srv/couchdb; desktop CouchDB was retired in 8d5d340).
   # Bound to loopback: the only path in from the network is cloudflared ->
   # loopback nginx -> 127.0.0.1:5984. The admin password comes solely from the
   # SOPS-rendered couchdb-admins.ini, never from `adminPass` (which would land

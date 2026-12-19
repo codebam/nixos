@@ -523,7 +523,7 @@ The directories owned by `codebam` are created at boot by
   Hermes `/` 302 -> `/login` 200; tunnel healthy with origin `149.248.59.69`.
   Desktop CouchDB service/route and desktop ingress for both hostnames were
   removed (`8d5d340`); `/var/lib/couchdb` preserved for rollback. The desktop
-  connector now serves only `tg.codebam.ca` and `llm.codebam.ca`.
+  connector now serves only `llm.codebam.ca` only.
 - **Hermes webapp:** persistent host sets `services.hermes.allowPublicWebapp =
   true` and `webapp.public_url = https://hermes.codebam.ca`
   (`persistent-server/configuration/cloudflared.nix`, `96e17c9`); nginx vhost

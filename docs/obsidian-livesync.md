@@ -71,9 +71,9 @@ four connections from `149.248.59.69`; unauthenticated
 | --- | --- |
 | CouchDB service, SOPS templates, bootstrap oneshot, nginx vhost (shared with `nixos-server`) | `modules/services/obsidian-livesync.nix` (imported by `persistent-server/configuration/default.nix` only) |
 | persistent host CouchDB data dir (`/srv/couchdb`) and ownership of own instance | `persistent-server/configuration/couchdb.nix` |
-| nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server.md` |
+| nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server-persistent.md` |
 | tunnel ingress `obsidian.codebam.ca` + `hermes.codebam.ca` | `persistent-server/configuration/cloudflared.nix` |
-| `couchdb-admin-password`, `livesync-password` | `desktop/configuration/sops.nix` + `secrets/secrets.yaml` |
+| `couchdb-admin-password`, `livesync-password`, E2EE keys | `persistent-server/configuration/sops.nix` + `secrets/secrets.yaml` (desktop copy is rollback-only) |
 | `/var/lib/couchdb` preservation | `desktop/configuration/preservation.nix` |
 | vault autoindex watcher `xerj-autoindex-notes.service` | `home/agents.nix` (desktop-only) |
 | XERJ memory-layer guidance | `home/xerj.nix` |
@@ -132,7 +132,7 @@ session). The vault sections are:
 
 The `obsidian` MCP server (`obsidian-mcp` 2.0.1, filesystem-native, no running
 Obsidian app required) works directly on the vault at `~/Documents/notes`
-(vault id `notes`). It is mounted on the desktop coding harnesses (Antigravity, dsh, opencode), the default Hermes profile, and the
+(vault id `notes`). It is mounted on the desktop coding harnesses (Antigravity CLI), the default Hermes profile, and the
 sandboxed Hermes `archiver` profile for vault curation. It exposes
 `obsidian_read_note`, `obsidian_create_note`, `obsidian_edit_note`,
 `obsidian_move_note`, `obsidian_delete_note`, `obsidian_search_vault`, and the
@@ -266,7 +266,7 @@ curl -fsS -u "admin:$admin" http://127.0.0.1:5984/_up
 unset admin
 
 # Public endpoint through the tunnel/nginx with the LiveSync credential.
-pw="$(sops -d --extract '["livesync-password"]' /persistent/etc/nixos/secrets/secrets.yaml)"
+pw="$(sops -d --extract '["livesync-password"]' secrets/secrets.yaml)"
 curl -fsS -u "livesync:$pw" https://obsidian.codebam.ca/obsidiannotes
 unset pw
 
@@ -274,7 +274,7 @@ unset pw
 nginx -T 2>/dev/null | grep -A5 'server_name obsidian.codebam.ca'
 
 # Vault index live in XERJ.
-xerj status
+xerj status --prefix notes
 xerj search --prefix notes "<term>"
 ```
 
@@ -283,6 +283,6 @@ If `couchdb-livesync-bootstrap` failed, inspect
 and confirm both SOPS keys decrypt:
 
 ```sh
-sops -d --extract '["couchdb-admin-password"]' /persistent/etc/nixos/secrets/secrets.yaml >/dev/null
-sops -d --extract '["livesync-password"]' /persistent/etc/nixos/secrets/secrets.yaml >/dev/null
+sops -d --extract '["couchdb-admin-password"]' secrets/secrets.yaml >/dev/null
+sops -d --extract '["livesync-password"]' secrets/secrets.yaml >/dev/null
 ```

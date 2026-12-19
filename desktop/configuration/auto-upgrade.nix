@@ -37,7 +37,7 @@ let
     changed_kernel=0
     changed_firmware=0
 
-    for part in kernel kernel-modules; do
+    for part in initrd kernel kernel-modules; do
       booted="$($readlink -f "/run/booted-system/$part" 2>/dev/null || true)"
       current="$($readlink -f "/run/current-system/$part" 2>/dev/null || true)"
       [ "$booted" = "$current" ] || changed_kernel=1

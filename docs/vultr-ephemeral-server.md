@@ -77,6 +77,8 @@ install -m 0600 ~/.config/sops/age/vultr-ephemeral.txt "$extra/var/lib/sops-nix/
 
 nixos-anywhere \
   --flake .#nixos-server-ephemeral \
+  --build-on local \
+  --no-substitute-on-destination \
   --extra-files "$extra" \
   -i ~/.ssh/id_ed25519 \
   root@<VULTR_IPV4>

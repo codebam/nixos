@@ -27,6 +27,7 @@ _: {
       directories = [
         {
           directory = "/etc/NetworkManager/system-connections";
+          mode = "0700";
         }
         {
           directory = "/etc/opt/ivpn";
@@ -48,9 +49,17 @@ _: {
         # runtimes, apps, and the flathub remote itself -- is undone by the
         # next reboot. The per-user half is under codebam below.
         "/var/lib/flatpak"
-        "/var/lib/sbctl"
+        "/var/lib/fwupd"
+        "/var/lib/systemd/rfkill"
+        {
+          directory = "/var/lib/sbctl";
+          mode = "0700";
+        }
         "/var/lib/systemd/coredump"
-        "/var/lib/tailscale"
+        {
+          directory = "/var/lib/tailscale";
+          mode = "0700";
+        }
         # Bounded by the journald cap (modules/system/journald.nix:
         # SystemMaxUse = 2G). Unmanaged files here are expected to stay
         # small; watch df on the @persistent subvolume.
@@ -296,7 +305,8 @@ _: {
             }
             ".local/share/uv"
             ".local/share/voxtype"
-            ".local/state/systemd/timers"
+            # systemd stores Persistent=true user timer stamps under $XDG_DATA_HOME/systemd/timers.
+            ".local/share/systemd/timers"
             ".local/bin"
             # Shared GTK theme/font bridge across desktop, laptop, and Deck.
             ".config/gtk-3.0"

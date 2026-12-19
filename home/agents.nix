@@ -256,7 +256,7 @@ let
     };
   };
 
-  # NanoGPT's OpenAI-compatible gateway (https://nano-gpt.com/api/v1). This is
+  # NanoGPT's OpenAI-compatible gateway (https://api.nano-gpt.com/api/v1). This is
   # the curated selection for the fleet -- fifteen models, deliberately, not
   # the 600-plus-model catalog. opencode needs no declaration at all: models.dev
   # carries the `nano-gpt` provider with the full catalog, keyed from
@@ -1020,7 +1020,7 @@ let
       "nano-gpt" = {
         api = "openai-completions";
         apiKey = "$NANOGPT_API_KEY";
-        baseUrl = "https://nano-gpt.com/api/v1";
+        baseUrl = "https://api.nano-gpt.com/api/v1";
         compat = {
           supportsDeveloperRole = false;
           supportsReasoningEffort = true;
@@ -1466,7 +1466,7 @@ let
 
     nano-gpt = {
       name = "NanoGPT";
-      api = "https://nano-gpt.com/api/v1";
+      api = "https://api.nano-gpt.com/api/v1";
       key_env = "NANOGPT_API_KEY";
       transport = "chat_completions";
       discover_models = false;

@@ -97,12 +97,15 @@ let
     # on-demand ephemeral Vultr host is `nixos-server-ephemeral`; the
     # persistent Hetzner host owns the canonical `nixos-server` name.
     ${tailscale} up \
+      --timeout=60s \
       --auth-key="file:$key_file" \
       --hostname=${config.networking.hostName} \
+      --operator=codebam \
       --advertise-tags=tag:server \
       --advertise-exit-node \
       --accept-dns=false
 
+    rm -f "$key_file"
     touch "$STATE_DIRECTORY/done"
   '';
 in
