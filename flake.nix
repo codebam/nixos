@@ -46,7 +46,7 @@
     # Hermes's `stable` channel is a release tag (upstream has no stable git
     # branch). Pin the Nix-built package to that stable release; bump the tag
     # deliberately when moving the fleet to a newer stable release.
-    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.6";
+    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.7";
     stylix = {
       url = "github:danth/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
