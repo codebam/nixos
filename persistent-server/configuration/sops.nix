@@ -74,6 +74,11 @@ in
       viewport-deploy-key = agentSecret // {
         sopsFile = ../../secrets/viewport-deploy-key.yaml;
       };
+
+      # Cloudflare tunnel credentials for the persistent server's outbound
+      # connector (obsidian.codebam.ca -> loopback nginx -> CouchDB). Root-only:
+      # cloudflared runs as the root system service.
+      cloudflared-tunnel-credentials-server = rootSecret;
     }
     // lib.mergeAttrsList (
       map

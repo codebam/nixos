@@ -36,6 +36,7 @@
     ./networking.nix
     ./nix.nix
     ./sops.nix
+    ./cloudflared.nix
     ./users.nix
     ./couchdb.nix
     ./obsidian-backup.nix
