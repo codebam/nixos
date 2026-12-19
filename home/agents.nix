@@ -976,11 +976,11 @@ let
           }
           {
             _launch = true;
-            contextWindow = 114688; # 128k ctx less 16k output headroom
+            contextWindow = 131072; # 144k ctx less 16k output headroom
             id = "nanbeige4.3-3b-dflash2";
             input = [ "text" ];
             maxTokens = 65536;
-            name = "Nanbeige4.3 3B (Q8_0 + DFlash2, 128k)";
+            name = "Nanbeige4.3 3B (Q8_0 + DFlash2, 144k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "none";
@@ -994,11 +994,11 @@ let
           }
           {
             _launch = true;
-            contextWindow = 114688; # 128k ctx less 16k output headroom
+            contextWindow = 278528; # 288k ctx less 16k output headroom
             id = "muse-glimmer-1.5-30b";
             input = [ "text" ];
             maxTokens = 65536;
-            name = "Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 128k)";
+            name = "Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 288k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "low";

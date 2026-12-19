@@ -1027,7 +1027,8 @@ in
           # Nanbeige4.3-3B (Looped Transformer, 44 effective layers) paired with
           # its official DFlash2 block-diffusion draft (block_size = 8 -> n-max = 7;
           # llama-server defaults to 3). Q8_0 KV cache on both target and draft
-          # fits 128k ctx in ~20.7 GiB VRAM (~3.9 GiB headroom on the 7900 XTX).
+          # fits 144k ctx in ~21.4 GiB VRAM (~2.6 GiB headroom on the 7900 XTX);
+          # 160k would leave under 1 GiB free.
           [nanbeige4.3-3b-dflash2]
           model = /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf
           model-draft = /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
@@ -1038,14 +1039,15 @@ in
           cache-type-v = q8_0
           cache-type-k-draft = q8_0
           cache-type-v-draft = q8_0
-          ctx-size = 131072
+          ctx-size = 147456
           load-on-startup = false
 
           # Muse Glimmer 1.5 30B INT4 Q4_K with its bundled DFlash-2 drafter.
-          # The pinned llama.cpp fork predates vision PR #35153, so the
+          # Upstream llama.cpp v1.1.1 predates vision PR #35153, so the
           # muse-glimmer-1.5 mmproj is omitted and the preset is text-only.
-          # Q8_0 KV fits 128k ctx on the 7900 XTX; top-k 64 is the model
-          # card's recommended sampling value.
+          # Q8_0 KV fits 288k ctx in ~21.3 GiB VRAM (~2.7 GiB headroom on the
+          # 7900 XTX); 384k pushes past 22.9 GiB and starts spilling to GTT.
+          # Top-k 64 is the model card's recommended sampling value.
           [muse-glimmer-1.5-30b]
           model = ${museGlimmerDir}/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
           model-draft = ${museGlimmerDir}/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
@@ -1054,7 +1056,7 @@ in
           n-gpu-layers-draft = 999
           cache-type-k = q8_0
           cache-type-v = q8_0
-          ctx-size = 131072
+          ctx-size = 294912
           top-k = 64
           load-on-startup = false
         '';
