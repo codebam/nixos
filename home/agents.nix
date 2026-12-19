@@ -934,69 +934,6 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 180224; # 192k ctx less 16k output headroom
-            id = "qwen4-35b-a3b-rocmfp3";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 65536;
-            name = "Qwen4 35B-A3B (ROCmFP3, 4.26bpw, 192k)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 90112; # 104k ctx less 16k output headroom
-            id = "qwen4-35b-a3b-rocmfp4-fast";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 32768;
-            name = "Qwen4 35B-A3B (ROCmFP4-FAST, 4.68bpw, 104k)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 114688; # 128k ctx less 16k output headroom
-            id = "qwen4-35b-a3b-abliterated";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 65536;
-            name = "Qwen4 35B-A3B Abliterated (ROCmFP4-STRIX_LEAN, 128k)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
             contextWindow = 376832; # 384k per-slot ctx (768k / 2 slots) less 16k output headroom
             id = "qwen4-35b-a3b-gsq-rco";
             input = [

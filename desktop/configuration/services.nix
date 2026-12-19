@@ -297,11 +297,6 @@ in
       "L+ /var/cache/llama-server/hf-hub/models--aj9o9--Nanbeige4.3-3B-Dflash2-GGUF/snapshots/909c7d3e732447c0a3778921f06c2c4e38438283/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf - - - - /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf"
       "d /var/cache/llama-server/hf-hub/models--Nanbeige--Nanbeige4.3-3B-GGUF/snapshots/fe50591c889c2beeb957f0bc39a9bec23783846f 0755 llama-cpp llama-cpp -"
       "L+ /var/cache/llama-server/hf-hub/models--Nanbeige--Nanbeige4.3-3B-GGUF/snapshots/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q8_0.gguf - - - - /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf"
-      "d /var/cache/llama-server/hf-hub/models--dymoo--Qwen4-35B-A3B-ROCmFPx/snapshots/cbf837a166043163f96a33fe5d29492eda10581f 0755 llama-cpp llama-cpp -"
-      "L+ /var/cache/llama-server/hf-hub/models--dymoo--Qwen4-35B-A3B-ROCmFPx/snapshots/cbf837a166043163f96a33fe5d29492eda10581f/Qwen4-35B-A3B-SG-ROCmFP3.gguf - - - - /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP3.gguf"
-      "L+ /var/cache/llama-server/hf-hub/models--dymoo--Qwen4-35B-A3B-ROCmFPx/snapshots/cbf837a166043163f96a33fe5d29492eda10581f/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf - - - - /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf"
-      "d /var/cache/llama-server/hf-hub/models--kingjones777--Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF/snapshots/70fef971aea999da51eb7e8e2d11043f09115740 0755 llama-cpp llama-cpp -"
-      "L+ /var/cache/llama-server/hf-hub/models--kingjones777--Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF/snapshots/70fef971aea999da51eb7e8e2d11043f09115740/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf - - - - /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf"
     ];
 
     services = {
@@ -316,14 +311,13 @@ in
         Environment = lib.mkForce [
           "LLAMA_CACHE=/var/cache/llama-server"
           "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
-          "GGML_VK_ROCMFP4_COOPMAT=1"
         ];
         MemoryDenyWriteExecute = lib.mkForce false;
       };
 
       # OpenFace's own zero-copy HF-cache seeder. Unlike Transmission's static
       # .torrent files, this re-checks openface.co every sync-interval and
-      # promotes newly indexed repos (e.g. kingjones777) automatically. Runs as
+      # promotes newly indexed repos automatically. Runs as
       # llama-cpp so it can read the preserved GGUF cache; state/symlinks live
       # under /var/cache/llama-server/openface-seed. Coexists with
       # transmission.service, which is purely for music seeding.
@@ -1015,33 +1009,6 @@ in
           top-p = 0.95
           top-k = 20
           jinja = true
-
-          [qwen4-35b-a3b-rocmfp3]
-          model = /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP3.gguf
-          ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
-          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
-          # Official blk.40.nextn MTP head (~21.34 GiB VRAM at 192k ctx, 2.64 GiB free).
-          spec-type = draft-mtp
-          ctx-size = 196608
-          ubatch-size = 512
-          load-on-startup = false
-
-          [qwen4-35b-a3b-rocmfp4-fast]
-          model = /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-SG-ROCmFP4-FAST.gguf
-          ple = ${gsqRcoDir}/ngram/Qwen4-35B-A3B-ngram-BF16.gguf
-          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
-          # Official blk.40.nextn MTP head (~22.42 GiB est. VRAM at 104k ctx, ~1.56 GiB free).
-          spec-type = draft-mtp
-          ctx-size = 106496
-          ubatch-size = 512
-          load-on-startup = false
-
-          [qwen4-35b-a3b-abliterated]
-          model = /var/cache/llama-server/ROCmFPX/Qwen4-35B-A3B-abliterated-Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32.gguf
-          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
-          ctx-size = 131072
-          ubatch-size = 512
-          load-on-startup = false
 
           [qwen4-35b-a3b-gsq-rco]
           model = ${gsqRcoDir}/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf

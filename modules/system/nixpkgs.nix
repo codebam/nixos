@@ -42,39 +42,15 @@
             inherit prev;
           })
           // {
-            # Forked from HarshaVardhan3002/ROCmFPX (qwen4 / b12843) on branch
-            # qwen4-amd-perf: adds Vulkan ggml_get_src_scale support & SCALE0_BYID
-            # folding for ROCmFP4_FAST / Q6_0_ROCMFPX, Q6_0_ROCMFPX / Q3_0_ROCMFPX
-            # mul_mat_vecq integer dot product, pure-ALU SWAR fp3 decode, fused
-            # Q4_0_ROCMFP4_FAST / Q4_0_ROCMFP4 / Q3_0_ROCMFPX MOE_UP_GATE_GLU,
-            # Q4_0_ROCMFP4 & Q3_0_ROCMFPX coopmat1 int8 MUL_MAT_ID (mul_mmq_cm1),
-            # Qwen4 decode micro-op fusions (MUL_MAT_SCALE, RMS_NORM_SCALE,
-            # MUL_MAT_ID_MUL w/ src_scale, SIGMOID_MUL), #33710 SIGMOID->SCALE->HC_POST
-            # fusion, #30738 q4_0 KV FA transpose, plus RDNA3 Qwen4 kernels
-            # (LIGHTNING_INDEXER decode + KHR_coopmat WMMA, vectorized TOP_K_MASK,
-            # radix-select large-k TOP_K, and GQA sparse FA prefill). Override
-            # rocmSupport = false so this Vulkan-only build does not also
-            # compile the ROCm backend.
-            llama-cpp-vulkan =
-              (prev.llama-cpp.override {
-                vulkanSupport = true;
-                rocmSupport = false;
-              }).overrideAttrs
-                (_old: {
-                  version = "b12843-rocmfpx-qwen4-amd";
-                  src = prev.fetchFromGitHub {
-                    owner = "codebam";
-                    repo = "ROCmFPX";
-                    rev = "2af377e1ffbf0e137b66ffd62b309928ef9e55ac";
-                    hash = "sha256-tw4+qji+sIFo22u6yM9MCjSh3zAyf9lWjYIqt7Hb6ro=";
-                  };
-                  npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
-                  # Upstream b12843 (base of HarshaVardhan3002/ROCmFPX) fails
-                  # test-chat and test-llama-context in CTest; Vulkan kernels
-                  # are verified directly on the RX 7900 XTX.
-                  doCheck = false;
-                  __intentionallyOverridingVersion = true;
-                });
+            # Upstream llama.cpp with only the Vulkan backend enabled. The
+            # nixpkgs default also compiles the ROCm backend; this host's
+            # RX 7900 XTX runs through RADV/Vulkan, so drop ROCm to keep the
+            # build lean. Upstream v1.1.1 carries the qwen4exp, nanbeige, and
+            # Muse Glimmer 1.0-1.5 text architectures we serve.
+            llama-cpp-vulkan = prev.llama-cpp.override {
+              vulkanSupport = true;
+              rocmSupport = false;
+            };
 
             # yt-dlp needs a JS runtime to solve YouTube's nsig challenge, and
             # nixpkgs defaults `jsRuntime` to deno -- 251 MB, pulled into this
