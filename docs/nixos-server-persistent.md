@@ -469,6 +469,30 @@ journalctl -u obsidian-couchdb-backup.service --no-pager
 The expected remote layout is
 `couchdb-r2:obsidian-livesync-backups/nixos-server/obsidiannotes/obsidiannotes-<timestamp>.json.gz`.
 
+## Off-box restic backup (R2)
+
+`persistent-server/configuration/restic-backup.nix` activates once three SOPS
+keys exist: `restic-r2-access-key-id`, `restic-r2-secret-access-key`, and
+`restic-password`. The repository is the Cloudflare R2 bucket
+`nixos-server-backups`, addressed as
+`s3:https://<cloudflare-account-id>.r2.cloudflarestorage.com/nixos-server-backups`.
+
+- Daily timer at `03:15` (+15 min jitter), service
+  `restic-backups-nixos-server.service`.
+- Paths: `/srv/git`, `/srv/hermes`, `/srv/backups/obsidian-couchdb`, plus
+  WAL-safe `sqlite3 .backup` snapshots of Hermes state/kanban/cron DBs and
+  every profile DB staged under `/run/restic-backups-nixos-server/sqlite`.
+- Retention: keep daily 14, weekly 8, monthly 12; `--exclude-caches`;
+  `MemoryMax=1G`.
+- The bucket and its S3 credentials were created on 2026-12-19. The current
+  access key ID / secret are the existing Cloudflare API token's ID and the
+  SHA-256 of its value (R2's S3-compatible derivation), so they inherit that
+  token's R2 scope. Swap them for a dedicated R2 token from the dashboard if
+  finer scoping is wanted (update only those two SOPS keys and rebuild).
+- Verify: `run0 systemctl start restic-backups-nixos-server.service` then
+  `journalctl -u restic-backups-nixos-server -n 30`. The first run initialized
+  the repository and saved a snapshot of 577 files (~95 MiB, 44 MiB stored).
+
 ## Hermes role and future messaging migration
 
 `services.hermes.role = "compute"` is set in
