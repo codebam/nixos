@@ -187,11 +187,32 @@ hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
   default agent asks Sean in Bot Chat and can save answers as
   `Intake/<slug>-answers.md`, which the next intake run merges into the note.
   Blocked items are never invented or started.
-- Runtime job facts (current): id `4d41751c8383`, created 2026-12-18, schedule
-  `every 15m`, monitor `vault-intake-pending.py`, deliver `bot-chat:default`,
-  interpreter `/etc/profiles/per-user/codebam/bin/python3`. First test produced
-  `Projects/TODO.md` from `Intake/TODO.md` with the raw archived under
-  `Intake/Processed/`.
+- **Server-side intake (2026-12-18):** the cron now runs on `nixos-server`
+  as archiver job id `67115e1db3b7`; the desktop archiver job was removed.
+  The persistent host keeps a headless filesystem mirror of the vault with
+  `obsidian-vault-sync.service` (`persistent-server/configuration/obsidian-vault-sync.nix`):
+  the official `ghcr.io/vrtmrz/livesync-cli` container (pinned by digest)
+  runs `daemon` against local CouchDB `http://127.0.0.1:5984/obsidiannotes`,
+  with its PouchDB database on `/srv/obsidian/livesync-db` and the mirror at
+  `/home/codebam/Documents/notes`. The E2EE passphrase and the encrypted ID
+  derivation key live in sops as `obsidian-livesync-e2ee-passphrase` and
+  `obsidian-livesync-id-derivation-key-encrypted`; the settings generator
+  composes `/run/obsidian-livesync/settings.json` from them at start. A
+  `.obsidian/` directory is created in the mirror because obsidian-mcp
+  requires an initialized vault. Server-created notes sync to CouchDB and
+  back to desktop/mobile, and the cron successfully curated a probe capture
+  end-to-end.
+- **Cutover caveat (E2EE):** CouchDB `_local` documents are not replicated.
+  The shared PBKDF2 salt in `obsidiannotes/_local/obsidian_livesync_sync_parameters`
+  was therefore absent after the migration and a phone generated a fresh
+  salt, causing `Decryption with HKDF failed` despite matching E2EE
+  passphrases. We recovered the original salt from the preserved desktop
+  CouchDB database and restored it on the persistent server (rev `0-4`).
+  If the DB is ever re-migrated or rebuilt, restore that `_local` document
+  before clients connect.
+- Earlier desktop job facts (retired): id `4d41751c8383`, created 2026-12-18,
+  schedule `every 15m`, monitor `vault-intake-pending.py`, deliver
+  `bot-chat:default`, interpreter `/etc/profiles/per-user/codebam/bin/python3`.
 
 - XERJ indexes the vault under prefix `notes` via
   `xerj-autoindex-notes.service`:

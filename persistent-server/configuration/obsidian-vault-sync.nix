@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   # Official Self-hosted LiveSync CLI, pinned by the 1.0.57-cli image digest
   # (the same headless protocol implementation as the Obsidian plugin). The
@@ -36,7 +36,9 @@ let
     settingVersion = 10;
   };
 
-  baseSettingsJson = pkgs.writeText "obsidian-livesync-base-settings.json" (builtins.toJSON baseSettings);
+  baseSettingsJson = pkgs.writeText "obsidian-livesync-base-settings.json" (
+    builtins.toJSON baseSettings
+  );
 
   # The secrets arrive as separate root-only sops files, so compose the JSON
   # with jq (never string-interpolate secrets into JSON). The CLI expects
@@ -109,7 +111,9 @@ in
       RuntimeDirectory = "obsidian-livesync";
       RuntimeDirectoryMode = "0700";
       ExecStartPre = [
-        "${pkgs.coreutils}/bin/install -d -m 0755 -o codebam -g users /home/codebam/Documents/notes"
+        # obsidian-mcp requires a `.obsidian` directory to treat the mirror as
+        # an initialized vault; LiveSync ignores hidden dirs so create it here.
+        "${pkgs.coreutils}/bin/install -d -m 0755 -o codebam -g users /home/codebam/Documents/notes /home/codebam/Documents/notes/.obsidian"
         "${lib.getExe settingsScript} /run/obsidian-livesync/settings.json"
       ];
       ExecStart = lib.escapeShellArgs [

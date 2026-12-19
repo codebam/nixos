@@ -428,10 +428,21 @@ let
         '') p.skills}
 
         # Profile cron scripts: copy (not symlink) so Hermes cron/monitor
-        # paths never point into the read-only Nix store.
-        ${lib.concatMapStringsSep "\n" (script: ''
-          install -m 0700 ${lib.escapeShellArg (toString script)} "$pdir/scripts/${baseNameOf (toString script)}"
-        '') p.cronScripts}
+        # paths never point into the read-only Nix store. Strip Nix's
+        # 32-char store hash prefix so the installed name stays stable
+        # (`vault-intake-pending.py`, not `<hash>-vault-intake-pending.py`)
+        # and a monitor-script reference survives script updates.
+        ${lib.concatMapStringsSep "\n" (
+          script:
+          let
+            storeName = baseNameOf (toString script);
+            stripped = builtins.match "[0-9a-z]{32}-(.+)" storeName;
+            installedName = if stripped == null then storeName else builtins.head stripped;
+          in
+          ''
+            install -m 0700 ${lib.escapeShellArg (toString script)} "$pdir/scripts/${installedName}"
+          ''
+        ) p.cronScripts}
       '';
     };
 
