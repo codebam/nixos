@@ -91,13 +91,12 @@ in
       "couchdb.service"
       "couchdb-livesync-bootstrap.service"
       "sops-install-secrets.service"
-      "srv.mount"
     ];
     wants = [
       "couchdb.service"
       "couchdb-livesync-bootstrap.service"
     ];
-    requires = [ "srv.mount" ];
+    unitConfig.RequiresMountsFor = [ "/srv" ];
     wantedBy = [ "multi-user.target" ];
 
     path = [ pkgs.podman ];
