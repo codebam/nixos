@@ -7,11 +7,19 @@
 }:
 
 let
+  mergeTrainSh = builtins.path {
+    path = ./merge-train.sh;
+    name = "merge-train.sh";
+  };
+  mergeTrainAllSh = builtins.path {
+    path = ./merge-train-all.sh;
+    name = "merge-train-all.sh";
+  };
   mergeTrainCore = pkgs.writeShellScriptBin "hermes-merge-train-core" ''
-    exec ${pkgs.bash}/bin/bash ${./merge-train.sh} "$@"
+    exec ${pkgs.bash}/bin/bash ${mergeTrainSh} "$@"
   '';
   mergeTrain = pkgs.writeShellScriptBin "hermes-merge-train" ''
-    exec ${pkgs.bash}/bin/bash ${./merge-train-all.sh} "$@"
+    exec ${pkgs.bash}/bin/bash ${mergeTrainAllSh} "$@"
   '';
 in
 {

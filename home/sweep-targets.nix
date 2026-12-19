@@ -1,8 +1,12 @@
 { pkgs, lib, ... }:
 
 let
+  sweepPy = builtins.path {
+    path = ./sweep-targets.py;
+    name = "sweep-targets.py";
+  };
   sweepScript = pkgs.writeShellScriptBin "hermes-sweep-targets" ''
-    exec ${pkgs.python3}/bin/python3 ${./sweep-targets.py} "$@"
+    exec ${pkgs.python3}/bin/python3 ${sweepPy} "$@"
   '';
 in
 {

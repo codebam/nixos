@@ -15,6 +15,22 @@ let
     "nixos-server-persistent"
   ];
   hasHermes = isDesktop || isServer;
+  # Runtime scripts must be materialized as their own store paths: in a flake,
+  # ${./foo} resolves inside the flake source tree (/nix/store/...-source/...)
+  # which is not part of the target system closure on remote installs, so
+  # activation/scripts fail with "cannot stat" on a fresh host.
+  hermesScriptsDir = builtins.path {
+    path = ./hermes-scripts;
+    name = "hermes-scripts";
+  };
+  kanbanDeadlinePy = builtins.path {
+    path = ./kanban-deadline.py;
+    name = "kanban-deadline.py";
+  };
+  vaultIntakePendingPy = builtins.path {
+    path = ./hermes-scripts/vault-intake-pending.py;
+    name = "vault-intake-pending.py";
+  };
   # See `kanban.max_in_progress`: the lowest of the memory, provider and
   # cargo-lock ceilings on one ephemeral compute host.
   computeHostWorkerCeiling = 24;
@@ -125,7 +141,7 @@ let
       # Unquoted on purpose: the optional third argument must vanish when
       # unset, not arrive as an empty argv entry argparse would reject.
       # shellcheck disable=SC2086
-      exec ${pkgs.python3}/bin/python3 ${./kanban-deadline.py} "$board" ''${3:-}
+      exec ${pkgs.python3}/bin/python3 ${kanbanDeadlinePy} "$board" ''${3:-}
     '';
   };
 
@@ -1437,7 +1453,7 @@ in
           "research/blocked-page-recovery"
           "research/grounded-citations"
         ];
-        cronScripts = [ ./hermes-scripts/vault-intake-pending.py ];
+        cronScripts = [ vaultIntakePendingPy ];
         envFile = osConfig.sops.templates."hermes-profile-archiver-env".path;
         config = specialistBaseConfig // {
           web = webSearchConfig;
@@ -1786,7 +1802,7 @@ in
           # Hermes cron resolves paths and rejects symlinks targeting /nix/store.
           ${lib.concatMapStringsSep "\n" (name: ''
             run ${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
-            run ${pkgs.coreutils}/bin/install -m 0700 ${lib.escapeShellArg "${./hermes-scripts}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
+            run ${pkgs.coreutils}/bin/install -m 0700 ${lib.escapeShellArg "${hermesScriptsDir}/${name}"} ${lib.escapeShellArg "${hermesHome}/scripts/${name}"}
           '') hermesCronScripts}
         ''
       );
