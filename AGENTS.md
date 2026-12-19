@@ -1,9 +1,9 @@
 # AGENTS.md — NixOS flake (codebam)
 
-Personal NixOS + home-manager flake for three hosts: `nixos-desktop`,
-`nixos-laptop`, `nixos-steamdeck`, plus a standalone home-manager target for
-the Android Linux Terminal VM (`droid@debian`) -- that guest runs its own
-Debian, so it is not a NixOS host. `README.md` is the human map of hosts,
+Personal NixOS + home-manager flake for six NixOS hosts (`nixos-desktop`,
+`nixos-laptop`, `nixos-steamdeck`, `nixos-server`, `nixos-server-ephemeral`,
+`nixos-usb`) plus the standalone `droid@debian` home-manager target (aarch64
+Debian). `README.md` is the human map of hosts,
 services, and layout; this file is the working contract for agents. Keep it
 short — the harness injects it into every session in this repository, and a
 broader file is dropped before a more specific one when the budget is hit.
@@ -37,7 +37,7 @@ broader file is dropped before a more specific one when the budget is hit.
   bundled bwrap/Landlock world rooted at the process cwd, and carries no host
   credentials or Nix daemon socket. Work that needs those is a human decision,
   not something an agent grants itself mid-session.
-- **opencode/pi are trusted host harnesses, not sandboxes.** Their shell
+- **opencode is a trusted host harness, not a sandbox.** Their shell
   and MCP tools run as the host user. dsh's sandbox is the only agent-side
   boundary; do not describe the other harnesses as sandboxed.
 - **Treat agent-modified repo content as untrusted host input.** Do not run
@@ -49,20 +49,22 @@ broader file is dropped before a more specific one when the budget is hit.
 ## Layout
 
 - `flake.nix` — inputs, devShell, formatter, `checks` (per-host toplevel +
-  `lint`), the three `nixosConfigurations`, and one standalone
+  `lint` + `lock-sync`), the six `nixosConfigurations`, and one standalone
   `homeConfigurations."droid@debian"` (the phone VM). Hosts share `./modules`.
 - `modules/{hardware,programs,security,services,stylix,system,users}` — system
   modules shared by every host. `modules/system/nixpkgs.nix` holds the host
   overlays and imports `pkgs/default.nix` (the single definition of every
   local derivation).
-- `<host>/configuration/` — per-host system config; `disko.nix` and
-  `hardware-configuration.nix` next to it. `desktop-laptop/` is shared between
+- `<host>/configuration/` — per-host system config (`desktop`, `laptop`,
+  `steamdeck`, `server`, `persistent-server`, `usb`). Bare-metal hosts keep
+  `disko.nix` and `hardware-configuration.nix` next to it; servers/USB use
+  `disko.nix`/`disks.nix` or `hardware.nix`. `desktop-laptop/` is shared between
   desktop and laptop only, and is imported by both.
 - `droid/` — standalone home-manager profile for the Android Linux Terminal
   VM (aarch64 Debian; the NixOS module tree does not apply to it).
 - `home/` — one shared home-manager tree for `codebam` (imported in `flake.nix`).
   `home.nix` owns packages and user files; `agents.nix` owns the coding agents
-  (opencode/opencode2, pi, dsh), their MCP servers, and their instruction files.
+  (opencode, dsh, hermes), their MCP servers, and their instruction files.
 - `pkgs/` — local derivations, defined once in `pkgs/default.nix` and exposed
   two ways: the parent flake's `packages` / `overlays.default` outputs, and a
   standalone `pkgs/flake.nix` (`github:codebam/nixos?dir=pkgs`) whose only
@@ -82,7 +84,7 @@ A package or service belongs in the narrowest place that fits: host-specific in
 - **Desktop** is the primary host and the tailnet binary cache (`nix-serve-ng`);
   Viewport (Smithay) is the primary compositor, Sway the UWSM fallback. Services
   live in `desktop/configuration/` (nginx/ACME, SearXNG on `127.0.0.1:8081`,
-  FlareSolverr, Ollama, media stack).
+  FlareSolverr, `llama-server`, media stack).
 - **Laptop** is btrfs on LUKS, no discrete GPU, power-management oriented.
 - **Steam Deck** runs the vendored Jovian module; keep gaming-specific modules
   (lsfg-vk, extest, Gamescope) out of other hosts. Builds are distributed to the

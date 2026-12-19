@@ -1,4 +1,4 @@
-# `nixos-server-persistent` — persistent Vultr server (own CouchDB + R2 backup)
+# `nixos-server` — persistent Hetzner cx33 server (own CouchDB + R2 backup)
 
 > **2026-12-19 Hetzner `cx33` migration:** moved from Vultr `vc2-2c-4gb`
 > (4 GiB RAM) to Hetzner Cloud `cx33` (`fsn1`, 4 vCPU / 8 GiB RAM / 80 GB
@@ -47,15 +47,15 @@ credentials are already provisioned (see below).
   partitions **only the 80 GB local SSD (`/dev/vda`)**: GPT with a 1 MiB
   `bios_grub` partition, a 512 MiB ESP (label `ESP`, mounted `/boot`), and an
   ext4 root (label `nixos`, mounted `/`, filling the disk). It never includes
-  or formats the data volume. The 200 GB block volume appears as `/dev/vdb`
+  or formats the data volume. The 200 GB block volume appears as `/dev/sdb`
   after attach, is formatted **once** outside disko on a fresh volume with
-  `mkfs.ext4 -L data /dev/vdb`, and is mounted at **`/srv`** by
+  `mkfs.ext4 -L data /dev/sdb`, and is mounted at **`/srv`** by
   `persistent-server/configuration/boot.nix` from `/dev/disk/by-label/data`
   (ext4, `noatime`, required mount). It detaches/re-attaches cleanly and is
   never wiped by an OS reinstall or fresh-VM flow: a replacement VM attaches
   the already-formatted volume and does **not** reformat it.
 - **Hostname:** `nixos-server-persistent`; new flake output
-  `nixosConfigurations.nixos-server-persistent` in `flake.nix`.
+  `nixosConfigurations.nixos-server` in `flake.nix`.
 - **No impermanence / no `/persistent`:** standard NixOS filesystem layout.
   The 80 GB root holds only the OS and packages. The 200 GB block volume at
   `/srv` holds all durable data: CouchDB state (`/srv/couchdb`), local backup
@@ -106,7 +106,7 @@ credentials are already provisioned (see below).
   `tailscale-oauth-client-id`/`secret` (or `tailscale-authkey`) coalesce
   pattern as `nixos-server`.
 - **Disk device assumption:** Vultr virtio-blk disks appear as `/dev/vda`
-  (80 GB local SSD root) and `/dev/vdb` (200 GB attached block volume).
+  (80 GB local SSD root) and `/dev/sdb` (200 GB attached block volume).
   Both are declared once in `persistent-server/configuration/disks.nix` as
   `nixosServerPersistent.rootDisk` / `.dataDisk`; only `rootDisk` is used by
   disko and GRUB. Check `lsblk` on the provisioned Debian box and adjust
@@ -117,9 +117,9 @@ credentials are already provisioned (see below).
 
 | Path | Purpose |
 | --- | --- |
-| `flake.nix` `nixosConfigurations.nixos-server-persistent` | host composition |
+| `flake.nix` `nixosConfigurations.nixos-server` | host composition |
 | `persistent-server/configuration/default.nix` | imports, role, SSH firewall override |
-| `persistent-server/configuration/disks.nix` | root/data block device options (`/dev/vda` local SSD, `/dev/vdb` attached block volume; data not used by disko) |
+| `persistent-server/configuration/disks.nix` | root/data block device options (`/dev/vda` local SSD, `/dev/sdb` attached block volume; data not used by disko) |
 | `persistent-server/configuration/disko.nix` | install-time GPT layout **only** on the 80 GB `/dev/vda` local SSD: hybrid `bios_grub` + ESP + ext4 `nixos` root; never touches the 200 GB data volume; `disko.enableConfig = false` |
 | `persistent-server/configuration/boot.nix` | GRUB hybrid BIOS/UEFI on root disk; mounted labels `nixos` (`/`), `ESP` (`/boot`), `data` (`/srv`, required, `noatime`); no preservation |
 | `persistent-server/configuration/data-layout.nix` | boot `tmpfiles` creates `/srv/git`, `/srv/hermes`, `/srv/hermes/workspaces` owned by `codebam:users` |
@@ -141,7 +141,7 @@ boot rather than silently initialising an empty CouchDB/git tree on the
 ### Build and eval gates (before Vultr exists)
 
 ```sh
-nix eval --raw .#nixosConfigurations.nixos-server-persistent.config.system.build.toplevel.drvPath
+nix eval --raw .#nixosConfigurations.nixos-server.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.nixos-server.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.nixos-desktop.config.system.build.toplevel.drvPath
 nix build --no-link .#checks.x86_64-linux.lint
@@ -165,7 +165,7 @@ by the manager and the SOPS keys are already committed to `secrets/secrets.yaml`
   4 GiB RAM, 80 GB local SSD for the OS and packages only. Use **Debian 13
   minimal** if Vultr offers it, otherwise **Debian 12 minimal**, as the
   `nixos-anywhere` trampoline (small, current userland, kexec-supported,
-  predictable virtio `/dev/vda` + `/dev/vdb` layout, no preinstalled server
+  predictable virtio `/dev/vda` + `/dev/sdb` layout, no preinstalled server
   stack).
 - For Vultr's SSH bootstrap/deploy-key field use the operator's standard
   ed25519 key (`codebam@nixos-desktop (bootstrap)` is already in the shared
@@ -174,16 +174,16 @@ by the manager and the SOPS keys are already committed to `secrets/secrets.yaml`
   final NixOS host; private keys never leave the operator machine and no
   temporary root password needs to be stored or committed.
 - Create a **200 GB Vultr Block Storage volume** in `yto` (premium tier) and
-  attach it to the instance; it appears as `/dev/vdb`. This is the data
+  attach it to the instance; it appears as `/dev/sdb`. This is the data
   volume for `/srv`, separate from the 80 GB OS disk.
 - On a **brand-new, empty** volume only, format it **once outside disko**
   from the Debian trampoline:
 
   ```sh
-  mkfs.ext4 -L data /dev/vdb
+  mkfs.ext4 -L data /dev/sdb
   ```
 
-  This destroys anything currently on `/dev/vdb`; confirm the device and
+  This destroys anything currently on `/dev/sdb`; confirm the device and
   size first. Skip this step when attaching an already-formatted volume (for
   example after an OS reinstall or on a replacement VM) — it already carries
   the `data` label and must not be wiped.
@@ -191,15 +191,15 @@ by the manager and the SOPS keys are already committed to `secrets/secrets.yaml`
 
   ```sh
   ssh -i <vultr_bootstrap_key> root@<VULTR_IPV4> \
-    'lsblk -o NAME,SIZE,MODEL,TYPE; blkid /dev/vdb || true'
+    'lsblk -o NAME,SIZE,MODEL,TYPE; blkid /dev/sdb || true'
   ```
 
   Expect an 80 GB local SSD (`/dev/vda`) and a 200 GB block volume
-  (`/dev/vdb`); on a formatted volume `blkid` shows `LABEL="data"`. If
-  device names differ from `/dev/vda` / `/dev/vdb`, edit
+  (`/dev/sdb`); on a formatted volume `blkid` shows `LABEL="data"`. If
+  device names differ from `/dev/vda` / `/dev/sdb`, edit
   `persistent-server/configuration/disks.nix`, commit, and build before
   continuing. `disko` will partition and wipe **only `/dev/vda`**; it never
-  touches `/dev/vdb`.
+  touches `/dev/sdb`.
 
 ### 2. Give the persistent host its own stable SOPS age identity
 
@@ -257,7 +257,7 @@ nix run nixpkgs#nixos-anywhere -- \
 
 Default phases are `kexec,disko,install,reboot`. `disko` creates GPT on the
 80 GB root local SSD only (`bios_grub` + 512 MiB ESP labelled `ESP` + ext4
-`nixos` filling the rest). It **does not partition or format `/dev/vdb`**:
+`nixos` filling the rest). It **does not partition or format `/dev/sdb`**:
 the 200 GB block volume keeps its one-time externally created ext4
 `data` filesystem and `boot.nix` mounts it at `/srv` by label. GRUB is
 installed for both SeaBIOS and UEFI from `disks.nix`'s `rootDisk`. Keep any
@@ -282,13 +282,13 @@ The 200 GB block volume is independent of the 80 GB OS disk:
 
 - **Detach/reattach:** stop writers on `/srv` (CouchDB and the backup timer),
   unmount `/srv`, detach the volume in Vultr, and reattach it to an instance
-  in `yto`. It reappears as `/dev/vdb`; `boot.nix` mounts it by
+  in `yto`. It reappears as `/dev/sdb`; `boot.nix` mounts it by
   `/dev/disk/by-label/data` at `/srv`.
 - **Reinstall on the same instance:** rerun `nixos-anywhere`; disko wipes
-  and rebuilds only `/dev/vda`. The existing `/dev/vdb` is untouched; do
+  and rebuilds only `/dev/vda`. The existing `/dev/sdb` is untouched; do
   **not** run `mkfs.ext4` again.
 - **Fresh replacement VM:** create a new `vc2-2c-4gb` in `yto`, attach the
-  existing 200 GB volume, verify `blkid /dev/vdb` reports `LABEL="data"`,
+  existing 200 GB volume, verify `blkid /dev/sdb` reports `LABEL="data"`,
   then run `nixos-anywhere` against the new IP. Do not format the attached
   volume.
 
@@ -370,7 +370,7 @@ oneshot. The script:
    `/srv/backups/obsidian-couchdb/obsidiannotes-<UTC timestamp>.json.gz`.
 2. Uploads with `rclone copyto` to the R2 bucket/prefix, using a root-only
    rclone config assembled from SOPS placeholders:
-   bucket `obsidian-livesync-backups`, prefix `nixos-server-persistent/obsidiannotes`,
+   bucket `obsidian-livesync-backups`, prefix `nixos-server/obsidiannotes`,
    endpoint `https://5e7670a7340327298ac4d77ab58b1893.r2.cloudflarestorage.com`
    (rendered from `cloudflare-account-id`, which matches the account ID),
    region `auto`, provider `Cloudflare`, `no_check_bucket = true`, S3 `copyto`.
@@ -391,7 +391,7 @@ Default options (`services."obsidian-couchdb-backups"`):
 | --- | --- |
 | `enable` | `true` (active once both R2 secret keys exist) |
 | `bucket` | `obsidian-livesync-backups` |
-| `prefix` | `nixos-server-persistent/obsidiannotes` |
+| `prefix` | `nixos-server/obsidiannotes` |
 | `localDir` | `/srv/backups/obsidian-couchdb` |
 | `keepDays` | `7` |
 | `schedule` | `*-*-* 02:30:00` |
@@ -454,7 +454,7 @@ journalctl -u obsidian-couchdb-backup.service --no-pager
 ```
 
 The expected remote layout is
-`couchdb-r2:obsidian-livesync-backups/nixos-server-persistent/obsidiannotes/obsidiannotes-<timestamp>.json.gz`.
+`couchdb-r2:obsidian-livesync-backups/nixos-server/obsidiannotes/obsidiannotes-<timestamp>.json.gz`.
 
 ## Hermes role and future messaging migration
 
@@ -510,7 +510,7 @@ The directories owned by `codebam` are created at boot by
 ## Provisioning + cutover status (2026-12-18)
 
 - **Deployed:** Vultr Toronto `yto`, `vc2-2c-4gb` (2 vCPU / 4 GiB / 80 GB local
-  SSD) + 200 GB premium block volume `/dev/vdb` (ext4 label `data`, `/srv`),
+  SSD) + 200 GB premium block volume `/dev/sdb` (ext4 label `data`, `/srv`),
   instance `c8d25325-6e14-45dc-ba25-ee1b20693128`, public `149.248.59.69`,
   tailnet `100.122.147.18`; NixOS 27.05 installed via Debian 13 trampoline.
   SOPS age key generated and enrolled (`ac93646`); `d7a9378` fixed fresh-host

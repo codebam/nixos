@@ -52,6 +52,8 @@ nix-cloud-build --machine-type default nixpkgs#hello
 
 # Submit asynchronously without holding the terminal open
 nix-cloud-build --async github:codebam/viewport#viewport
+
+# Additional flags: --local, --extra-args, --cores, --timeout, --config
 ```
 
 Raw `gcloud` invocation (without wrapper):

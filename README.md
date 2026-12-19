@@ -1,10 +1,9 @@
 # NixOS Flake — codebam
 
-Personal NixOS configuration managing three machines: a desktop, a laptop, and a
-Steam Deck. The same flake defines every host via a shared module tree, with
-per-host overrides for hardware, networking, and services. It also provisions
-the Android Linux Terminal VM on the phone (`droid@debian`) as a standalone
-home-manager target -- that guest runs its own Debian, not NixOS.
+Personal NixOS configuration managing six NixOS hosts (`nixos-desktop`,
+`nixos-laptop`, `nixos-steamdeck`, `nixos-server`, `nixos-server-ephemeral`,
+and `nixos-usb`) plus the standalone `droid@debian` home-manager target for
+the Android Linux Terminal VM (aarch64 Debian).
 
 ## Hosts
 
@@ -13,6 +12,9 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 | `nixos-desktop` | x86_64 | btrfs on LUKS | Patriot P400L 1 TB |
 | `nixos-laptop` | x86_64 | btrfs on LUKS | Samsung MZVLB1T0HALR 1 TB |
 | `nixos-steamdeck` | x86_64 | btrfs | Micron 2500 1 TB |
+| `nixos-server` | x86_64 | ext4 + `/srv` volume | Hetzner Cloud cx33 (persistent: Telegram, CouchDB/LiveSync, R2 backups) |
+| `nixos-server-ephemeral` | x86_64 | ext4 (hybrid GPT) | Vultr KVM on-demand via `nixos-anywhere` (no snapshot) |
+| `nixos-usb` | x86_64 | btrfs on LUKS2 | 32 GiB portable multiboot USB |
 
 ### Desktop (`nixos-desktop`)
 - AMD Ryzen 7 5700X3D + Radeon RX 7900 XTX
@@ -22,7 +24,7 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 - GPU overclocking via `applyGpuSettings` systemd service (3050 MHz core, 334 W power cap)
 - AMDGPU overdrive enabled
 - BTRFS `@root` wiped every boot via `cleanupRoot`
-- ROCm support enabled (Ollama)
+- Vulkan/ROCm support enabled (`llama-server` via `llama-cpp-vulkan`)
 
 ### Laptop (`nixos-laptop`)
 - Samsung SSD, btrfs on LUKS root filesystem
@@ -129,7 +131,7 @@ home-manager target -- that guest runs its own Debian, not NixOS.
 │   └── xerj-model-bundle.nix    # XERJ Query-1 neurosymbolic facts model bundle
 ├── wallpapers/                  # Stylix wallpaper and the OLED rotation pool
 ├── scripts/                     # manual desktop tools, see scripts/README.md
-├── secrets/                     # SOPS-encrypted secrets (Yubikey + age)
+├── secrets/                     # SOPS-encrypted secrets (age post-quantum keys)
 └── .sops.yaml                   # SOPS key configuration
 ```
 
@@ -174,6 +176,8 @@ is a sed program, not a derivation.
 | `lanzaboote` | nix-community/lanzaboote (Secure Boot) |
 | `rust-overlay` | oxalica/rust-overlay |
 | `sops-nix` | Mic92/sops-nix |
+| `hermes-agent` | NousResearch/hermes-agent (pinned release tag) |
+| `nixcord` | 4evy/nixcord |
 | `stylix` | danth/stylix |
 | `preservation` | nix-community/preservation |
 | `nix-index-database` | nix-community/nix-index-database |
@@ -184,7 +188,7 @@ is a sed program, not a derivation.
 
 ## Key Features
 
-### Root-on-TMPFS with Cleanup
+### Ephemeral Root Subvolume with Cleanup
 Every bare-metal host wipes `/` to a fresh subvolume on every boot using
 `cleanup-root`, a custom stage-1 systemd service supporting both btrfs and
 bcachefs. Old roots archived under `old_roots/` for 30 days. A `noCleanup` boot
@@ -212,7 +216,7 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
 - **Cloudflare tunnel**: cloudflared serves `tg.codebam.ca` for the Matrix
   appservice webhook bridge on `127.0.0.1:3081` (locally-managed tunnel,
   nothing listens on the WAN)
-- **Local AI**: Ollama (loopback, AMD ROCm override)
+- **Local AI**: `llama-server` (`llama-cpp-vulkan`, loopback)
 - **Networking**: Tailscale, IVPN, NetworkManager/iwd, systemd-resolved (DoT)
 - **Gaming**: Steam (extest, Gamescope, Proton CachyOS); Steam firewall holes closed
 - **GPU**: OpenRGB
@@ -226,33 +230,29 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
 - **Sway** (`sway_git`): fallback under UWSM
 - **Waybar**: transparent status bar with system stats, MPRIS controls, GPU telemetry
 - **Swaylock**, **Wlogout**: screen lock and session management
-- **ArRPC** + **Mprisence**: Discord Rich Presence
+- **Mprisence**: Discord Rich Presence
 
 ### Home Manager
 - **Shells**: nushell (default login shell), fish, bash, tmux, starship, zoxide, direnv
 - **Editors**: Helix (git, nixd LSP), vim → hx alias
 - **Browsers**: Firefox, Google Chrome, Ungoogled Chromium
 - **Terminals**: Ghostty, Rio
-- **Agents**: OpenCode (v2 `opencode`), OpenCode Desktop, Pi, and dsh.
-  All are trusted host harnesses: their shell, file, and MCP tools run as the
-  host user. The host harnesses keep their XERJ/ripwire/Playwright MCP
-  rows; dsh's web profile also registers the shared memory MCP and the
-  isolated, headless Playwright MCP (its file access is scoped to the session
-  workspace by Playwright's default guardrail, and it runs on the host
-  network). dsh, Qwen Code, and OpenCode additionally register the `email-mcp`
-  server,
+- **Agents**: Hermes Agent, OpenCode, OpenCode Desktop, and dsh.
+  OpenCode and Hermes's main profile run as trusted host harnesses; dsh's web
+  profile also registers shared memory and headless Playwright MCP. dsh and
+  OpenCode additionally register the `email-mcp` server,
   a host-side stdio bridge into the agentic-inbox Worker that authenticates
   with the `email-api-key` sops secret, falling back to the local `wrangler
   login` token (run `npx wrangler login` once from that checkout on hosts
   without the secret), and the `google-calendar` MCP server, which reads the
   `google-calendar-oauth` sops secret. Outbound mail is sent only after an
   explicit authorization for that exact message -- a standing rule in the
-  dsh and OpenCode prompts and in Qwen's Telegram channel instructions.
+  agent prompts.
 - **Sandbox**: dsh is the one harness that runs its commands in a sandbox by
   default -- the bundled bwrap/Landlock world, rooted at the process cwd, with
-  no host credentials or Nix daemon socket forwarded. Every other harness
-  (opencode, pi) executes on the host shell as the user.
-- **Dev**: gh, git (signed commits), claude-code
+  no host credentials or Nix daemon socket forwarded. Other host harnesses
+  (OpenCode, non-sandboxed Hermes profiles) execute on the host shell as the user.
+- **Dev**: gh, git (signed commits)
 - **Media**: mpv (Anime4K upscaling), OBS Studio (VAAPI)
 - **Gaming**: MangoHud, Prism Launcher (Deck), Moonlight (Deck)
 

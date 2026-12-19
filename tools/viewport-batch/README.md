@@ -26,6 +26,7 @@ python3 /etc/nixos/tools/viewport-batch/create_cards.py             # 60 cards
 ## Regenerate / audit
 
 ```sh
+# Requires local untracked findings.json and decision-specs.json in this dir:
 python3 split_decisions.py --check   # decisions carved out, manifests current
 python3 verify_bundles.py            # 8 invariants incl. citation resolution
 ```

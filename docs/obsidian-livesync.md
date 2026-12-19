@@ -2,7 +2,7 @@
 
 Obsidian vault at `~/Documents/notes` is also XERJ's canonical human-facing
 memory (prefix `notes`). Cross-device sync runs through the single-node CouchDB
-on `nixos-server-persistent`, exposed at <https://obsidian.codebam.ca> for
+on `nixos-server`, exposed at <https://obsidian.codebam.ca> for
 Self-hosted LiveSync (`obsidian-livesync`, currently 1.0.57). The desktop app
 is installed on `nixos-desktop` only (`desktop/home.nix`, allowlisted in
 `pkgs/unfree.nix`); the desktop CouchDB service was retired after the
@@ -16,7 +16,7 @@ Obsidian clients (desktop/mobile)
   -> hermes-telegram-server tunnel 94f313ae-dda9-4ed8-bac3-708efdc20d50
   -> cloudflared (persistent-server/configuration/cloudflared.nix)
   -> loopback nginx 127.0.0.1:80, Host obsidian.codebam.ca
-  -> CouchDB 127.0.0.1:5984 on nixos-server-persistent (data in /srv/couchdb)
+  -> CouchDB 127.0.0.1:5984 on nixos-server (data in /srv/couchdb)
 ```
 
 - The persistent tunnel routes `obsidian.codebam.ca` to `http://127.0.0.1:80`;
@@ -47,7 +47,7 @@ The record lives in Cloudflare, not in git; this runbook is the change log:
 | type / name | CNAME `obsidian.codebam.ca` -> `94f313ae-dda9-4ed8-bac3-708efdc20d50.cfargotunnel.com` |
 | proxied | `true` |
 | ttl | `1` (auto) |
-| comment | LiveSync CouchDB on nixos-server-persistent |
+| comment | LiveSync CouchDB on nixos-server |
 | created / updated | 2026-12-18 / 2026-12-18 22:09 EST cutover |
 
 | field | value |
@@ -56,7 +56,7 @@ The record lives in Cloudflare, not in git; this runbook is the change log:
 | type / name | CNAME `hermes.codebam.ca` -> `94f313ae-dda9-4ed8-bac3-708efdc20d50.cfargotunnel.com` |
 | proxied | `true` |
 | ttl | `1` (auto) |
-| comment | Hermes Webapp on nixos-server-persistent |
+| comment | Hermes Webapp on nixos-server |
 | updated | 2026-12-18 22:09 EST cutover |
 
 Cutover verification (2026-12-18): tunnel `hermes-telegram-server` healthy with
@@ -69,9 +69,9 @@ four connections from `149.248.59.69`; unauthenticated
 
 | piece | where |
 | --- | --- |
-| CouchDB service, SOPS templates, bootstrap oneshot, nginx vhost (shared with `nixos-server-persistent`) | `modules/services/obsidian-livesync.nix` (imported by `desktop/configuration/default.nix` and `persistent-server/configuration/default.nix`) |
+| CouchDB service, SOPS templates, bootstrap oneshot, nginx vhost (shared with `nixos-server`) | `modules/services/obsidian-livesync.nix` (imported by `persistent-server/configuration/default.nix` only) |
 | persistent host CouchDB data dir (`/srv/couchdb`) and ownership of own instance | `persistent-server/configuration/couchdb.nix` |
-| nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server-persistent.md` |
+| nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server.md` |
 | tunnel ingress `obsidian.codebam.ca` + `hermes.codebam.ca` | `persistent-server/configuration/cloudflared.nix` |
 | `couchdb-admin-password`, `livesync-password` | `desktop/configuration/sops.nix` + `secrets/secrets.yaml` |
 | `/var/lib/couchdb` preservation | `desktop/configuration/preservation.nix` |
@@ -132,8 +132,7 @@ session). The vault sections are:
 
 The `obsidian` MCP server (`obsidian-mcp` 2.0.1, filesystem-native, no running
 Obsidian app required) works directly on the vault at `~/Documents/notes`
-(vault id `notes`). It is mounted on the desktop coding harnesses (Qwen Code,
-Antigravity, dsh, opencode, pi), the default Hermes profile, and the
+(vault id `notes`). It is mounted on the desktop coding harnesses (Antigravity, dsh, opencode), the default Hermes profile, and the
 sandboxed Hermes `archiver` profile for vault curation. It exposes
 `obsidian_read_note`, `obsidian_create_note`, `obsidian_edit_note`,
 `obsidian_move_note`, `obsidian_delete_note`, `obsidian_search_vault`, and the
@@ -253,11 +252,12 @@ hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
 
 ## Verification
 
-Run these on `nixos-desktop` after the manager's switch; none prints a secret.
+Run the CouchDB/bootstrap checks on persistent `nixos-server` (desktop CouchDB is retired) and XERJ checks on `nixos-desktop`; none prints a secret.
 
 ```sh
-# Units: CouchDB healthy, bootstrap completed, watcher running.
-systemctl status couchdb couchdb-livesync-bootstrap
+# On nixos-server: CouchDB healthy, bootstrap completed, vault mirror running.
+systemctl status couchdb couchdb-livesync-bootstrap obsidian-vault-sync
+# On nixos-desktop:
 systemctl --user status xerj xerj-autoindex-notes
 
 # CouchDB loopback endpoint (admin auth read from the root-only template env).
