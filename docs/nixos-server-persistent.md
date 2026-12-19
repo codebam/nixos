@@ -436,10 +436,13 @@ The expected remote layout is
 `services.hermes.role = "compute"` is set in
 `persistent-server/configuration/default.nix`, matching the ephemeral
 `nixos-server`. `home/hermes.nix`/`home/agents.nix` treat the persistent host
-as a server (`isServer`) so Hermes gateway, CLI, webapp (tailnet URL
-`https://nixos-server-persistent.tail7d7a2.ts.net/hermes`), profiles, plugins,
-and agent tooling are installed, while Telegram, desktop-only cron/merge
-scheduling, Matrix bridge, and the cloudflared tunnel stay on `nixos-desktop`.
+as a server (`isServer`) so Hermes gateway, CLI, webapp (served at
+`https://hermes.codebam.ca` via its cloudflared tunnel -> loopback nginx ->
+`127.0.0.1:9119`), profiles, plugins, and agent tooling are installed, while
+Telegram, desktop-only cron/merge scheduling, Matrix bridge, and the
+cloudflared tunnel stay on `nixos-desktop`. `nixos-desktop` keeps
+`https://nixos-desktop.tail7d7a2.ts.net/hermes` over tailscale-serve-nginx
+(loopback nginx -> `127.0.0.1:9119`).
 The persistent server's SOPS module intentionally has no Telegram/Matrix/tunnel
 secret. A later deliberate migration (if desired) must flip the role, move
 Telegram tokens/cron/tunnel configuration, and rebuild both hosts — not done
@@ -500,7 +503,9 @@ The directories owned by `codebam` are created at boot by
   true` and `webapp.public_url = https://hermes.codebam.ca`
   (`persistent-server/configuration/cloudflared.nix`, `96e17c9`); nginx vhost
   loopback proxies to `127.0.0.1:9119`. Role remains `compute` (no Telegram
-  mount).
+  mount). Desktop retains its tailnet webapp at
+  `https://nixos-desktop.tail7d7a2.ts.net/hermes` (nginx proxy to
+  `127.0.0.1:9119`).
 - **Backups:** R2 backup verified with real data (`obsidiannotes-20261219T030239Z.json.gz`,
   184 KB); timer daily ~02:38 EST. Public :22 closed (`23aea60`).
 - **Still open:** optional removal of unused OVH credentials after refund;
