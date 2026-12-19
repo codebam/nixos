@@ -4,7 +4,6 @@
     ./sops.nix
     ./boot.nix
     ./cloudflared.nix
-    ../../modules/services/obsidian-livesync.nix
     ./environment.nix
     ./flaresolverr.nix
     ./hardware.nix
