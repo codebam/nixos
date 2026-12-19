@@ -142,7 +142,7 @@
       enable = true;
       # Tailnet-only on the ephemeral server: tailscale0 is trusted in
       # networking.firewall; public 22 stays closed now that Tailscale is
-      # enrolled (matches modules/services). mkDefault so the persistent OVH
+      # enrolled (matches modules/services). mkDefault so the persistent Vultr
       # host can open 22 until its tailnet path is verified.
       openFirewall = lib.mkDefault false;
       settings = {

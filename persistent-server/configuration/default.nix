@@ -32,6 +32,7 @@
     ./disks.nix
     ./boot.nix
     ./disko.nix
+    ./data-layout.nix
     ./networking.nix
     ./nix.nix
     ./sops.nix
@@ -45,7 +46,7 @@
   # token or desktop cron fleet is mounted here.
   services.hermes.role = "compute";
 
-  # Public :22 on the OVH VPS is key-only (keyboard-interactive and root login
+  # Public :22 on the Vultr instance is key-only (keyboard-interactive and root login
   # stay disabled in server/configuration/services.nix) until the tailnet path
   # is verified; close it later by flipping this to false once tailnet SSH is
   # proven (docs/nixos-server-persistent.md).

@@ -1,25 +1,49 @@
-# `nixos-server-persistent` — persistent OVH VPS (own CouchDB + R2 backup)
+# `nixos-server-persistent` — persistent Vultr server (own CouchDB + R2 backup)
 
 Pre-provisioning configuration for the persistent server that will replace
 the ephemeral Hetzner `nixos-server` for durable work (Hermes, its own
 Obsidian Self-hosted LiveSync CouchDB, and a nightly CouchDB dump to
-Cloudflare R2). OVH VPS-3 2027 has been ordered through the CA API and is
-still processing (no instance/IP/disk details yet); this tree evaluates and
-builds now, and host installation/migration happens later. The R2 bucket and
-its SOPS credentials are already provisioned (see below).
+Cloudflare R2). The target is a **Vultr Toronto (`yto`) `vc2-2c-4gb`**
+instance — **2 vCPU, 4 GiB RAM, 80 GB local SSD for OS/packages only** —
+plus a **separate 200 GB Vultr Block Storage volume** (premium tier in `yto`)
+for data. OVH was cancelled; no Vultr instance or volume has been created by
+this change (the tree evaluates and builds now, and host
+installation/migration happens later). The R2 bucket and its SOPS
+credentials are already provisioned (see below).
 
 ## Decisions and target
 
-- **Target:** OVH VPS-3 2027 — 6 vCPU, 12 GB RAM, 100 GB root disk +
-  200 GB data disk. OVH API CA endpoint `https://api.ca.ovhcloud.com/1.0`
-  was validated for the account; `/vps` returned `[]` at provisioning check
-  time (2026-12-18), so no IP or image details exist yet.
+- **Target:** Vultr Toronto (`yto`) **`vc2-2c-4gb`** — 2 vCPU, 4 GiB RAM,
+  80 GB local SSD for the OS and Nix packages only — plus a separate
+  **200 GB Vultr Block Storage volume** (premium tier in `yto`) for data.
+  The instance and volume are not created yet; no Vultr API call was made by
+  this change.
+- **Storage separation:** disko in `persistent-server/configuration/disko.nix`
+  partitions **only the 80 GB local SSD (`/dev/vda`)**: GPT with a 1 MiB
+  `bios_grub` partition, a 512 MiB ESP (label `ESP`, mounted `/boot`), and an
+  ext4 root (label `nixos`, mounted `/`, filling the disk). It never includes
+  or formats the data volume. The 200 GB block volume appears as `/dev/vdb`
+  after attach, is formatted **once** outside disko on a fresh volume with
+  `mkfs.ext4 -L data /dev/vdb`, and is mounted at **`/srv`** by
+  `persistent-server/configuration/boot.nix` from `/dev/disk/by-label/data`
+  (ext4, `noatime`, required mount). It detaches/re-attaches cleanly and is
+  never wiped by an OS reinstall or fresh-VM flow: a replacement VM attaches
+  the already-formatted volume and does **not** reformat it.
 - **Hostname:** `nixos-server-persistent`; new flake output
   `nixosConfigurations.nixos-server-persistent` in `flake.nix`.
 - **No impermanence / no `/persistent`:** standard NixOS filesystem layout.
-  The root disk holds the OS; the second 200 GB disk is mounted at `/srv` for
-  CouchDB state (`/srv/couchdb`) and local backup staging
-  (`/srv/backups/obsidian-couchdb`).
+  The 80 GB root holds only the OS and packages. The 200 GB block volume at
+  `/srv` holds all durable data: CouchDB state (`/srv/couchdb`), local backup
+  staging (`/srv/backups/obsidian-couchdb`), git repositories (`/srv/git`),
+  and Hermes Kanban workspaces (`/srv/hermes/workspaces`).
+- **Data-volume paths:** `systemd.tmpfiles` in
+  `persistent-server/configuration/data-layout.nix` creates `/srv/git`,
+  `/srv/hermes`, and `/srv/hermes/workspaces` owned by `codebam:users` on
+  boot. Home Manager activation (`hermesPersistentDataPaths` in
+  `home/hermes.nix`) symlinks `~/Documents/git` → `/srv/git` and
+  `~/.hermes/kanban/workspaces` → `/srv/hermes/workspaces`, so the canonical
+  `~/Documents/git/Viewport`, `hermes-skills`, `CARGO_TARGET_DIR`, merge-train,
+  kanban bootstrap, and Kanban workspace paths all land on the block volume.
 - **Profile:** based on the ephemeral `nixos-server` compute profile and
   reusing `server/home.nix`, `home/agents.nix`, `home/hermes.nix`,
   `home/rewrite.nix`, `home/gcp-cloud-build.nix`, `home/sweep-targets.nix`,
@@ -31,14 +55,18 @@ its SOPS credentials are already provisioned (see below).
   merge train). No Telegram token, desktop cron configs, Matrix bridge token,
   or cloudflared tunnel is mounted on this host. A future deliberate migration
   can change the role/mount the messaging secret set; it is not part of this
-  change.
+  change. Hermes memory/concurrency limits are host-specific for the 4 GiB
+  box (see below).
 - **SSH bootstrap key:** a new post-quantum
   `ssh-mldsa44-ed25519` key generated at
   `~/.ssh/id_mldsa44_ed25519_nixos_server_persistent.pub`
   (`SHA256:Y+5FHdo8NK4TAEmxFobSAxtzcROmiOuFchfac8ZHHJ0`,
   comment `nixos-server-persistent@nixos-desktop`) is pinned in the host's
   `users.users.codebam.openssh.authorizedKeys.keys` alongside the fleet keys.
-  The private half never leaves the operator machine.
+  The private half never leaves the operator machine. Vultr's bootstrap /
+  deploy-key field can use the standard ed25519 key already carried by the
+  shared server user config (`codebam@nixos-desktop (bootstrap)`); the
+  ML-DSA key remains authorized on the final host.
 - **SSH hardening:** key-only (`PasswordAuthentication = false`,
   `PermitRootLogin = "no"`, `KbdInteractiveAuthentication = false`), public
   TCP 22 opened by `services.openssh.openFirewall = true` in
@@ -52,12 +80,13 @@ its SOPS credentials are already provisioned (see below).
   ephemeral server still joins as `nixos-server`). Uses the same optional
   `tailscale-oauth-client-id`/`secret` (or `tailscale-authkey`) coalesce
   pattern as `nixos-server`.
-- **Disk device assumption:** OVH virtio-blk disks appear as `/dev/vda`
-  (100 GB root) and `/dev/vdb` (200 GB data). Both are declared once in
-  `persistent-server/configuration/disks.nix` as
-  `nixosServerPersistent.rootDisk` / `.dataDisk`; check `lsblk` on the
-  provisioned Debian box and adjust those two values before running
-  `nixos-anywhere` if OVH exposes `/dev/sda`/`/dev/sdb`.
+- **Disk device assumption:** Vultr virtio-blk disks appear as `/dev/vda`
+  (80 GB local SSD root) and `/dev/vdb` (200 GB attached block volume).
+  Both are declared once in `persistent-server/configuration/disks.nix` as
+  `nixosServerPersistent.rootDisk` / `.dataDisk`; only `rootDisk` is used by
+  disko and GRUB. Check `lsblk` on the provisioned Debian box and adjust
+  those two values before running `nixos-anywhere` if Vultr exposes
+  `/dev/sda`/`/dev/sdb` instead.
 
 ## Host layout
 
@@ -65,11 +94,12 @@ its SOPS credentials are already provisioned (see below).
 | --- | --- |
 | `flake.nix` `nixosConfigurations.nixos-server-persistent` | host composition |
 | `persistent-server/configuration/default.nix` | imports, role, SSH firewall override |
-| `persistent-server/configuration/disks.nix` | root/data block device options |
-| `persistent-server/configuration/disko.nix` | install-time GPT layout: hybrid `bios_grub` + ESP + ext4 `nixos` on root disk; ext4 `data` on data disk; `disko.enableConfig = false` |
-| `persistent-server/configuration/boot.nix` | GRUB hybrid BIOS/UEFI on root disk; mounted labels `nixos` (`/`), `ESP` (`/boot`), `data` (`/srv`); no preservation |
-| `persistent-server/configuration/networking.nix` | virtio DHCP networkd, hostname, firewall, desktop hosts pin |
-| `persistent-server/configuration/nix.nix` | 6 vCPU / 12 GB build concurrency and trusted user |
+| `persistent-server/configuration/disks.nix` | root/data block device options (`/dev/vda` local SSD, `/dev/vdb` attached block volume; data not used by disko) |
+| `persistent-server/configuration/disko.nix` | install-time GPT layout **only** on the 80 GB `/dev/vda` local SSD: hybrid `bios_grub` + ESP + ext4 `nixos` root; never touches the 200 GB data volume; `disko.enableConfig = false` |
+| `persistent-server/configuration/boot.nix` | GRUB hybrid BIOS/UEFI on root disk; mounted labels `nixos` (`/`), `ESP` (`/boot`), `data` (`/srv`, required, `noatime`); no preservation |
+| `persistent-server/configuration/data-layout.nix` | boot `tmpfiles` creates `/srv/git`, `/srv/hermes`, `/srv/hermes/workspaces` owned by `codebam:users` |
+| `persistent-server/configuration/networking.nix` | Vultr virtio DHCP networkd, hostname, firewall, desktop hosts pin |
+| `persistent-server/configuration/nix.nix` | 2 vCPU / 4 GiB / 80 GiB build concurrency (`max-jobs = 1`, `cores = 2`, GC `min-free = 4 GiB` / `max-free = 8 GiB`) and trusted user |
 | `persistent-server/configuration/sops.nix` | persistent host age identity, coding-agent/CouchDB/R2 secrets and Hermes templates |
 | `persistent-server/configuration/users.nix` | appends the new ML-DSA public key to the reused server user config |
 | `persistent-server/configuration/couchdb.nix` | moves CouchDB state to `/srv/couchdb` and requires the `/srv` mount |
@@ -77,12 +107,13 @@ its SOPS credentials are already provisioned (see below).
 | `persistent-server/configuration/obsidian-backup.sh` | dump → gzip → upload → retention script |
 | `modules/services/obsidian-livesync.nix` | shared loopback CouchDB, LiveSync bootstrap, SOPS templates, `obsidian.codebam.ca` nginx vhost (moved from desktop-only; desktop import updated) |
 
-`/srv` is a required mount (`fileSystems."/srv"`). If the 200 GB disk is
-missing or misnamed, the host will not silently initialise an empty CouchDB on
-the root disk; CouchDB and the backup unit also carry
+`/srv` is a required mount (`fileSystems."/srv"`, no `nofail`). If the
+200 GB block volume is missing, unlabelled, or misnamed, the host fails to
+boot rather than silently initialising an empty CouchDB/git tree on the
+80 GB root disk; CouchDB and the backup unit also carry
 `RequiresMountsFor = [ "/srv" ... ]`.
 
-### Build and eval gates (before OVH exists)
+### Build and eval gates (before Vultr exists)
 
 ```sh
 nix eval --raw .#nixosConfigurations.nixos-server-persistent.config.system.build.toplevel.drvPath
@@ -93,45 +124,57 @@ nixos-rebuild build --flake .#nixos-server-persistent --cores "$(nproc)"
 nixos-rebuild build --flake .#nixos-desktop --cores "$(nproc)"
 ```
 
-No `nixos-rebuild switch`, `boot`, or `test` is valid until OVH provisioning.
+No `nixos-rebuild switch`, `boot`, or `test` is valid until Vultr provisioning.
 
-## Provisioning runbook (pending OVH VPS readiness)
+## Provisioning runbook (pending Vultr instance + volume creation)
 
-The OVH VPS-3 2027 is ordered and still processing; no OVH IP/disk image
-details exist yet and no NixOS install has been attempted. The R2 bucket
+OVH was cancelled; no Vultr instance or block volume has been created yet
+and no NixOS install has been attempted. The R2 bucket
 `obsidian-livesync-backups` and its credentials were provisioned separately
 by the manager and the SOPS keys are already committed to `secrets/secrets.yaml`
 (commit `255ea1b`); nothing below creates or edits those secrets.
 
-### 1. Create the host and operating system
+### 1. Create the host, attach the block volume, and prepare the OS
 
-- Provision **OVH VPS-3 2027** (6 vCPU / 12 GB RAM) with a **Debian 13 minimal**
-  image on the 100 GB disk and the 200 GB disk attached; if OVH does not offer
-  Debian 13 minimal for the order flow, use **Debian 12 minimal** as the
-  fallback. Debian minimal is the recommended trampoline for `nixos-anywhere`
-  (small, current userland, kexec-supported). It is chosen over a custom OVH
-  image because it gives a predictable `/dev/vda` + `/dev/vdb` block layout
-  and no preinstalled server stack. (Wait for `/vps` to return the instance
-  and capture its IPv4/disk details before running this section.)
-- OVH may require a root password when ordering. Generate a strong temporary
-  password at provisioning time (e.g. `openssl rand -base64 24`), enter it in
-  the OVH order form, and **do not store or commit it**. If OVH accepts an SSH
-  public key for the instance, supply
-  `~/.ssh/id_mldsa44_ed25519_nixos_server_persistent.pub` instead; otherwise
-  log in once with the temporary password and add that public key to Debian
-  `/root/.ssh/authorized_keys` (remove the password login afterwards). The
-  temporary password ends when NixOS boots; this host's `root` has no SSH
-  password login.
+- Provision a **Vultr Toronto (`yto`) `vc2-2c-4gb`** instance: 2 vCPU,
+  4 GiB RAM, 80 GB local SSD for the OS and packages only. Use **Debian 13
+  minimal** if Vultr offers it, otherwise **Debian 12 minimal**, as the
+  `nixos-anywhere` trampoline (small, current userland, kexec-supported,
+  predictable virtio `/dev/vda` + `/dev/vdb` layout, no preinstalled server
+  stack).
+- For Vultr's SSH bootstrap/deploy-key field use the operator's standard
+  ed25519 key (`codebam@nixos-desktop (bootstrap)` is already in the shared
+  server user config). The ML-DSA key pinned in
+  `persistent-server/configuration/users.nix` remains authorized on the
+  final NixOS host; private keys never leave the operator machine and no
+  temporary root password needs to be stored or committed.
+- Create a **200 GB Vultr Block Storage volume** in `yto` (premium tier) and
+  attach it to the instance; it appears as `/dev/vdb`. This is the data
+  volume for `/srv`, separate from the 80 GB OS disk.
+- On a **brand-new, empty** volume only, format it **once outside disko**
+  from the Debian trampoline:
+
+  ```sh
+  mkfs.ext4 -L data /dev/vdb
+  ```
+
+  This destroys anything currently on `/dev/vdb`; confirm the device and
+  size first. Skip this step when attaching an already-formatted volume (for
+  example after an OS reinstall or on a replacement VM) — it already carries
+  the `data` label and must not be wiped.
 - Confirm the disks before installing:
 
   ```sh
-  ssh -i ~/.ssh/id_mldsa44_ed25519_nixos_server_persistent root@<OVH_IPV4> \
-    'lsblk -o NAME,SIZE,MODEL,TYPE'
+  ssh -i <vultr_bootstrap_key> root@<VULTR_IPV4> \
+    'lsblk -o NAME,SIZE,MODEL,TYPE; blkid /dev/vdb || true'
   ```
 
-  Expect 100 GB and 200 GB disks. If device names differ from `/dev/vda` /
-  `/dev/vdb`, edit `persistent-server/configuration/disks.nix`, commit, and
-  build before continuing. `disko` will wipe both disks.
+  Expect an 80 GB local SSD (`/dev/vda`) and a 200 GB block volume
+  (`/dev/vdb`); on a formatted volume `blkid` shows `LABEL="data"`. If
+  device names differ from `/dev/vda` / `/dev/vdb`, edit
+  `persistent-server/configuration/disks.nix`, commit, and build before
+  continuing. `disko` will partition and wipe **only `/dev/vda`**; it never
+  touches `/dev/vdb`.
 
 ### 2. Give the persistent host its own stable SOPS age identity
 
@@ -177,28 +220,29 @@ is rebooted.
 ### 3. Install with nixos-anywhere
 
 Use the flake checkout on the operator machine (commit/stage new files so the
-git-based flake sees them; merge `wt/nixos-server-persistent` first):
+git-based flake sees them; merge the branch carrying this change first):
 
 ```sh
 nix run nixpkgs#nixos-anywhere -- \
   --flake /path/to/checkout#nixos-server-persistent \
   --extra-files "$extra" \
-  -i ~/.ssh/id_mldsa44_ed25519_nixos_server_persistent \
-  root@<OVH_IPV4>
+  -i <vultr_bootstrap_key> \
+  root@<VULTR_IPV4>
 ```
 
 Default phases are `kexec,disko,install,reboot`. `disko` creates GPT on the
-100 GB root disk (`bios_grub` + 512 MiB ESP labelled `ESP` + ext4
-`nixos` filling the rest) and GPT + ext4 labelled `data` on the 200 GB disk
-mounted at `/srv`. GRUB is installed for both SeaBIOS and UEFI from
-`disks.nix`'s `rootDisk`. Keep the temporary root password out of shell
-history/logs.
+80 GB root local SSD only (`bios_grub` + 512 MiB ESP labelled `ESP` + ext4
+`nixos` filling the rest). It **does not partition or format `/dev/vdb`**:
+the 200 GB block volume keeps its one-time externally created ext4
+`data` filesystem and `boot.nix` mounts it at `/srv` by label. GRUB is
+installed for both SeaBIOS and UEFI from `disks.nix`'s `rootDisk`. Keep any
+bootstrap material out of shell history/logs.
 
 After reboot verify (public key-only SSH while `openFirewall` is true):
 
 ```sh
-ssh -i ~/.ssh/id_mldsa44_ed25519_nixos_server_persistent codebam@<OVH_IPV4> \
-  'hostname; findmnt / /boot /srv; systemctl status sops-install-secrets tailscale-join couchdb couchdb-livesync-bootstrap --no-pager'
+ssh codebam@<VULTR_IPV4> \
+  'hostname; findmnt / /boot /srv; blkid -L data; readlink ~/Documents/git ~/.hermes/kanban/workspaces; ls -ld /srv/git /srv/hermes/workspaces; systemctl status sops-install-secrets tailscale-join couchdb couchdb-livesync-bootstrap --no-pager'
 ssh codebam@nixos-server-persistent 'hostname; tailscale status'
 ```
 
@@ -206,6 +250,22 @@ ssh codebam@nixos-server-persistent 'hostname; tailscale status'
 Once tailnet SSH is verified, close public 22 by removing/overriding
 `services.openssh.openFirewall = true` in
 `persistent-server/configuration/default.nix`, committing, and rebuilding.
+
+### Reinstall, fresh VM, and detach/reattach
+
+The 200 GB block volume is independent of the 80 GB OS disk:
+
+- **Detach/reattach:** stop writers on `/srv` (CouchDB and the backup timer),
+  unmount `/srv`, detach the volume in Vultr, and reattach it to an instance
+  in `yto`. It reappears as `/dev/vdb`; `boot.nix` mounts it by
+  `/dev/disk/by-label/data` at `/srv`.
+- **Reinstall on the same instance:** rerun `nixos-anywhere`; disko wipes
+  and rebuilds only `/dev/vda`. The existing `/dev/vdb` is untouched; do
+  **not** run `mkfs.ext4` again.
+- **Fresh replacement VM:** create a new `vc2-2c-4gb` in `yto`, attach the
+  existing 200 GB volume, verify `blkid /dev/vdb` reports `LABEL="data"`,
+  then run `nixos-anywhere` against the new IP. Do not format the attached
+  volume.
 
 ## Own CouchDB + Self-hosted LiveSync
 
@@ -226,9 +286,9 @@ desktop behavior change) provides on this host:
 
 Persistent-host override in `persistent-server/configuration/couchdb.nix`:
 CouchDB database/view/log/config paths live under `/srv/couchdb` on the
-200 GB disk instead of the root disk. The desktop instance keeps its
-`/var/lib/couchdb` path and its tunnel; this is a new, initially empty
-database, not a change to the desktop instance.
+200 GB block volume instead of the 80 GB root disk. The desktop instance
+keeps its `/var/lib/couchdb` path and its tunnel; this is a new, initially
+empty database, not a change to the desktop instance.
 
 SOPS secrets used: `couchdb-admin-password`, `livesync-password` (already in
 `secrets/secrets.yaml`). They are mounted on the persistent host by
@@ -385,11 +445,45 @@ secret. A later deliberate migration (if desired) must flip the role, move
 Telegram tokens/cron/tunnel configuration, and rebuild both hosts — not done
 here.
 
-## What remains blocked until OVH provisioning
+### Hermes limits for the 4 GiB Vultr host
 
-- OVH VPS-3 2027 is ordered (CA API `https://api.ca.ovhcloud.com/1.0`
-  validated) but still processing; `/vps` returns `[]`, so there is no IP or
-  disk image yet. No host switch/install has been attempted.
+`home/hermes.nix` distinguishes `nixos-server-persistent` from the larger
+ephemeral `nixos-server`:
+
+| setting | persistent (4 GiB) | ephemeral `nixos-server` | desktop |
+| --- | --- | --- | --- |
+| `TERMINAL_LOCAL_MEMORY_MAX_MB` (`hermesEnv` + gateway `90-nix.conf`) | `1024` | `4096` | `2048` |
+| `CARGO_BUILD_JOBS` (`hermesEnv` + gateway `90-nix.conf`) | `1` | `12` | `2` |
+| Bubblewrap plugin `memory_mb` | `1024` | `4096` | `4096` |
+| `kanban.max_in_progress` | `2` | `24` | `18` |
+| `kanban.max_in_progress_per_profile` | `1` | `12` | `4` |
+| `hermes-gateway.service` `MemoryMax` | `3G` | `48G` | `48G` |
+
+The 2 workers × 1 GiB command cap, 3G gateway cgroup cap, and shared 50%
+zram swap keep the durable host responsive on 4 GiB RAM. Nix build
+concurrency on the persistent host is `max-jobs = 1`, `cores = 2`, with
+`min-free = 4 GiB` / `max-free = 8 GiB` GC bounds on the 80 GiB root disk.
+The ephemeral server and desktop keep their existing large-host values.
+
+### Data-volume paths on `/srv`
+
+- `/srv/git` — git repositories (`Viewport`, `hermes-skills`, ...);
+  `~/Documents/git` is symlinked here by Home Manager activation, so
+  `~/Documents/git/Viewport`, `CARGO_TARGET_DIR`, merge-train, kanban
+  bootstrap, and skills paths resolve onto the block volume.
+- `/srv/hermes/workspaces` — Hermes Kanban worker workspaces;
+  `~/.hermes/kanban/workspaces` is symlinked here.
+- `/srv/couchdb` — CouchDB state (owned by the CouchDB service).
+- `/srv/backups/obsidian-couchdb` — local R2 backup staging (root-owned).
+
+The directories owned by `codebam` are created at boot by
+`persistent-server/configuration/data-layout.nix`.
+
+## What remains before Vultr provisioning
+
+- OVH was cancelled; the Vultr Toronto `vc2-2c-4gb` instance and its separate
+  200 GB premium block volume are not created yet (no Vultr API contact was
+  made by this change). No host switch/install has been attempted.
 - The persistent host's age key is not generated/enrolled in `.sops.yaml`
   (manager step above) and `secrets/viewport-deploy-key.yaml` has not been
   re-wrapped for it; re-run `sops updatekeys` on `secrets/secrets.yaml` (which
@@ -401,10 +495,15 @@ here.
   `auto`, lifecycle 7 days, and both exact SOPS keys are in
   `secrets/secrets.yaml` at commit `255ea1b`. This branch predates that commit;
   after merging master the backup units enable automatically on rebuild.
-- `/dev/vda`/`/dev/vdb` must be confirmed on the provisioned OVH box; adjust
-  `persistent-server/configuration/disks.nix` if OVH names them differently.
-- Debian 13 minimal is the preferred trampoline; use Debian 12 minimal if OVH
-  does not offer 13 minimal when the order is delivered.
+- `/dev/vda` (80 GB local SSD) and `/dev/vdb` (200 GB block volume) must be
+  confirmed on the provisioned Vultr box; adjust
+  `persistent-server/configuration/disks.nix` if Vultr names them differently.
+- On a fresh empty data volume run `mkfs.ext4 -L data /dev/vdb` once outside
+  disko before first boot; on reattach/reinstall/fresh-VM flows attach the
+  already-formatted volume and do not format it. disko only partitions
+  `/dev/vda`.
+- Debian 13 minimal is the preferred trampoline; use Debian 12 minimal if
+  Vultr does not offer 13 minimal for the `vc2-2c-4gb` plan.
 - `obsidian.codebam.ca` cutover, CouchDB replication, and tunnel/DNS changes
   are intentionally deferred; the desktop CouchDB/tunnel are untouched.
 - After merge, rebuild/lint `nixos-desktop` (shared module import path moved

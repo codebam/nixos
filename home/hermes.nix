@@ -9,6 +9,7 @@
 
 let
   isDesktop = osConfig.networking.hostName == "nixos-desktop";
+  isPersistentServer = osConfig.networking.hostName == "nixos-server-persistent";
   isServer = builtins.elem osConfig.networking.hostName [
     "nixos-server"
     "nixos-server-persistent"
@@ -17,6 +18,43 @@ let
   # See `kanban.max_in_progress`: the lowest of the memory, provider and
   # cargo-lock ceilings on one ephemeral compute host.
   computeHostWorkerCeiling = 24;
+  # Host-specific Hermes memory/concurrency sizing. The persistent host is a
+  # Vultr vc2-2c-4gb (2 vCPU / 4 GiB RAM / 80 GiB root + 200 GB /srv block
+  # volume): cap each worker command at 1 GiB and run at most 2 workers
+  # (1 per profile) with a single cargo job, leaving ~1 GiB for the kernel/OS
+  # plus the 50% zram swap while the gateway cgroup is capped at 3G. The
+  # ephemeral nixos-server (32 vCPU / 128 GiB CCX53) and desktop keep their
+  # existing large-host values unchanged.
+  terminalLocalMemoryMaxMb =
+    if isPersistentServer then
+      "1024"
+    else if isServer then
+      "4096"
+    else
+      "2048";
+  cargoBuildJobs =
+    if isPersistentServer then
+      "1"
+    else if isServer then
+      "12"
+    else
+      "2";
+  bubblewrapMemoryMb = if isPersistentServer then 1024 else 4096;
+  kanbanMaxInProgress =
+    if isPersistentServer then
+      2
+    else if isServer then
+      computeHostWorkerCeiling
+    else
+      18;
+  kanbanMaxInProgressPerProfile =
+    if isPersistentServer then
+      1
+    else if isServer then
+      12
+    else
+      4;
+  gatewayMemoryMax = if isPersistentServer then "3G" else "48G";
   # Official Hermes plugins pinned declaratively for features not bundled in
   # core. The `google` provider plugin is intentionally NOT symlinked here:
   # Hermes manages/updates its own writable copy under `~/.hermes/plugins/google`
@@ -555,8 +593,8 @@ let
     # Standalone Python from Hermes PM compiles OpenSSL with a non-NixOS
     # OPENSSLDIR; point it at NixOS's system CA bundle so TLS works everywhere.
     SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
-    TERMINAL_LOCAL_MEMORY_MAX_MB = if isServer then "4096" else "2048";
-    CARGO_BUILD_JOBS = if isServer then "12" else "2";
+    TERMINAL_LOCAL_MEMORY_MAX_MB = terminalLocalMemoryMaxMb;
+    CARGO_BUILD_JOBS = cargoBuildJobs;
   }
   // lib.optionalAttrs (osConfig.services.hermes.role == "messaging") {
     # Telegram long polling on the messaging host ONLY (role-gated; see
@@ -1019,24 +1057,33 @@ in
       # unable to resolve DNS, probe TLS or hit any HTTP endpoint.
       plugins.entries.bubblewrap.settings = {
         profile = "network";
-        memory_mb = 4096;
+        # Persistent Vultr host is 4 GiB total; 1 GiB sandbox cap there,
+        # 4096 MB on the ephemeral compute host/desktop.
+        memory_mb = bubblewrapMemoryMb;
         cpu_seconds = 600;
         max_procs = 256;
       };
       # Kanban dispatcher concurrency: host-wide cap on running workers
-      # (24 server / 18 desktop; scopes capped per-host via
-      # TERMINAL_LOCAL_MEMORY_MAX_MB above: server 4096, desktop 2048;
-      # CARGO_BUILD_JOBS caps per-worker cargo: server 12, desktop 2).
-      # Server sizing is for the ephemeral CCX53 (32 vCPU / 128 GiB):
+      # (24 ephemeral server / 2 persistent server / 18 desktop; scopes
+      # capped per-host via TERMINAL_LOCAL_MEMORY_MAX_MB above: ephemeral
+      # server 4096, persistent server 1024, desktop 2048; CARGO_BUILD_JOBS
+      # caps per-worker cargo: ephemeral server 12, persistent server 1,
+      # desktop 2).
+      # Ephemeral server sizing is for the CCX53 (32 vCPU / 128 GiB):
       # 24 workers × 4 GiB peak = 96 GiB, leaving ~30 GiB for the
       # gateway/OS; desktop keeps 18 workers under its 2048MiB ceiling.
+      # Persistent Vultr vc2-2c-4gb sizing is 2 vCPU / 4 GiB RAM: 2 workers
+      # × 1 GiB command cap = 2 GiB, with a 3G gateway cgroup and 50% zram
+      # swap leaving ~1 GiB for the kernel/OS. Both caps are far below the
+      # 24-worker ceiling because the persistent host is also the durable
+      # CouchDB/home-server box and must stay responsive under pressure.
       # Raised from 8 alongside the narrower worker test scope
       # (workerPolicy). The explicit per-scope ceiling (4096MiB is the
-      # resolver safe-bound maximum) exists because concurrent workers
-      # could otherwise demand multiples of host RAM — the 2026-12-11 OOM
-      # (worker peak 4GiB + 5.3GiB swap, load 16.99, global OOM killing
-      # rustc) that took the gateway down with it. The per-tick
-      # memory-pressure guard still throttles under pressure.
+      # resolver safe-bound maximum; 1024MiB on the persistent host) exists
+      # because concurrent workers could otherwise demand multiples of host
+      # RAM — the 2026-12-11 OOM (worker peak 4GiB + 5.3GiB swap, load
+      # 16.99, global OOM killing rustc) that took the gateway down with it.
+      # The per-tick memory-pressure guard still throttles under pressure.
       # Concurrency ceiling for the ephemeral compute host, stated once so the
       # number is derived rather than copied around. Three ceilings apply:
       #   - memory: 64 GiB / 4 GiB per-command cap (TERMINAL_LOCAL_MEMORY_MAX_MB)
@@ -1048,11 +1095,11 @@ in
       #     past ~24 the extra workers mostly queue behind one rustc.
       # 24 is the lowest of those. Raising it means a bigger box first.
       kanban = {
-        max_in_progress = if isServer then computeHostWorkerCeiling else 18;
+        max_in_progress = kanbanMaxInProgress;
         # Cap concurrent workers per specialist profile so parallel `fixer`
         # cards do not pile onto the shared CARGO_TARGET_DIR lock or GPU at
         # once while read-only roles can still make progress.
-        max_in_progress_per_profile = if isServer then 12 else 4;
+        max_in_progress_per_profile = kanbanMaxInProgressPerProfile;
         # Pinned true: the dispatcher gate is read once at boot, so a transient
         # false would leave the embedded dispatcher dormant for the whole
         # process lifetime. Pause work by scheduling ready tasks instead.
@@ -1148,8 +1195,8 @@ in
       [Service]
       WorkingDirectory=${config.home.homeDirectory}
       Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
-      Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${if isServer then "4096" else "2048"}
-      Environment=CARGO_BUILD_JOBS=${if isServer then "12" else "2"}
+      Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${terminalLocalMemoryMaxMb}
+      Environment=CARGO_BUILD_JOBS=${cargoBuildJobs}
       # Shared cargo target dir across all worktrees: one dep cache instead
       # of a copy per worktree (which filled the server disk on 2026-12-13).
       # Cargo serializes concurrent builds on $CARGO_TARGET_DIR/.cargo-lock:
@@ -1165,11 +1212,13 @@ in
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${gatewayPath}
-      # 14G was Netcup sizing. The compute host is a 64 GiB ccx43 and the
-      # gateway must not be the thing the OOM killer picks while worker scopes
-      # and nix builds compete: cap the service cgroup at 48G, leaving the
-      # kernel, the store and the workers' own scopes 16 GiB of headroom.
-      MemoryMax=48G
+      # Persistent Vultr vc2-2c-4gb has 4 GiB RAM: cap the gateway cgroup at
+      # 3G so ~1 GiB stays for the kernel/OS and zram (50%) can absorb
+      # worker spill instead of the OOM killer taking the gateway. On the
+      # ephemeral CCX53 / desktop the gateway must not be the thing the OOM
+      # killer picks while worker scopes and nix builds compete, so keep 48G
+      # leaving the kernel, the store and the workers' own scopes headroom.
+      MemoryMax=${gatewayMemoryMax}
       TasksMax=32768
       TimeoutStopSec=90s
       UMask=0077
@@ -1803,6 +1852,39 @@ in
               fi
             done
           fi
+        ''
+      );
+
+      # Persistent Vultr host keeps durable git checkouts and Hermes Kanban
+      # workspaces on the separate 200 GB block volume at /srv, not on the
+      # 80 GB OS root, so an OS reinstall or fresh VM that re-attaches the
+      # volume keeps them. persistent-server/configuration/data-layout.nix
+      # creates /srv/git and /srv/hermes/workspaces owned by codebam at boot;
+      # these user-level symlinks make the canonical Hermes paths
+      # (~/Documents/git/Viewport, CARGO_TARGET_DIR, merge-train, kanban
+      # bootstrap, ~/.hermes/kanban/workspaces) resolve onto that volume.
+      hermesPersistentDataPaths = lib.mkIf isPersistentServer (
+        lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
+          [ -d /srv/git ] || {
+            echo "hermes-persistent-data-paths: /srv/git missing (is the data volume mounted at /srv?)" >&2
+            exit 1
+          }
+          [ -d /srv/hermes/workspaces ] || {
+            echo "hermes-persistent-data-paths: /srv/hermes/workspaces missing (is the data volume mounted at /srv?)" >&2
+            exit 1
+          }
+          run ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/Documents"
+          run ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/.hermes/kanban"
+          if [ -e "$HOME/Documents/git" ] && [ ! -L "$HOME/Documents/git" ]; then
+            echo "hermes-persistent-data-paths: $HOME/Documents/git is a real file/directory; move it into /srv/git first" >&2
+            exit 1
+          fi
+          run ${pkgs.coreutils}/bin/ln -sfn /srv/git "$HOME/Documents/git"
+          if [ -e "$HOME/.hermes/kanban/workspaces" ] && [ ! -L "$HOME/.hermes/kanban/workspaces" ]; then
+            echo "hermes-persistent-data-paths: $HOME/.hermes/kanban/workspaces is a real file/directory; move it into /srv/hermes/workspaces first" >&2
+            exit 1
+          fi
+          run ${pkgs.coreutils}/bin/ln -sfn /srv/hermes/workspaces "$HOME/.hermes/kanban/workspaces"
         ''
       );
     };

@@ -3,12 +3,19 @@
   ...
 }:
 let
-  inherit (config.nixosServerPersistent) rootDisk dataDisk;
+  inherit (config.nixosServerPersistent) rootDisk;
 in
 {
-  # Install-time disk layout for nixos-anywhere (run on the OVH Debian 13
-  # minimal disk). disko only partitions and mounts during install; the
-  # installed system's boot.nix mounts the labelled filesystems above.
+  # Install-time disk layout for nixos-anywhere (run on the Vultr Debian
+  # trampoline). disko only partitions and mounts the 80 GB local SSD during
+  # install; the installed system's boot.nix mounts the labelled filesystems
+  # above.
+  #
+  # The separate 200 GB Vultr Block Storage volume (/dev/vdb, mounted at /srv)
+  # is intentionally absent here. It is formatted once externally with
+  # `mkfs.ext4 -L data /dev/vdb`, and leaving it out of disko guarantees an
+  # install, reinstall, or fresh-VM flow can never partition or wipe it; it
+  # detaches/re-attaches cleanly and boot.nix finds it by label `data`.
   disko.enableConfig = false;
 
   disko.devices.disk = {
@@ -56,24 +63,5 @@ in
       };
     };
 
-    data = {
-      device = dataDisk;
-      type = "disk";
-      content = {
-        type = "gpt";
-        partitions.data = {
-          size = "100%";
-          content = {
-            type = "filesystem";
-            format = "ext4";
-            extraArgs = [
-              "-L"
-              "data"
-            ];
-            mountpoint = "/srv";
-          };
-        };
-      };
-    };
   };
 }

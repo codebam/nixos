@@ -22,7 +22,7 @@ let
   );
 in
 {
-  # Persistent OVH server secrets. Same sops-nix conventions as the ephemeral
+  # Persistent Vultr server secrets. Same sops-nix conventions as the ephemeral
   # nixos-server (server/configuration/sops.nix), but this host is long-lived:
   # give it its own stable age identity, enrolled in .sops.yaml before first
   # boot (docs/nixos-server-persistent.md). The identity is injected at
