@@ -40,7 +40,12 @@
     in
     {
       # nix run / build / profile install ...?dir=pkgs#<name>
-      packages = forAllSystems (pkgs: import ./default.nix { inherit pkgs; });
+      packages = forAllSystems (
+        pkgs:
+        nixpkgs.lib.filterAttrs (
+          _: drv: nixpkgs.lib.isDerivation drv && nixpkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform drv
+        ) (import ./default.nix { inherit pkgs; })
+      );
 
       # For a NixOS config that wants these as `pkgs.<name>`:
       #   nixpkgs.overlays = [ inputs.packages.overlays.default ];

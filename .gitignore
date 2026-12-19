@@ -9,3 +9,6 @@ result-*
 .zvec-grep/
 .playwright-mcp/
 **/__pycache__/
+*.hm-backup
+AGENTS.local.md
+.qwen/

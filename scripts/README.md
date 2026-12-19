@@ -12,15 +12,16 @@ it follows whatever the GPU is scanning out; the encode is VAAPI.
 
     ./scripts/stream-display.sh [--output DP-1] [--file out.mkv] \
         [--codec h264|hevc|av1] [--pass-entry NAME | --key-file PATH] \
-        [--fps N] [--bitrate 6M] [--size WxH]
+        [--fps N] [--bitrate 6M] [--size WxH] [--kms-device PATH]
 
 Defaults and requirements:
 
 - Desktop only: needs a DRM/KMS device and a VAAPI render node (default
   /dev/dri/renderD128).
 - Re-execs itself with run0 because kmsgrab needs CAP_SYS_ADMIN. The stream key
-  from `pass show youtube-hls` (or --key-file) is written to a 0600 temp file
-  and unlinked by the privileged half; it never enters argv or the environment.
+  from `pass show youtube-hls` is written to a 0600 temp file and unlinked by
+  the privileged half (an explicit `--key-file` is passed by absolute path and
+  left untouched); it never enters argv or the environment.
 - Nix with flakes is required: the script runs ffmpeg-full, drm_info, jq and gcc
   from nixpkgs on demand.
 - h264 is the only codec observed to play back on YouTube; AV1 ingests but never

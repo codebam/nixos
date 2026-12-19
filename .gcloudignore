@@ -12,3 +12,6 @@ cache/
 result
 result-*
 *.hm-backup
+secrets/
+**/__pycache__/
+*.pyc

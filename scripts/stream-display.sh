@@ -14,7 +14,7 @@
 #
 # Usage: ./stream-display.sh [--output DP-1|DP-3|...] [--file OUT.mkv]
 #                            [--codec h264|hevc|av1] [--pass-entry NAME | --key-file PATH]
-#                            [--fps N] [--bitrate 6M] [--size WxH]
+#                            [--fps N] [--bitrate 6M] [--size WxH] [--kms-device PATH]
 #
 # --output picks one monitor by connector name; without it, capture follows whichever
 # plane kmsgrab finds first. --file records to a local Matroska file instead of
@@ -52,7 +52,7 @@ while [ $# -gt 0 ]; do
 	--bitrate) BITRATE="$2"; shift 2 ;;
 	--size) SIZE="$2"; shift 2 ;;
 	--kms-device) KMS_DEVICE="$2"; shift 2 ;;
-	-h | --help) sed -n '2,25p' "$0"; exit 0 ;;
+	-h | --help) sed -n '2,27p' "$0"; exit 0 ;;
 	*) echo "unknown arg: $1" >&2; exit 2 ;;
 	esac
 done
@@ -78,6 +78,7 @@ if [ "${STREAM_DISPLAY_PRIVILEGED:-}" != 1 ]; then
 	# run0 does not carry the working directory across, so a relative path would land
 	# somewhere else entirely once we are root.
 	[ -n "$OUTFILE" ] && OUTFILE="$(realpath -m "$OUTFILE")"
+	[ -n "$KEY_FILE" ] && KEY_FILE="$(realpath -m "$KEY_FILE")"
 
 	# Recording to a file needs no stream key, so do not touch the password store.
 	if [ -n "$OUTFILE" ]; then

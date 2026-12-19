@@ -35,8 +35,9 @@ stdenvNoCC.mkDerivation {
     # The control socket trusts only the binary the session runs, so the
     # launcher names the live system path, not a different store build. grim
     # is an ordinary client and is pinned to this closure.
-    printf '#!%s\nexport MCP_VIEWPORT_BIN=%s\nexport MCP_VIEWPORT_GRIM=%s\nexec %s %s "$@"\n' \
+    printf '#!%s\nexport PATH="%s:$PATH"\nexport MCP_VIEWPORT_BIN=%s\nexport MCP_VIEWPORT_GRIM=%s\nexec %s %s "$@"\n' \
       ${lib.getExe bash} \
+      ${lib.escapeShellArg "${bash}/bin"} \
       ${lib.escapeShellArg "/run/current-system/sw/bin/viewport"} \
       ${lib.escapeShellArg (lib.getExe grim)} \
       ${lib.getExe nodejs} \

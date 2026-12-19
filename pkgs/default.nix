@@ -22,7 +22,7 @@ rec {
   agent-overview = pkgs.callPackage ./agent-overview.nix { };
 
   # Vendor ships a prebuilt Wails + WebKitGTK tarball, no nixpkgs package.
-  # Not installed right now; the CLI is.
+  # Neither the desktop app nor the ssg CLI is currently installed on hosts.
   sigmashake-desktop = pkgs.callPackage ./sigmashake-desktop.nix { };
 
   # Named by both the system gnupg.agent and codebam's home-manager one.

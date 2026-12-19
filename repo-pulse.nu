@@ -3,6 +3,7 @@
 # Run from the flake root so `git ls-files` and `flake.lock` resolve: `nu repo-pulse.nu`.
 
 def bar [n, mx, w] {
+  if $mx <= 0 { return '' }
   let raw = (($n / $mx) * $w | math round | into int)
   let k = (if $raw < 1 { 1 } else { $raw })
   0..<$k | each { '█' } | str join
@@ -10,7 +11,7 @@ def bar [n, mx, w] {
 def tick [n, mx] {
   let chars = ('▁▂▃▄▅▆▇█' | split chars)
   let last = (($chars | length) - 1)
-  let idx = (($n / $mx) * $last | math round | into int)
+  let idx = (if $mx <= 0 { 0 } else { ($n / $mx) * $last | math round | into int })
   $chars | get $idx
 }
 
