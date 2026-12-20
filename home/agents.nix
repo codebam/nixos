@@ -1653,34 +1653,41 @@ in
       Install.WantedBy = [ "default.target" ];
     };
 
-    xerj-autoindex-notes = lib.mkIf isDesktop {
-      Unit = {
-        Description = "XERJ autoindex watcher for the Obsidian vault";
-        After = [ "xerj.service" ];
-        Wants = [ "xerj.service" ];
-        StartLimitIntervalSec = 0;
-      };
-      Service = {
-        Type = "simple";
-        ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.home.homeDirectory}/Documents/notes ${config.home.homeDirectory}/.local/share/xerj/autoindex/notes";
-        ExecStart = lib.concatStringsSep " " [
-          (lib.getExe pkgs.xerj)
-          "autoindex"
-          "${config.home.homeDirectory}/Documents/notes"
-          "--prefix"
-          "notes"
-          "--watch"
-          "--no-graph"
-          "--state-dir"
-          "${config.home.homeDirectory}/.local/share/xerj/autoindex/notes"
-        ];
-        Restart = "always";
-        RestartSec = 5;
-        StandardOutput = "journal";
-        StandardError = "journal";
-      };
-      Install.WantedBy = [ "default.target" ];
-    };
+    # Desktop and the persistent nixos-server: the server's
+    # obsidian-vault-sync.service mirrors ~/Documents/notes, so its XERJ
+    # daemon should index the vault too. Excluded from nixos-server-ephemeral,
+    # which does not run the vault sync.
+    xerj-autoindex-notes =
+      lib.mkIf
+        (osConfig.networking.hostName == "nixos-desktop" || osConfig.networking.hostName == "nixos-server")
+        {
+          Unit = {
+            Description = "XERJ autoindex watcher for the Obsidian vault";
+            After = [ "xerj.service" ];
+            Wants = [ "xerj.service" ];
+            StartLimitIntervalSec = 0;
+          };
+          Service = {
+            Type = "simple";
+            ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.home.homeDirectory}/Documents/notes ${config.home.homeDirectory}/.local/share/xerj/autoindex/notes";
+            ExecStart = lib.concatStringsSep " " [
+              (lib.getExe pkgs.xerj)
+              "autoindex"
+              "${config.home.homeDirectory}/Documents/notes"
+              "--prefix"
+              "notes"
+              "--watch"
+              "--no-graph"
+              "--state-dir"
+              "${config.home.homeDirectory}/.local/share/xerj/autoindex/notes"
+            ];
+            Restart = "always";
+            RestartSec = 5;
+            StandardOutput = "journal";
+            StandardError = "journal";
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
   };
 }
 // lib.optionalAttrs (isDesktop || isServer) {

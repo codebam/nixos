@@ -32,14 +32,6 @@ in
           user = "navidrome";
           group = "navidrome";
         }
-        # CouchDB database files and its runtime-writable local.ini live
-        # here (rollback copy; live service moved to persistent nixos-server via modules/services/obsidian-livesync.nix); root is wiped
-        # at boot on this host.
-        {
-          directory = "/var/lib/couchdb";
-          user = "couchdb";
-          group = "couchdb";
-        }
         "/var/lib/private/prowlarr"
         # llama-cpp runs as the static llama-cpp user; LLAMA_CACHE holds the
         # downloaded ~34 GiB GGUF weights under /var/cache/llama-server.
