@@ -47,7 +47,7 @@
     # branch). Pin the Nix-built package to that stable release; bump the tag
     # deliberately when moving the fleet to a newer stable release.
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent/v1.0.7";
+      url = "github:NousResearch/hermes-agent/v1.0.8";
       # Keep nixpkgs separate (upstream patches patchelf 0.19.2; root has 0.15.2).
       inputs = {
         flake-parts.follows = "stylix/flake-parts";
