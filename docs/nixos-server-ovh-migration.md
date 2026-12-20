@@ -1,0 +1,228 @@
+# `nixos-server` migration: Hetzner Cloud cx53 -> OVH VPS (plan, 2026-12-20)
+
+Move the persistent `nixos-server` (Hermes gateway + Telegram, CouchDB /
+Obsidian LiveSync, `obsidian-vault-sync`, archiver intake cron, Cloudflare
+Tunnel, Restic + R2 backups) from its current Hetzner Cloud `cx53` to the
+new OVH VPS (`vps-91d8ac77.vps.ovh.ca`, Ubuntu 26.04), installed with
+`nixos-anywhere` from the same `.#nixos-server` flake host — the same playbook
+as the Vultr -> Hetzner cx33 migration (2026-12-19), with the lessons from
+that move baked in. **This document is the plan; no step here has run yet.**
+
+## Current state (source, verified 2026-12-20)
+
+- Hetzner Cloud `cx53`, server id `181652087`, `fsn1`: 16 vCPU / 32 GiB RAM /
+  320 GB single local disk `/dev/sda` (300 GiB usable root, ~85 GiB used).
+  No separate block volume any more — all data lives on the root disk under
+  `/srv` (layout: `persistent-server/configuration/{disko,boot,data-layout}.nix`).
+- Tailscale `100.72.128.18` (`nixos-server.tail7d7a2.ts.net`), public IPv4
+  `167.233.239.24`. Desktop + USB images pin that IP in
+  `desktop/configuration/networking.nix:61` and
+  `usb/configuration/networking.nix:12` — both must be updated at cutover.
+- Services live: `couchdb` (`obsidiannotes`, **951 docs** at plan time),
+  `obsidian-vault-sync`, `cloudflared-tunnel-hermes-telegram-server`
+  (tunnel `hermes-telegram-server`, id
+  `94f313ae-dda9-4ed8-bac3-708efdc20d50`: `obsidian.codebam.ca` ->
+  loopback nginx -> CouchDB, `hermes.codebam.ca` -> webapp :9119),
+  `nginx`, `tailscaled`, user `hermes-gateway` (`MemoryMax=24G`, Telegram
+  `connected`, sole bot poller), archiver cron `e265cf1557c9`
+  (`obsidian-intake`, every 15m).
+- Data volumes to move: `/srv/git` ~31 GiB, `~/.hermes` ~3.6 GiB
+  (state/kanban/projects DBs, profiles, memories, sessions),
+  `/srv/couchdb` + `/srv/obsidian/livesync-db` + `~/Documents/notes`
+  (small), `/srv/hermes/workspaces` (empty).
+- Backups: nightly CouchDB dump to R2 `obsidian-livesync-backups`
+  (prefix `nixos-server/obsidiannotes/`), and Restic to R2 bucket
+  `nixos-server-backups` daily 03:15 (`/srv/git`, `/srv/hermes`,
+  `/srv/backups/obsidian-couchdb`, plus online SQLite `.backup` snapshots of
+  Hermes state/kanban/cron/profile DBs).
+- SOPS age identity: the existing host key
+  (`~/.config/sops/age/nixos-server-persistent.txt`, enrolled in `.sops.yaml`)
+  is reused on the OVH install via `--extra-files`, exactly as on Hetzner —
+  no re-enrolment, no `sops updatekeys` needed.
+
+## Open questions / gates (resolve in Phase 0, before any install)
+
+1. **OVH specs unknown.** The install email gives no vCPU/RAM/disk size.
+   Hermes caps (`home/hermes.nix`: `gatewayMemoryMax=24G`,
+   `TERMINAL_LOCAL_MEMORY_MAX_MB=4096`, `CARGO_BUILD_JOBS=8`,
+   `kanban.max_in_progress=12`, per-profile `6`) and Nix settings
+   (`persistent-server/configuration/nix.nix`: `max-jobs=8`, `cores=2`,
+   GC `min-free=16G/max-free=32G`) are sized for 16 vCPU / 32 GiB and must be
+   re-derived from the OVH plan's actual CPU/RAM (same formulas as the
+   cx33->cx43->cx53 rescales in `docs/nixos-server-persistent.md`).
+2. **OVH host unreachable at plan time.** From the desktop: ICMP to
+   `192.99.152.134` gets no reply and TCP/22 times out (filtered or still
+   provisioning). Phase 0 must confirm reachability (OVH manager state,
+   firewall rules, KVM console if SSH stays dark) before planning the
+   install window.
+3. **Disk device name.** `nixosServerPersistent.rootDisk` defaults to
+   `/dev/sda` (Hetzner). OVH virtio VPSs usually also expose `/dev/sda`,
+   but this must be confirmed from `lsblk` on the live Ubuntu install —
+   disko wipes whatever it is pointed at.
+4. **No OVH API keys in sops yet** (checked: no `ovh-*` keys in
+   `secrets/secrets.yaml`). Key-based installs need none, but the fallback
+   "reinstall to Debian first" path (below) needs CA-region API keys
+   (`https://api.ca.ovhcloud.com/createToken/`, rights `GET /vps*`,
+   `POST|PUT /vps/*` only) stored via `sops set` — per
+   `references/ovh-vps-provisioning.md` in the nixos-flake-maintenance skill.
+5. **Ubuntu 26.04 kexec.** `nixos-anywhere` can kexec from a stock Ubuntu
+   userspace when kexec is permitted. If blocked, the fallback is a
+   destructive OVH reinstall to Debian 12/13 minimal first — explicit
+   go-ahead required for that step.
+
+Credential hygiene: the initial `ubuntu` password from the OVH email is a
+one-time bootstrap secret only. It must never be committed to the repo or
+copied into runbooks; after install, NixOS sshd is key-only
+(`openssh.openFirewall = false`, tailnet-only), so the password stops
+working entirely. Treat the emailed password as burned.
+
+## Phase 0 — Pre-flight (no downtime, source stays live)
+
+1. Wait for / confirm OVH reachability: `ping` + SSH to
+   `ubuntu@192.99.152.134` (password login, one time). From the Ubuntu
+   session record: `nproc`, `free -h`, `lsblk -o NAME,SIZE,FSTYPE,LABEL`,
+   `ip -br addr`, `sudo -n true` result, `/dev/disk/by-id/`.
+2. Inject the fleet public key (the ML-DSA-44+Ed25519 pubkey already
+   authorized for `codebam` in the flake's `users.nix`) into
+   `~ubuntu/.ssh/authorized_keys`, and confirm `sudo` works for it.
+   No new keypair needed: the installed NixOS `users.nix` already trusts it.
+3. Take fresh backups on the source and verify them in R2:
+   `systemctl start obsidian-couchdb-backup.service` (dump `doc_count`
+   must match live CouchDB), and `systemctl start restic-backups-nixos-server.service`
+   (`restic snapshots` shows a new complete snapshot).
+4. In a worktree (`wt/ovh-migration`, off `origin/master`):
+   - `persistent-server/configuration/disks.nix`: set `rootDisk` if OVH
+     is not `/dev/sda`; fix description/comments (cx53 -> OVH).
+   - `boot.nix` / `disko.nix` / `networking.nix` / `default.nix` comments:
+     cx53 -> OVH wording only; single-disk GPT layout (bios_grub + 512M
+     ESP + ext4 root) carries over unchanged.
+   - `home/hermes.nix` + `persistent-server/configuration/nix.nix`:
+     re-derive caps from real OVH CPU/RAM (see gate 1).
+   - `desktop/configuration/networking.nix` + `usb/configuration/networking.nix`:
+     replace `100.72.128.18` with the OVH node's new tailnet IP (known
+     only after first boot — do this edit at cutover, Phase 3).
+   - Gates: `nix build .#checks.x86_64-linux.lint` and
+     `nix build .#nixosConfigurations.nixos-server.config.system.build.toplevel`
+     must pass; commit + push branch, ff-merge to `master`, push.
+5. Pre-stage the sops extra-files dir (host age key, 0600) under
+   `~/.hermes/cache/scratch/na-extra-ovh/var/lib/sops-nix/key.txt` and
+   pre-flight every declared sops file with that key (`sops -d` must pass).
+
+## Phase 1 — Install OVH with nixos-anywhere (source still live)
+
+1. Run detached, exactly as for Hetzner (judge by unit exit + target
+   `/mnt/nix/var/nix/profiles/system` + Tailscale API device list, never a
+   bootloader line):
+   `systemd-run --user --unit=na-install-ovh` running `nix run nixpkgs#nixos-anywhere -- --flake .#nixos-server --extra-files <na-extra-ovh> --ssh-user ubuntu ... ubuntu@192.99.152.134`
+   (root via sudo on Ubuntu; if kexec is blocked, stop and take the
+   Debian-reinstall fallback from gate 5 — do not improvise).
+2. On first boot the OVH node joins Tailscale as **`nixos-server-1`**
+   (name collision with the live Hetzner node) with a new `100.x` address.
+   Reachable over the tailnet with the fleet key; public :22 stays closed.
+3. **Keep the new host dark until cutover** (it boots with Telegram and the
+   tunnel configured — both must not double-run):
+   - `systemctl --user stop hermes-gateway` on OVH (Telegram long-poll
+     conflict if Hetzner is polling the same bot).
+   - `run0 systemctl stop cloudflared-tunnel-hermes-telegram-server` on OVH
+     (a second connector would split tunnel traffic between hosts).
+   - `run0 systemctl stop obsidian-vault-sync` on OVH (empty CouchDB until
+     Phase 2 restore; do not let it fetch a fresh salt).
+   Leave `couchdb`, `nginx`, `tailscaled` running for verification.
+
+## Phase 2 — Data migration (bulk copy while source is live)
+
+1. Bulk rsync (source -> OVH over the tailnet), excluding nothing
+   stateful: `/srv/git/` (~31 GiB), `/srv/hermes/`, `/srv/obsidian/`
+   (LiveSync PouchDB), `~/Documents/notes/`, and `~/.hermes/`
+   (state/kanban/projects DBs, `profiles/`, `memories/`, `sessions/`,
+   cron job definitions). The OVH gateway stays stopped throughout, so
+   the copied `state.db` `runtime_epoch` is consistent with the process
+   that will open it — this is the fix for the "stale epoch" failure from
+   the cx33 migration, where `state.db` was restored under an
+   already-running gateway.
+2. CouchDB: carried by the `/srv/couchdb` rsync above (both hosts run the
+   same NixOS CouchDB build). Fallback if the copy is unusable: restore
+   the R2 dump with `_bulk_docs` (`new_edits: false`) and re-PUT
+   `_local/obsidian_livesync_sync_parameters` with the original PBKDF2
+   salt (`NZPDt6DMI8srVzjVbEAmXGcxwLVm0frv/TKKcB9fT1U=`, rev `0-4` lineage)
+   — `_local` docs never replicate, so the salt must be verified
+   explicitly either way. Never regenerate the E2EE passphrase.
+3. Verify on OVH (still dark): CouchDB `doc_count` matches source,
+   `_local/..._sync_parameters` salt matches source exactly,
+   `obsidian-vault-sync` (started briefly, then stopped again) mirrors the
+   full notes tree, `hermes -p archiver cron list` shows `obsidian-intake`
+   present but the OVH gateway remains stopped so it cannot fire.
+
+## Phase 3 — Cutover (short downtime window)
+
+Execute in this order; total outage target < 15 minutes:
+
+1. Source `nixos-server` (Hetzner): stop `hermes-gateway` (user),
+   `cloudflared-tunnel-hermes-telegram-server`, `obsidian-vault-sync`,
+   `couchdb` — Telegram, tunnel, intake cron and writes all quiesce.
+2. Final delta rsync of `/srv/couchdb`, `/srv/obsidian`, `/srv/git`,
+   `~/.hermes`, `~/Documents/notes` to OVH.
+3. OVH: start `couchdb` -> verify `doc_count` == final source count and
+   salt -> start `obsidian-vault-sync`, `nginx`,
+   `cloudflared-tunnel-hermes-telegram-server` -> start user
+   `hermes-gateway` (Telegram connects; it is now the only poller).
+4. Tailscale rename: delete the Hetzner device via the Tailscale API
+   (`DELETE /api/v2/device/<hetzner-id>`), then rename the OVH device
+   `nixos-server-1` -> `nixos-server` (`POST /api/v2/device/<ovh-id>/name`)
+   — the same sequence used for cx33. Update the pinned IP entries in
+   `desktop/configuration/networking.nix` and
+   `usb/configuration/networking.nix` to the OVH node's tailnet IP,
+   build + switch the desktop.
+5. External verification (all must pass before declaring cutover):
+   - `curl -o /dev/null -w '%{http_code}' https://obsidian.codebam.ca/` -> 401
+   - `curl -o /dev/null -w '%{http_code}' https://hermes.codebam.ca/` -> 302
+   - Tunnel `hermes-telegram-server` `healthy` with 4 connections (the
+     OVH connector, not Hetzner).
+   - `gateway_state.json` Telegram `connected`; send a Telegram test
+     message and get a reply.
+   - Phone/desktop Obsidian: create a probe note on the phone, confirm it
+     lands in the desktop vault (LiveSync round-trip through OVH CouchDB).
+   - Archiver: drop a probe capture in `Intake/`, run the server cron,
+     confirm it is curated into `Notes/` + `Intake/Processed/` and syncs
+     to the desktop; remove probe files afterwards.
+   - Backups: `systemctl start obsidian-couchdb-backup.service` and one
+     Restic run on OVH both succeed; new objects appear in R2.
+   - Desktop remote builder + `tailscale ping nixos-server` work over the
+     renamed node.
+
+## Phase 4 — Teardown & docs (after a soak)
+
+1. Soak: keep the Hetzner `cx53` (id `181652087`) powered but idle for
+   24-48h as rollback. Rollback = restart its gateway/tunnel/vault-sync
+   (Phase 3 step 1 in reverse) and rename its Tailscale device back;
+   OVH keeps the newer data, so prefer fixing OVH forward unless data
+   integrity is in doubt.
+2. On user confirmation, destroy Hetzner: `hcloud server delete 181652087`
+   (no attached volumes remain to clean up — the 200 GB volume was
+   already deleted in the cx53 de-volume step).
+3. Update `docs/nixos-server-persistent.md` header (OVH, specs, IPs,
+   tailnet address), the cx53 wording in `persistent-server/configuration/*`,
+   and this file with the as-built outcome. Keep `hcloud-token` in sops
+   (harmless, shared with the desktop wrapper) unless the user wants it
+   pruned.
+
+## Risks & lessons carried over
+
+- **Stale epoch:** never import `state.db` under a running gateway —
+  import while stopped, start once (Phase 2.1). Symptom if violated:
+  chat send/delete/archive all fail with `stale epoch`.
+- **Telegram double-poll:** exactly one gateway polls the bot token at any
+  time (Phase 1.3 / 3.1-3.3). Symptom: `Conflict: terminated by other
+  getUpdates request` on both hosts.
+- **Tunnel double-connector:** exactly one cloudflared connector holds
+  `hermes-telegram-server` (Phase 1.3 / 3.1).
+- **LiveSync `_local` salt:** CouchDB does not replicate
+  `_local/obsidian_livesync_sync_parameters`; the rsync carries it, but
+  verify the salt value explicitly post-restore — a fresh salt surfaces
+  on clients as `Decryption with HKDF failed` despite matching E2EE
+  passphrases.
+- **Tailscale name collision:** the OVH node boots as `nixos-server-1`;
+  rename only after deleting the Hetzner device (Phase 3.4).
+- **Self-restart guard:** `hermes-gateway` cannot be restarted from inside
+  the gateway process; use `systemctl --user reload hermes-gateway`
+  over SSH from the desktop.
