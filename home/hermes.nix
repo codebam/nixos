@@ -239,7 +239,7 @@ let
   '';
 
   delegationPolicy = ''
-    Delegation routes: `quick` (OpenRouter `deepseek/deepseek-v4.1-flash-1214`,
+    Delegation routes: `quick` (OpenRouter `meta/muse-ember-1.1`,
     falling back to NanoGPT DeepSeek V4 Flash Latest) is the default for subagents.
     `intelligent` (OpenRouter `openai/gpt-6.2-sol`), `frontier` (OpenRouter
     `google/gemini-4-neon`), and `local` (Qwen4 RCO IQ2s on nixos-desktop)
@@ -889,10 +889,10 @@ in
         base_url = "";
         # OpenRouter-first policy (2026-12-20): OpenCode Go is not renewing
         # (expires 2026-12-23) and Google AI Ultra expires 2026-12-27. Manager
-        # + specialists default to `deepseek/deepseek-v4.1-flash-1214` on
+        # + specialists default to `meta/muse-ember-1.1` on
         # OpenRouter (DeepSeek official endpoint at $0.15/$0.003/$0.60 via
         # provider order). Direct DeepSeek API remains for deepseek-search-fetch.
-        default = "deepseek/deepseek-v4.1-flash-1214";
+        default = "meta/muse-ember-1.1";
         provider = "openrouter";
       };
       fallback_providers = [
@@ -964,11 +964,11 @@ in
       auxiliary = {
         curator = {
           provider = "openrouter";
-          model = "deepseek/deepseek-v4.1-flash-1214";
+          model = "meta/muse-ember-1.1";
         };
         background_review = {
           provider = "openrouter";
-          model = "deepseek/deepseek-v4.1-flash-1214";
+          model = "meta/muse-ember-1.1";
         };
       };
       platform_toolsets = {
@@ -1056,9 +1056,9 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) via OpenRouter (`deepseek/deepseek-v4.1-flash-1214`), falling back to DeepSeek V4 Flash Latest on NanoGPT.";
+            description = "Fast everyday worker: Muse Ember 1.1 via OpenRouter (`meta/muse-ember-1.1`), falling back to DeepSeek V4 Flash Latest on NanoGPT.";
             provider = "openrouter";
-            model = "deepseek/deepseek-v4.1-flash-1214";
+            model = "meta/muse-ember-1.1";
             fallback_providers = [
               {
                 provider = "nano-gpt";
@@ -1366,7 +1366,7 @@ in
   );
 
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
-  # Every profile defaults to `deepseek/deepseek-v4.1-flash-1214` on OpenRouter
+  # Every profile defaults to `meta/muse-ember-1.1` on OpenRouter
   # (Ember-first until 2026-12-14) so turns execute tool calls directly
   # without narrative prose or premature stops.
   services.hermes.profiles = lib.mkIf hasHermes (
@@ -1407,11 +1407,11 @@ in
         auxiliary = {
           curator = {
             provider = "openrouter";
-            model = "deepseek/deepseek-v4.1-flash-1214";
+            model = "meta/muse-ember-1.1";
           };
           background_review = {
             provider = "openrouter";
-            model = "deepseek/deepseek-v4.1-flash-1214";
+            model = "meta/muse-ember-1.1";
           };
         };
         # Kanban workers are non-interactive: protected-instruction approval
@@ -1468,7 +1468,7 @@ in
       archiver = {
         enable = true;
         provider = "openrouter";
-        model = "deepseek/deepseek-v4.1-flash-1214";
+        model = "meta/muse-ember-1.1";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [
@@ -1541,7 +1541,7 @@ in
       scout = {
         enable = true;
         provider = "openrouter";
-        model = "deepseek/deepseek-v4.1-flash-1214";
+        model = "meta/muse-ember-1.1";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1592,7 +1592,7 @@ in
       steward = {
         enable = true;
         provider = "openrouter";
-        model = "deepseek/deepseek-v4.1-flash-1214";
+        model = "meta/muse-ember-1.1";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1707,12 +1707,12 @@ in
 
       watcher = {
         enable = true;
-        # Defaults to `deepseek/deepseek-v4.1-flash-1214` on OpenRouter; override
+        # Defaults to `meta/muse-ember-1.1` on OpenRouter; override
         # `provider`/`model` here if a specific vision or computer-use
         # workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
         provider = "openrouter";
-        model = "deepseek/deepseek-v4.1-flash-1214";
+        model = "meta/muse-ember-1.1";
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [
