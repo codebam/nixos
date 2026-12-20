@@ -26,7 +26,8 @@ Obsidian clients (desktop/mobile)
   the authoritative store and the nightly R2 backup target. The desktop
   CouchDB service, nginx vhost, and desktop tunnel ingress for
   `obsidian.codebam.ca` were removed on 2026-12-18 (commit `8d5d340`).
-  `/var/lib/couchdb` remains preserved on the desktop as a rollback copy.
+  The desktop `/var/lib/couchdb` rollback copy is no longer preserved by
+  NixOS and is wiped at boot.
 - There is **no Cloudflare Access** in front of the host: the Obsidian plugin
   cannot complete Access OAuth. Protection is TLS at the edge plus CouchDB's
   own `require_valid_user` auth and the dedicated `obsidiannotes` database
@@ -74,8 +75,7 @@ four connections from `149.248.59.69`; unauthenticated
 | nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server-persistent.md` |
 | tunnel ingress `obsidian.codebam.ca` + `hermes.codebam.ca` | `persistent-server/configuration/cloudflared.nix` |
 | `couchdb-admin-password`, `livesync-password`, E2EE keys | `persistent-server/configuration/sops.nix` + `secrets/secrets.yaml` (desktop copy is rollback-only) |
-| `/var/lib/couchdb` preservation | `desktop/configuration/preservation.nix` |
-| vault autoindex watcher `xerj-autoindex-notes.service` | `home/agents.nix` (desktop-only) |
+| vault autoindex watcher `xerj-autoindex-notes.service` | `home/agents.nix` (`nixos-desktop` and `nixos-server`) |
 | XERJ memory-layer guidance | `home/xerj.nix` |
 | Obsidian MCP package and shared launcher/guidance | `pkgs/obsidian-mcp.nix`, `home/obsidian-mcp.nix` |
 | Obsidian MCP registrations (desktop harnesses + default Hermes profile) | `home/agents.nix`, `home/hermes.nix` |
@@ -213,8 +213,9 @@ hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
   schedule `every 15m`, monitor `vault-intake-pending.py`, deliver
   `bot-chat:default`, interpreter `/etc/profiles/per-user/codebam/bin/python3`.
 
-- XERJ indexes the vault under prefix `notes` via
-  `xerj-autoindex-notes.service`:
+- XERJ indexes `~/Documents/notes` under prefix `notes` via
+  `xerj-autoindex-notes.service` on both `nixos-desktop` and `nixos-server`
+  (the persistent server's `obsidian-vault-sync` mirror):
   `xerj autoindex ~/Documents/notes --prefix notes --watch --no-graph --state-dir ~/.local/share/xerj/autoindex/notes`.
   `--watch` requires `--no-graph`; the state journal sits under preserved
   `~/.local/share/xerj` (the default `~/.xerj/autoindex` is wiped at boot).
@@ -252,11 +253,12 @@ hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
 
 ## Verification
 
-Run the CouchDB/bootstrap checks on persistent `nixos-server` (desktop CouchDB is retired) and XERJ checks on `nixos-desktop`; none prints a secret.
+Run the CouchDB/bootstrap checks on persistent `nixos-server` (desktop CouchDB is retired) and XERJ checks on both `nixos-desktop` and `nixos-server`; none prints a secret.
 
 ```sh
-# On nixos-server: CouchDB healthy, bootstrap completed, vault mirror running.
+# On nixos-server: CouchDB healthy, bootstrap completed, vault mirror and XERJ autoindex running.
 systemctl status couchdb couchdb-livesync-bootstrap obsidian-vault-sync
+systemctl --user status xerj xerj-autoindex-notes
 # On nixos-desktop:
 systemctl --user status xerj xerj-autoindex-notes
 
