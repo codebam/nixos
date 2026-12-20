@@ -103,6 +103,11 @@
         nixpkgs-ci.follows = "nixcord/nixpkgs-packages";
       };
     };
+    # CurseForge desktop app for nixos-desktop only.
+    curseforge = {
+      url = "github:spitfire05/curseforge-appimage-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

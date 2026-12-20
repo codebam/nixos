@@ -108,6 +108,26 @@
         "type": "github"
       }
     },
+    "curseforge": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797684154,
+        "narHash": "sha256-2ausBPERfc/0Ozp0MMuBAKW19iK9zqSFq44c4QJkkAs=",
+        "owner": "spitfire05",
+        "repo": "curseforge-appimage-nix",
+        "rev": "cb271a376a4ffaf60c150eddae289a1d2e3362d9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "spitfire05",
+        "repo": "curseforge-appimage-nix",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -578,6 +598,7 @@
     "root": {
       "inputs": {
         "chaotic": "chaotic",
+        "curseforge": "curseforge",
         "disko": "disko",
         "hermes-agent": "hermes-agent",
         "home-manager": "home-manager",
