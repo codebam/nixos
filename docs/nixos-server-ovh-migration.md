@@ -42,14 +42,46 @@ that move baked in. **This document is the plan; no step here has run yet.**
 
 ## Open questions / gates (resolve in Phase 0, before any install)
 
-1. **OVH specs unknown.** The install email gives no vCPU/RAM/disk size.
-   Hermes caps (`home/hermes.nix`: `gatewayMemoryMax=24G`,
-   `TERMINAL_LOCAL_MEMORY_MAX_MB=4096`, `CARGO_BUILD_JOBS=8`,
-   `kanban.max_in_progress=12`, per-profile `6`) and Nix settings
-   (`persistent-server/configuration/nix.nix`: `max-jobs=8`, `cores=2`,
-   GC `min-free=16G/max-free=32G`) are sized for 16 vCPU / 32 GiB and must be
-   re-derived from the OVH plan's actual CPU/RAM (same formulas as the
-   cx33->cx43->cx53 rescales in `docs/nixos-server-persistent.md`).
+1. **OVH plan: VPS-3 2027 now, VPS-4 2027 upgrade likely (decide before
+   Phase 1).** Published specs (ovhcloud.com VPS range, checked 2026-12-20):
+
+   | Plan | vCore | RAM | NVMe | Bandwidth | From |
+   |---|---|---|---|---|---|
+   | VPS-3 2027 (current) | 6 | 12 GB | 100 GB | 2 Gbps | $12.32/mo |
+   | VPS-4 2027 (upgrade) | 8 | 24 GB | 200 GB | 3 Gbps | $23.37/mo |
+
+   Both include IPv4+IPv6, unlimited traffic (Canada region), weekly
+   backup. Confirm in the OVH manager that the VPS-4 upgrade is actually
+   offered for this CA (Beauharnois) service — the public configurator
+   showed limited VPS-4 location availability. **Recommendation: apply
+   the upgrade while the box is still stock Ubuntu** (it holds no data we
+   care about, so resizing now is free; `growPartition` + ext4
+   `autoResize` would also handle a later grow, but installing once at
+   final size avoids a second resize/verify cycle).
+
+   Hermes caps (`home/hermes.nix`) and Nix settings
+   (`persistent-server/configuration/nix.nix`) are currently cx53-sized
+   (16 vCPU / 32 GiB: `gatewayMemoryMax=24G`, `CARGO_BUILD_JOBS=8`,
+   `kanban.max_in_progress=12`, Nix `max-jobs=8`, GC `min-free=16G` /
+   `max-free=32G`) and must be re-derived for the final plan (same
+   formulas as the cx33->cx43->cx53 rescales). Tentative targets:
+
+   | Knob | VPS-3 (6C/12G/100G) | VPS-4 (8C/24G/200G) |
+   |---|---|---|
+   | `gatewayMemoryMax` | `8G` | `16G` |
+   | `terminalLocalMemoryMaxMb` / bubblewrap | `2048` | `4096` |
+   | `cargoBuildJobs` | `3` | `4` |
+   | `kanban.max_in_progress` / per-profile | `4` / `2` | `6` / `3` |
+   | Nix `max-jobs` x `cores` | `3 x 2` | `4 x 2` |
+   | Nix GC `min-free` / `max-free` | `8G` / `16G` | `16G` / `32G` |
+
+   Disk is the binding constraint on VPS-3: a fresh install's root is
+   leaner than the cx53's current 85 GiB used, but `/srv/git` alone is
+   ~31 GiB, so 100 GB leaves little slack for store growth and old
+   generations — the smaller GC window above is required there. VPS-4's
+   200 GB removes the squeeze. Day-to-day load is light either way
+   (cx53 idles at load ~0.2, ~3 GiB RAM used); the RAM difference mainly
+   buys Kanban burst headroom.
 2. **OVH host unreachable at plan time.** From the desktop: ICMP to
    `192.99.152.134` gets no reply and TCP/22 times out (filtered or still
    provisioning). Phase 0 must confirm reachability (OVH manager state,
@@ -97,7 +129,8 @@ working entirely. Treat the emailed password as burned.
      cx53 -> OVH wording only; single-disk GPT layout (bios_grub + 512M
      ESP + ext4 root) carries over unchanged.
    - `home/hermes.nix` + `persistent-server/configuration/nix.nix`:
-     re-derive caps from real OVH CPU/RAM (see gate 1).
+     re-derive caps from the final OVH plan chosen in gate 1 (VPS-3 or
+     VPS-4 table above), after confirming the live `nproc`/`free -h`.
    - `desktop/configuration/networking.nix` + `usb/configuration/networking.nix`:
      replace `100.72.128.18` with the OVH node's new tailnet IP (known
      only after first boot — do this edit at cutover, Phase 3).
