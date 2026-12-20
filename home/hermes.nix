@@ -631,8 +631,10 @@ let
     # Telegram in webhook mode on the messaging host ONLY (role-gated; see
     # modules/system/hermes-role.nix): Telegram pushes updates to
     # webhook.codebam.ca (Cloudflare Tunnel, see
-    # persistent-server/configuration/cloudflared.nix) which terminates at
-    # loopback nginx -> gateway webhook listener on 127.0.0.1:8443. The bot
+    # persistent-server/configuration/cloudflared.nix) which terminates
+    # directly at the gateway webhook listener on 127.0.0.1:8443 (no nginx
+    # hop: nginx answered these deliveries with empty 400s while direct
+    # requests to the listener succeed). The bot
     # token and webhook secret ride the sops hermes-env; no public ports are
     # opened (cloudflared is outbound-only). Only the explicit
     # services.hermes.telegramGateway host serves Telegram;
