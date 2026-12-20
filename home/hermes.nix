@@ -628,16 +628,22 @@ let
     CARGO_BUILD_JOBS = cargoBuildJobs;
   }
   // lib.optionalAttrs osConfig.services.hermes.telegramGateway {
-    # Telegram long polling on the messaging host ONLY (role-gated; see
-    # modules/system/hermes-role.nix). The bot token rides the
-    # sops hermes-env. No WEBHOOK_URL is set anywhere: polling needs no
-    # tunnel/listener and deletes any stale webhook registration on connect.
-    # Only the explicit services.hermes.telegramGateway host polls Telegram;
+    # Telegram in webhook mode on the messaging host ONLY (role-gated; see
+    # modules/system/hermes-role.nix): Telegram pushes updates to
+    # webhook.codebam.ca (Cloudflare Tunnel, see
+    # persistent-server/configuration/cloudflared.nix) which terminates at
+    # loopback nginx -> gateway webhook listener on 127.0.0.1:8443. The bot
+    # token and webhook secret ride the sops hermes-env; no public ports are
+    # opened (cloudflared is outbound-only). Only the explicit
+    # services.hermes.telegramGateway host serves Telegram;
     # nixos-server owns it now, while the desktop keeps role=messaging for
     # the merge/cron scheduling scripts with telegramGateway=false.
     TELEGRAM_ALLOWED_USERS = "69148517";
     TELEGRAM_HOME_CHANNEL = "69148517";
     TELEGRAM_HOME_CHANNEL_NAME = "Sean";
+    TELEGRAM_WEBHOOK_URL = "https://webhook.codebam.ca/telegram";
+    TELEGRAM_WEBHOOK_HOST = "127.0.0.1";
+    TELEGRAM_WEBHOOK_PORT = "8443";
   };
 
   hermesEnvBase = pkgs.writeText "hermes-env-base" (
