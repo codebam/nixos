@@ -86,10 +86,24 @@ in
       EDITOR = "hx";
     };
 
+    # Home Manager links ~/.ssh/config into the store (root-owned, 0444) and
+    # OpenSSH rejects a config it does not own ("Bad owner or permissions").
+    # Forced so every switch replaces any leftover private copy with the fresh
+    # link, then the activation below turns the link back into a 0600 file.
+    file.".ssh/config".force = true;
+
     activation = {
       # Ensure ~/git exists before dsh-web.service chdirs into it.
       ensureGitDir = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run ${pkgs.coreutils}/bin/install -d -m 0755 "$HOME/git"
+      '';
+
+      # Copy the generated ssh config out of the store so OpenSSH accepts it.
+      sshConfigCopy = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+        if [ -L "$HOME/.ssh/config" ]; then
+          run ${pkgs.coreutils}/bin/install -m 0600 -T "$(readlink -f "$HOME/.ssh/config")" "$HOME/.ssh/config.hm-tmp"
+          run ${pkgs.coreutils}/bin/mv -f "$HOME/.ssh/config.hm-tmp" "$HOME/.ssh/config"
+        fi
       '';
 
       # Keep running tmux servers synced with store-path bindings after rebuilds.
