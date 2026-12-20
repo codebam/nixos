@@ -239,8 +239,8 @@ let
   '';
 
   delegationPolicy = ''
-    Delegation routes: `quick` (OpenRouter `meta/muse-ember-1.1`,
-    falling back to NanoGPT DeepSeek V4 Flash Latest) is the default for subagents.
+    Delegation routes: `quick` (OpenRouter `meta/muse-ember-1.1`, with
+    multi-provider fallbacks) is the default for subagents.
     `intelligent` (OpenRouter `openai/gpt-6.2-sol`), `frontier` (OpenRouter
     `google/gemini-4-neon`), and `local` (Qwen4 RCO IQ2s on nixos-desktop)
     must NEVER be selected autonomously - use them only when the user
@@ -889,16 +889,29 @@ in
         base_url = "";
         # OpenRouter-first policy (2026-12-20): OpenCode Go is not renewing
         # (expires 2026-12-23) and Google AI Ultra expires 2026-12-27. Manager
-        # + specialists default to `meta/muse-ember-1.1` on
-        # OpenRouter (DeepSeek official endpoint at $0.15/$0.003/$0.60 via
-        # provider order). Direct DeepSeek API remains for deepseek-search-fetch.
+        # + specialists default to `meta/muse-ember-1.1` on OpenRouter.
+        # Fallback chain spans three independent providers plus local so no
+        # single outage/balance/model failure is fatal: OpenRouter -> NanoGPT
+        # -> direct DeepSeek ($20) -> local Qwen (last resort, $0).
         default = "meta/muse-ember-1.1";
         provider = "openrouter";
       };
       fallback_providers = [
         {
+          provider = "openrouter";
+          model = "deepseek/deepseek-v4.1-flash-1214";
+        }
+        {
           provider = "nano-gpt";
           model = "deepseek/deepseek-v4-flash-latest";
+        }
+        {
+          provider = "deepseek";
+          model = "deepseek-flash";
+        }
+        {
+          provider = "llama-cpp";
+          model = "qwen4-35b-a3b-gsq-rco-iq2s";
         }
       ];
       # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
@@ -1056,28 +1069,75 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: Muse Ember 1.1 via OpenRouter (`meta/muse-ember-1.1`), falling back to DeepSeek V4 Flash Latest on NanoGPT.";
+            description = "Fast everyday worker: Muse Ember 1.1 via OpenRouter (`meta/muse-ember-1.1`); fallbacks: OpenRouter DeepSeek, NanoGPT, direct DeepSeek, local Qwen.";
             provider = "openrouter";
             model = "meta/muse-ember-1.1";
             fallback_providers = [
               {
+                provider = "openrouter";
+                model = "deepseek/deepseek-v4.1-flash-1214";
+              }
+              {
                 provider = "nano-gpt";
                 model = "deepseek/deepseek-v4-flash-latest";
+              }
+              {
+                provider = "deepseek";
+                model = "deepseek-flash";
+              }
+              {
+                provider = "llama-cpp";
+                model = "qwen4-35b-a3b-gsq-rco-iq2s";
               }
             ];
           }
           {
             name = "intelligent";
-            description = "USER-APPROVAL-ONLY mid-tier escalation: GPT-6.2 Sol via OpenRouter (~$1.14/task, AA v5.1 54) for hard coding and debugging.";
+            description = "USER-APPROVAL-ONLY mid-tier escalation: GPT-6.2 Sol via OpenRouter (~$1.14/task, AA v5.1 54) for hard coding and debugging; fallbacks degrade to DeepSeek (never to Neon).";
             provider = "openrouter";
             model = "openai/gpt-6.2-sol";
+            fallback_providers = [
+              {
+                provider = "openrouter";
+                model = "deepseek/deepseek-v4.1-flash-1214";
+              }
+              {
+                provider = "nano-gpt";
+                model = "deepseek/deepseek-v4-flash-latest";
+              }
+              {
+                provider = "deepseek";
+                model = "deepseek-flash";
+              }
+            ];
           }
           {
             name = "frontier";
-            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via OpenRouter (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs.";
+            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via OpenRouter (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: GPT-6.2 Sol, then DeepSeek chain.";
             provider = "openrouter";
             model = "google/gemini-4-neon";
+            fallback_providers = [
+              {
+                provider = "openrouter";
+                model = "openai/gpt-6.2-sol";
+              }
+              {
+                provider = "openrouter";
+                model = "deepseek/deepseek-v4.1-flash-1214";
+              }
+              {
+                provider = "nano-gpt";
+                model = "deepseek/deepseek-v4-flash-latest";
+              }
+              {
+                provider = "deepseek";
+                model = "deepseek-flash";
+              }
+            ];
           }
+          # No fallback_providers by design: `local` is chosen explicitly for
+          # privacy (nothing leaves the tailnet), so a cloud fallback would
+          # silently leak the task. If llama.cpp is down, fail cleanly.
           {
             name = "local";
             description = "USER-APPROVAL-ONLY private local worker: Qwen4 35B GSQ-RCO-IQ2S via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
@@ -1403,7 +1463,7 @@ in
         # Same self-improvement aux pin as the manager profile (see there):
         # specialists already list "skills" in their platform_toolsets cli
         # allowlists, so their skill_manage/curator forks only need a model
-        # that does not 429 -- the fleet's OpenRouter DeepSeek entry.
+        # that does not 429 -- the fleet's OpenRouter Ember entry.
         auxiliary = {
           curator = {
             provider = "openrouter";
@@ -1446,10 +1506,24 @@ in
           deepseek = config.services.hermes.settings.providers.deepseek;
           "nano-gpt" = config.services.hermes.settings.providers."nano-gpt";
         };
+        # Multi-provider fallback for Ember-primary specialists. Order is
+        # provider-independence first: NanoGPT, then direct DeepSeek ($20),
+        # then the other OpenRouter model. No local fallback: specialist
+        # env files carry no LLAMA_API_KEY, and a weak local model silently
+        # producing worker output (worst case: bad commits) is worse than a
+        # clean failure. `fixer` overrides this chain (see its profile).
         fallback_providers = [
           {
             provider = "nano-gpt";
             model = "deepseek/deepseek-v4-flash-latest";
+          }
+          {
+            provider = "deepseek";
+            model = "deepseek-flash";
+          }
+          {
+            provider = "openrouter";
+            model = "deepseek/deepseek-v4.1-flash-1214";
           }
         ];
         plugins.enabled = [
@@ -1665,6 +1739,22 @@ in
         ];
         envFile = osConfig.sops.templates."hermes-profile-fixer-env".path;
         config = specialistBaseConfig // {
+          # Fixer-primary fallback chain: DeepSeek-family first (NanoGPT, then
+          # direct), Ember on OpenRouter last. Never local -- see base above.
+          fallback_providers = [
+            {
+              provider = "nano-gpt";
+              model = "deepseek/deepseek-v4-flash-latest";
+            }
+            {
+              provider = "deepseek";
+              model = "deepseek-flash";
+            }
+            {
+              provider = "openrouter";
+              model = "meta/muse-ember-1.1";
+            }
+          ];
           platform_toolsets = {
             cli = [
               "terminal"
