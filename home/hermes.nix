@@ -239,8 +239,8 @@ let
   '';
 
   delegationPolicy = ''
-    Delegation routes: `quick` (direct DeepSeek API `deepseek-flash`, falling
-    back to NanoGPT DeepSeek V4 Flash Latest) is the default for subagents.
+    Delegation routes: `quick` (OpenRouter `deepseek/deepseek-v4.1-flash-1214`,
+    falling back to NanoGPT DeepSeek V4 Flash Latest) is the default for subagents.
     `intelligent` (OpenRouter `openai/gpt-6.2-sol`), `frontier` (OpenRouter
     `google/gemini-4-neon`), and `local` (Qwen4 RCO IQ2s on nixos-desktop)
     must NEVER be selected autonomously - use them only when the user
@@ -887,12 +887,13 @@ in
       };
       model = {
         base_url = "";
-        # Direct DeepSeek API policy (2026-12-20): OpenCode Go is not renewing
+        # OpenRouter-first policy (2026-12-20): OpenCode Go is not renewing
         # (expires 2026-12-23) and Google AI Ultra expires 2026-12-27. Manager
-        # + specialists default to `deepseek-flash` (V4.1-Flash-1214) on the
-        # pre-funded DeepSeek API; paid escalations go through OpenRouter.
-        default = "deepseek-flash";
-        provider = "deepseek";
+        # + specialists default to `deepseek/deepseek-v4.1-flash-1214` on
+        # OpenRouter (DeepSeek official endpoint at $0.15/$0.003/$0.60 via
+        # provider order). Direct DeepSeek API remains for deepseek-search-fetch.
+        default = "deepseek/deepseek-v4.1-flash-1214";
+        provider = "openrouter";
       };
       fallback_providers = [
         {
@@ -958,16 +959,16 @@ in
       # review) run on an auxiliary model, not the main chat model. Unset, they
       # inherit model.provider/model, and the curator fork does not inherit
       # fallback_providers, so consolidation never completed. Pin both slots to
-      # the fleet's direct DeepSeek API entry (same as the default
+      # the fleet's OpenRouter DeepSeek entry (same as the default
       # above; no new credential).
       auxiliary = {
         curator = {
-          provider = "deepseek";
-          model = "deepseek-flash";
+          provider = "openrouter";
+          model = "deepseek/deepseek-v4.1-flash-1214";
         };
         background_review = {
-          provider = "deepseek";
-          model = "deepseek-flash";
+          provider = "openrouter";
+          model = "deepseek/deepseek-v4.1-flash-1214";
         };
       };
       platform_toolsets = {
@@ -1055,9 +1056,9 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) on direct DeepSeek API (`deepseek-flash`), falling back to DeepSeek V4 Flash Latest on NanoGPT.";
-            provider = "deepseek";
-            model = "deepseek-flash";
+            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) via OpenRouter (`deepseek/deepseek-v4.1-flash-1214`), falling back to DeepSeek V4 Flash Latest on NanoGPT.";
+            provider = "openrouter";
+            model = "deepseek/deepseek-v4.1-flash-1214";
             fallback_providers = [
               {
                 provider = "nano-gpt";
@@ -1365,7 +1366,7 @@ in
   );
 
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
-  # Every profile defaults to `deepseek-flash` (V4.1-Flash-1214) on direct `deepseek`
+  # Every profile defaults to `deepseek/deepseek-v4.1-flash-1214` on OpenRouter
   # (Ember-first until 2026-12-14) so turns execute tool calls directly
   # without narrative prose or premature stops.
   services.hermes.profiles = lib.mkIf hasHermes (
@@ -1402,15 +1403,15 @@ in
         # Same self-improvement aux pin as the manager profile (see there):
         # specialists already list "skills" in their platform_toolsets cli
         # allowlists, so their skill_manage/curator forks only need a model
-        # that does not 429 -- the fleet's direct DeepSeek API entry.
+        # that does not 429 -- the fleet's OpenRouter DeepSeek entry.
         auxiliary = {
           curator = {
-            provider = "deepseek";
-            model = "deepseek-flash";
+            provider = "openrouter";
+            model = "deepseek/deepseek-v4.1-flash-1214";
           };
           background_review = {
-            provider = "deepseek";
-            model = "deepseek-flash";
+            provider = "openrouter";
+            model = "deepseek/deepseek-v4.1-flash-1214";
           };
         };
         # Kanban workers are non-interactive: protected-instruction approval
@@ -1432,7 +1433,10 @@ in
             transport = "chat_completions";
             discover_models = true;
             extra_body.provider = {
-              order = [ "Google" ];
+              order = [
+                "Google"
+                "DeepSeek"
+              ];
               allow_fallbacks = true;
             };
           };
@@ -1463,8 +1467,8 @@ in
     {
       archiver = {
         enable = true;
-        provider = "deepseek";
-        model = "deepseek-flash";
+        provider = "openrouter";
+        model = "deepseek/deepseek-v4.1-flash-1214";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [
@@ -1536,8 +1540,8 @@ in
 
       scout = {
         enable = true;
-        provider = "deepseek";
-        model = "deepseek-flash";
+        provider = "openrouter";
+        model = "deepseek/deepseek-v4.1-flash-1214";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1587,8 +1591,8 @@ in
 
       steward = {
         enable = true;
-        provider = "deepseek";
-        model = "deepseek-flash";
+        provider = "openrouter";
+        model = "deepseek/deepseek-v4.1-flash-1214";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1638,8 +1642,8 @@ in
       # is the same model policy with edit rights confined to its own worktree.
       fixer = {
         enable = true;
-        provider = "deepseek";
-        model = "deepseek-flash";
+        provider = "openrouter";
+        model = "deepseek/deepseek-v4.1-flash-1214";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1703,12 +1707,12 @@ in
 
       watcher = {
         enable = true;
-        # Defaults to `deepseek-flash` on direct DeepSeek API; override
+        # Defaults to `deepseek/deepseek-v4.1-flash-1214` on OpenRouter; override
         # `provider`/`model` here if a specific vision or computer-use
         # workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
-        provider = "deepseek";
-        model = "deepseek-flash";
+        provider = "openrouter";
+        model = "deepseek/deepseek-v4.1-flash-1214";
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [

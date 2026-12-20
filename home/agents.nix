@@ -1504,11 +1504,14 @@ let
       key_env = "OPENROUTER_API_KEY";
       transport = "chat_completions";
       discover_models = true;
-      # Pin OpenRouter traffic to Google (Vertex) first; allow_fallbacks lets
-      # OpenRouter fall through to other providers instead of hard-429ing when
-      # the shared Vertex pool is saturated.
+      # Route OpenRouter traffic to Google (Vertex) first for Gemini/Muse and
+      # DeepSeek second for DeepSeek models; allow_fallbacks lets OpenRouter
+      # fall through to other providers instead of hard-429ing when saturated.
       extra_body.provider = {
-        order = [ "Google" ];
+        order = [
+          "Google"
+          "DeepSeek"
+        ];
         allow_fallbacks = true;
       };
     };
