@@ -132,6 +132,10 @@ let
   hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
   };
+  # Native Hermes Desktop (Electron) app from the same upstream pin. Only
+  # installed on the desktop host (see the isDesktop package list below);
+  # it talks to that host's local gateway service, declared in this file.
+  hermesDesktopPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.desktop;
 
   # Enforceable batch deadline. The plan's "60 minutes then stop" could not be
   # enforced because workers are detached `systemd-run --user --scope` units:
@@ -1881,6 +1885,8 @@ in
         ++ botScreenPackages
       )
       ++ lib.optionals isDesktop [
+        # Native Desktop app (Electron) for the desktop host's GUI session.
+        hermesDesktopPkg
         skillsBackup
         stewardHealthCheck
       ];
