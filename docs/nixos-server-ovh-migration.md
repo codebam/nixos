@@ -1,12 +1,21 @@
 # `nixos-server` migration: Hetzner Cloud cx53 -> OVH VPS (plan, 2026-12-20)
 
+> **CANCELLED 2026-12-20:** the OVH VPS (`vps-91d8ac77.vps.ovh.ca`) no
+> longer exists — it was cancelled by the operator when Hetzner was chosen
+> instead (OVH refunded it), and the VPS-4 2027 upgrade is not available in
+> Canada in any case. `nixos-server` stays on Hetzner Cloud cx53. This plan
+> is kept for the playbook (nixos-anywhere sequencing, stale-epoch /
+> double-poll / tunnel-connector / LiveSync-salt lessons) should an OVH move
+> be revisited; the sizing tables remain valid for a future VPS-3/VPS-4.
+
+
 Move the persistent `nixos-server` (Hermes gateway + Telegram, CouchDB /
 Obsidian LiveSync, `obsidian-vault-sync`, archiver intake cron, Cloudflare
 Tunnel, Restic + R2 backups) from its current Hetzner Cloud `cx53` to the
 new OVH VPS (`vps-91d8ac77.vps.ovh.ca`, Ubuntu 26.04), installed with
 `nixos-anywhere` from the same `.#nixos-server` flake host — the same playbook
 as the Vultr -> Hetzner cx33 migration (2026-12-19), with the lessons from
-that move baked in. **This document is the plan; no step here has run yet.**
+that move baked in. **Cancelled before execution — see status note above.**
 
 ## Current state (source, verified 2026-12-20)
 
