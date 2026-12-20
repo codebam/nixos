@@ -1464,6 +1464,17 @@ let
       models = hermesProviderModels.qwen-token-plan;
     };
 
+    # Direct DeepSeek API (pre-funded balance + deepseek-search-fetch).
+    # `deepseek-flash` serves DeepSeek-V4.1-Flash-1214 with 50% off-peak pricing
+    # outside Mon-Fri 01:00-04:00 & 06:00-10:00 UTC.
+    deepseek = {
+      name = "DeepSeek";
+      api = "https://api.deepseek.com/v1";
+      key_env = "DEEPSEEK_API_KEY";
+      transport = "chat_completions";
+      discover_models = true;
+    };
+
     nano-gpt = {
       name = "NanoGPT";
       api = "https://api.nano-gpt.com/api/v1";

@@ -239,9 +239,10 @@ let
   '';
 
   delegationPolicy = ''
-    Delegation routes: `quick` (opencode-go DeepSeek V4.1 Flash, falling back
-    to NanoGPT DeepSeek V4 Flash Latest) is the default for subagents.
-    `intelligent` (GLM-5.3) and `local` (Qwen4 RCO IQ2s on nixos-desktop)
+    Delegation routes: `quick` (direct DeepSeek API `deepseek-flash`, falling
+    back to NanoGPT DeepSeek V4 Flash Latest) is the default for subagents.
+    `intelligent` (OpenRouter `openai/gpt-6.2-sol`), `frontier` (OpenRouter
+    `google/gemini-4-neon`), and `local` (Qwen4 RCO IQ2s on nixos-desktop)
     must NEVER be selected autonomously - use them only when the user
     explicitly asks for that route in the current conversation, or has
     approved that specific task for that route. If a task seems to need
@@ -886,13 +887,12 @@ in
       };
       model = {
         base_url = "";
-        # DeepSeek-first policy (2026-12-14): manager + specialists default to
-        # DeepSeek V4.1 Flash (1214) on opencode-go. On rate-limit/overload/
-        # connection errors the chain falls back to NanoGPT's DeepSeek V4
-        # Flash Latest (Ember is no longer free and left the chain 2026-12-16).
-        # Per-task pins win.
-        default = "deepseek-v4.1-flash";
-        provider = "opencode-go";
+        # Direct DeepSeek API policy (2026-12-20): OpenCode Go is not renewing
+        # (expires 2026-12-23) and Google AI Ultra expires 2026-12-27. Manager
+        # + specialists default to `deepseek-flash` (V4.1-Flash-1214) on the
+        # pre-funded DeepSeek API; paid escalations go through OpenRouter.
+        default = "deepseek-flash";
+        provider = "deepseek";
       };
       fallback_providers = [
         {
@@ -958,16 +958,16 @@ in
       # review) run on an auxiliary model, not the main chat model. Unset, they
       # inherit model.provider/model, and the curator fork does not inherit
       # fallback_providers, so consolidation never completed. Pin both slots to
-      # the fleet's reliable opencode-go DeepSeek entry (same as the default
+      # the fleet's direct DeepSeek API entry (same as the default
       # above; no new credential).
       auxiliary = {
         curator = {
-          provider = "opencode-go";
-          model = "deepseek-v4.1-flash";
+          provider = "deepseek";
+          model = "deepseek-flash";
         };
         background_review = {
-          provider = "opencode-go";
-          model = "deepseek-v4.1-flash";
+          provider = "deepseek";
+          model = "deepseek-flash";
         };
       };
       platform_toolsets = {
@@ -1020,9 +1020,6 @@ in
         user_profile_enabled = false;
       };
       openrouter.min_coding_score = 0.65;
-      # Account 1 first: fill_first keeps the primary OpenCode Go subscription
-      # in front if a second key is ever re-added to hermes-env.
-      credential_pool_strategies."opencode-go" = "fill_first";
       # Named per-task model routes via the advanced-delegation plugin.
       # `default` is intentionally omitted so unrouted tasks inherit the
       # parent session's model rather than pinning every subagent to one route.
@@ -1058,9 +1055,9 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) on opencode-go, falling back to DeepSeek V4 Flash Latest on NanoGPT.";
-            provider = "opencode-go";
-            model = "deepseek-v4.1-flash";
+            description = "Fast everyday worker: DeepSeek V4.1 Flash (1214) on direct DeepSeek API (`deepseek-flash`), falling back to DeepSeek V4 Flash Latest on NanoGPT.";
+            provider = "deepseek";
+            model = "deepseek-flash";
             fallback_providers = [
               {
                 provider = "nano-gpt";
@@ -1070,9 +1067,15 @@ in
           }
           {
             name = "intelligent";
-            description = "USER-APPROVAL-ONLY deep-reasoning worker: GLM-5.3 on OpenCode Go for hard coding, debugging, and architecture tasks.";
-            provider = "opencode-go";
-            model = "glm-5.3";
+            description = "USER-APPROVAL-ONLY mid-tier escalation: GPT-6.2 Sol via OpenRouter (~$1.14/task, AA v5.1 54) for hard coding and debugging.";
+            provider = "openrouter";
+            model = "openai/gpt-6.2-sol";
+          }
+          {
+            name = "frontier";
+            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via OpenRouter (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs.";
+            provider = "openrouter";
+            model = "google/gemini-4-neon";
           }
           {
             name = "local";
@@ -1362,7 +1365,7 @@ in
   );
 
   # Declarative multi-profile specialist setup (home/hermes-profiles.nix).
-  # Every profile defaults to DeepSeek V4.1 Flash (1214) on `opencode-go`
+  # Every profile defaults to `deepseek-flash` (V4.1-Flash-1214) on direct `deepseek`
   # (Ember-first until 2026-12-14) so turns execute tool calls directly
   # without narrative prose or premature stops.
   services.hermes.profiles = lib.mkIf hasHermes (
@@ -1399,15 +1402,15 @@ in
         # Same self-improvement aux pin as the manager profile (see there):
         # specialists already list "skills" in their platform_toolsets cli
         # allowlists, so their skill_manage/curator forks only need a model
-        # that does not 429 -- the fleet's opencode-go DeepSeek fallback entry.
+        # that does not 429 -- the fleet's direct DeepSeek API entry.
         auxiliary = {
           curator = {
-            provider = "opencode-go";
-            model = "deepseek-v4.1-flash";
+            provider = "deepseek";
+            model = "deepseek-flash";
           };
           background_review = {
-            provider = "opencode-go";
-            model = "deepseek-v4.1-flash";
+            provider = "deepseek";
+            model = "deepseek-flash";
           };
         };
         # Kanban workers are non-interactive: protected-instruction approval
@@ -1420,7 +1423,6 @@ in
           user_profile_enabled = false;
         };
         approvals.mode = "off";
-        credential_pool_strategies."opencode-go" = "fill_first";
         credential_pool_strategies.openrouter = "fill_first";
         providers = {
           openrouter = {
@@ -1435,15 +1437,9 @@ in
             };
           };
           # Share the curated NanoGPT catalog declared in home/agents.nix so
-          # specialist workers can fail over automatically when opencode-go
+          # specialist workers can fail over automatically when DeepSeek API
           # rate-limits or overloads.
-          deepseek = {
-            name = "DeepSeek";
-            api = "https://api.deepseek.com/v1";
-            key_env = "DEEPSEEK_API_KEY";
-            transport = "chat_completions";
-            discover_models = true;
-          };
+          deepseek = config.services.hermes.settings.providers.deepseek;
           "nano-gpt" = config.services.hermes.settings.providers."nano-gpt";
         };
         fallback_providers = [
@@ -1467,8 +1463,8 @@ in
     {
       archiver = {
         enable = true;
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "deepseek";
+        model = "deepseek-flash";
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [
@@ -1540,8 +1536,8 @@ in
 
       scout = {
         enable = true;
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "deepseek";
+        model = "deepseek-flash";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1591,8 +1587,8 @@ in
 
       steward = {
         enable = true;
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "deepseek";
+        model = "deepseek-flash";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1642,8 +1638,8 @@ in
       # is the same model policy with edit rights confined to its own worktree.
       fixer = {
         enable = true;
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "deepseek";
+        model = "deepseek-flash";
         sandbox = false;
         plugins = [
           museEmberFixPlugin
@@ -1707,12 +1703,12 @@ in
 
       watcher = {
         enable = true;
-        # Defaults to DeepSeek V4.1 Flash on opencode-go; override
+        # Defaults to `deepseek-flash` on direct DeepSeek API; override
         # `provider`/`model` here if a specific vision or computer-use
         # workflow requires a different route
         # (e.g. `provider = "google-ai-ultra"; model = "gemini-4-neon";`).
-        provider = "opencode-go";
-        model = "deepseek-v4.1-flash";
+        provider = "deepseek";
+        model = "deepseek-flash";
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [

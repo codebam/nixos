@@ -39,13 +39,13 @@ let
 
         provider = mkOption {
           type = types.str;
-          default = "opencode-go";
+          default = "deepseek";
           description = "Inference provider identifier written to model.provider in config.yaml.";
         };
 
         model = mkOption {
           type = types.str;
-          default = "deepseek-v4.1-flash";
+          default = "deepseek-flash";
           description = "Default model identifier written to model.default in config.yaml.";
         };
 
