@@ -74,7 +74,7 @@ four connections from `149.248.59.69`; unauthenticated
 | persistent host CouchDB data dir (`/srv/couchdb`) and ownership of own instance | `persistent-server/configuration/couchdb.nix` |
 | nightly persistent-host backup to R2 | `persistent-server/configuration/obsidian-backup.nix`, `docs/nixos-server-persistent.md` |
 | tunnel ingress `obsidian.codebam.ca` + `hermes.codebam.ca` | `persistent-server/configuration/cloudflared.nix` |
-| `couchdb-admin-password`, `livesync-password`, E2EE keys | `persistent-server/configuration/sops.nix` + `secrets/secrets.yaml` (desktop copy is rollback-only) |
+| `couchdb-admin-password`, `livesync-password`, E2EE keys | `persistent-server/configuration/sops.nix` + `secrets/secrets.yaml` |
 | vault autoindex watcher `xerj-autoindex-notes.service` | `home/agents.nix` (`nixos-desktop` and `nixos-server`) |
 | XERJ memory-layer guidance | `home/xerj.nix` |
 | Obsidian MCP package and shared launcher/guidance | `pkgs/obsidian-mcp.nix`, `home/obsidian-mcp.nix` |
