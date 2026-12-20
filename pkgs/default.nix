@@ -31,6 +31,10 @@ rec {
   # directly rather than a nixpkgs pin. See pkgs/antigravity-cli.nix.
   antigravity-cli = pkgs.callPackage ./antigravity-cli.nix { };
 
+  # Local AI source-code security scanner (github:openhackai/OpenHack):
+  # official standalone release binary, desktop-only. See pkgs/openhack.nix.
+  openhack = pkgs.callPackage ./openhack.nix { };
+
   # Zero-dependency C++23 CLI + MCP server that hands coding agents a ranked,
   # deterministic call-graph map of a repo. All deps vendored in-tree, so the
   # build needs no network; the binary installs with `--component ripwire`, and

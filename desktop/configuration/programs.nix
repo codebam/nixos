@@ -16,6 +16,10 @@
 
   programs.curseforge.enable = true;
 
+  # Local AI source-code security scanner for auditing program source; desktop
+  # only so the other hosts never carry the standalone binary.
+  environment.systemPackages = [ pkgs.openhack ];
+
   programs.steam.extraPackages = with pkgs; [
     gamescope_git
     mangohud_git
