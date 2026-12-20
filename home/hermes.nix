@@ -933,7 +933,6 @@ in
         # (the remote hub) stays disabled too.
         disabled_toolsets = [
           "file"
-          "web"
           "browser"
           "vision"
           "computer_use"
@@ -973,18 +972,21 @@ in
       };
       platform_toolsets = {
         cli = [
+          "web"
           "terminal"
           "kanban"
           "skills"
           "delegation"
         ];
         gui = [
+          "web"
           "terminal"
           "kanban"
           "skills"
           "delegation"
         ];
         telegram = [
+          "web"
           "terminal"
           "kanban"
           "skills"
@@ -992,8 +994,20 @@ in
         ];
       };
       web = {
-        search_backend = if isDesktop then "searxng" else "tavily";
-        extract_backend = "tavily";
+        # `deepseek-search-fetch` (enabled in plugins.enabled, in the default
+        # profile's plugins dir) is a web *backend* provider, not a tool: it
+        # only serves web_search/web_extract when the `web` toolset is in
+        # platform_toolsets and these keys name its provider. Only
+        # nixos-server has the plugin, so the other hosts keep their old
+        # backends (desktop: local SearXNG for search, tavily for extract).
+        search_backend =
+          if isDesktop then
+            "searxng"
+          else if isPersistentServer then
+            "deepseek"
+          else
+            "tavily";
+        extract_backend = if isPersistentServer then "deepseek" else "tavily";
       };
       browser = {
         executable_path = "${botScreenBrowser}/bin/hermes-chromium";
