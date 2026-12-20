@@ -47,8 +47,8 @@ that move baked in. **This document is the plan; no step here has run yet.**
 
    | Plan | vCore | RAM | NVMe | Bandwidth | From |
    |---|---|---|---|---|---|
-   | VPS-3 2027 (current) | 6 | 12 GB | 100 GB | 2 Gbps | $12.32/mo |
-   | VPS-4 2027 (upgrade) | 8 | 24 GB | 200 GB | 3 Gbps | $23.37/mo |
+   | VPS-3 2027 (current) | 6 | 12 GB | 100 GB | 2 Gbps | CA from $16.83/mo (12-mo) |
+   | VPS-4 2027 (upgrade) | 8 | 24 GB | 200 GB | 3 Gbps | CA from $32.21/mo (12-mo) |
 
    Both include IPv4+IPv6, unlimited traffic (Canada region), weekly
    backup. Confirm in the OVH manager that the VPS-4 upgrade is actually
