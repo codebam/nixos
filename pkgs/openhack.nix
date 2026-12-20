@@ -18,16 +18,16 @@
   autoPatchelfHook,
 }:
 let
-  version = "2.0.0";
+  version = "2.1.1";
 
   sources = {
     x86_64-linux = {
       asset = "linux-x64";
-      hash = "sha256-YvAPMvIV/A+ncPnPJ2lBMGSP1JxCQH8KzRJ82Ky1a5M=";
+      hash = "sha256-YOnPDRcyC9Q5nXbNpyiS+CgKOiqaeajF+w5BVMVDAsk=";
     };
     aarch64-linux = {
       asset = "linux-arm64";
-      hash = "sha256-WdoCm87e4nHmfBxib2YwUz5t4MPJxZ9v/pyW9yKCcjc=";
+      hash = "sha256-/d0TxvTbFkCSgYhOzKi42/irdK9g4ydk6LYva2wgV+A=";
     };
   };
 
@@ -88,7 +88,7 @@ stdenvNoCC.mkDerivation {
   meta = {
     description = "Local AI source-code security scanner";
     homepage = "https://github.com/openhackai/OpenHack";
-    license = lib.licenses.mit;
+    license = lib.licenses.agpl3Only;
     maintainers = [
       {
         name = "codebam";
