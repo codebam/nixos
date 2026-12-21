@@ -1,34 +1,65 @@
 # One registration for the Viewport computer-use MCP server, imported by
-# home/agents.nix (qwen, opencode, pi) so the server name, argv and standing
-# guidance cannot drift between harnesses. dsh keeps its native `viewport`
-# plugin instead; this is the bridge for the others.
-{ pkgs }:
+# home/agents.nix (qwen, opencode, pi) and home/hermes.nix so the server name,
+# argv and standing guidance cannot drift between harnesses. dsh keeps its
+# native `viewport` plugin instead; this is the bridge for the others.
+{
+  pkgs,
+  nodeServer ? false,
+}:
 
 let
   name = "viewport";
-  argv = [ "${pkgs.mcp-viewport}/bin/mcp-viewport" ];
+  # The persistent `viewport mcp` bridge is the default: one control-socket
+  # connection for the whole session instead of a `viewport msg` spawn per
+  # message. The old Node transport stays buildable and selectable as the
+  # one-cycle fallback with `import ./viewport-mcp.nix { inherit pkgs;
+  # nodeServer = true; }`; the server name and argv shape are identical.
+  bridge = if nodeServer then pkgs.mcp-viewport else pkgs.viewport-mcp-bridge;
+  argv = [ "${bridge}/bin/mcp-viewport" ];
 in
 {
   inherit name argv;
 
-  # Typing is a batch of up to 4000 control messages; the server's own batch
-  # budget caps at five minutes, so the client timeout has to reach that far.
+  # A run_steps batch (up to 64 actions), a wait_for, or a long type stays well
+  # inside the bridge's own per-message socket timeout; the client timeout is
+  # kept generous for slow sessions rather than for per-character spawning.
   timeoutMs = 300000;
 
   guidance = ''
     ## Viewport desktop control (viewport MCP)
 
-    The `viewport` MCP server drives the actual desktop this harness runs on.
-    The tool is named `viewport`: `mcp__viewport__viewport` in Qwen Code and
-    pi, `viewport_viewport` in opencode (pi registers it through the lazy
-    `mcp` proxy, so `mcp({ search: "viewport" })` first).
+    The `viewport` MCP server drives the actual desktop this harness runs on,
+    over one persistent control-socket connection (`viewport mcp`). The tool is
+    named `viewport`: `mcp__viewport__viewport` in Qwen Code and pi,
+    `viewport_viewport` in opencode (pi registers it through the lazy `mcp`
+    proxy, so `mcp({ search: "viewport" })` first).
 
-    Its screenshots are the live screen and its clicks, wheel turns and
-    keystrokes land in the real session a person is sitting at. Screenshot
-    first, act in small steps, screenshot again to check, and keep the user
-    told what you are about to do to their screen. Coordinates are layout
-    pixels of the whole desktop, (0, 0) at the screenshot's top-left corner.
-    If no Viewport session is running, the tool reports the client's own error;
+    Start with `capture`: one call returns a `snapshot_id`, the focused window
+    id and an opaque per-window token (`sXXXXXXXX:ID`) for every mapped window,
+    with the compositor's trusted rects and pids. Pass `since: <snapshot_id>`
+    on a later capture for a diff read (an unknown or expired snapshot is
+    refused as `stale_snapshot`). Act on a window by passing its `token` to
+    `click`, `scroll`, `type`, `key` or `set_value`; a token from an earlier
+    capture is refused as `stale_token`, so re-capture or take tokens from the
+    `after_capture` a call returns.
+
+    Pass `capture_after: true` on an input action to get the after-state as a
+    diff in the same result. Every action reports an honest `effect`:
+    `confirmed` when after-capture proves focus/identity, `unverifiable` for
+    injected input without that proof, `suspected_noop` when the expected focus
+    change did not land. `wait_for` waits on view.focused/added/props with a
+    timeout; `run_steps` batches up to 64 actions, stops at the first failure
+    and appends one trailing diff observe. `set_value` is a stub until the
+    AT-SPI element tree lands (focuses the window, ctrl+a, types). `screenshot`
+    is the grim fallback and returns image content; it spawns grim per image,
+    while capture and actions stay on the one socket. A locked session refuses
+    actions with `session_locked` instead of hanging.
+
+    Its clicks, wheel turns and keystrokes land in the real session a person is
+    sitting at: keep the user told what you are about to do to their screen,
+    act in small steps, and re-capture to confirm. Coordinates are layout
+    pixels of the whole desktop, (0, 0) at the screenshot's top-left corner. If
+    no Viewport session is running the tool reports a structured error code;
     say so rather than reaching for another input path.
   '';
 }
