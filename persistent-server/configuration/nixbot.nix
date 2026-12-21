@@ -99,6 +99,12 @@ in
     # a time, 2 eval workers x 8 GiB = 16 GiB worst case (headroom for the
     # daemon's own builds). Tighten here, never widen past nix.nix.
     buildConcurrency = 8;
+    # voxtype's checkPhase (cargo test compile, -j2 release) legitimately
+    # goes silent >20min under full-host parallel load and was killed by
+    # the default 1200s cap in build #6 (2026-12-21) after a flawless
+    # 21m buildPhase. 3600s silent / 10800s total keeps a real hang
+    # bounded without killing slow-but-alive Rust test compiles.
+    buildMaxSilentTime = 3600;
     evalConcurrency = 1;
     # The nixos-desktop check alone exceeded the old 4x2048=8192 MiB
     # budget ("even when run alone", build #1 2026-12-21) while
