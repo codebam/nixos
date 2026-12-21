@@ -55,8 +55,14 @@ let
       exit 0
     }
     if [ ! -f "$work/.viewport-pinned-rev" ] || [ "$(cat "$work/.viewport-pinned-rev")" != "$src" ]; then
+      # A previous seed may be read-only (cp -a from store); make it
+      # removable before refreshing. Harmless if absent.
+      chmod -R u+w "$work" 2>/dev/null || true
       rm -rf "$work"
       ${pkgs.coreutils}/bin/cp -a "$src" "$work"
+      # cp -a preserves the store copy's read-only perms; the marker (and
+      # later corpus/target writes) need owner-writable trees.
+      ${pkgs.coreutils}/bin/chmod -R u+w "$work"
       printf '%s' "$src" > "$work/.viewport-pinned-rev"
     fi
     cd "$work"
@@ -79,8 +85,14 @@ let
       exit 0
     }
     if [ ! -f "$work/.viewport-pinned-rev" ] || [ "$(cat "$work/.viewport-pinned-rev")" != "$src" ]; then
+      # A previous seed may be read-only (cp -a from store); make it
+      # removable before refreshing. Harmless if absent.
+      chmod -R u+w "$work" 2>/dev/null || true
       rm -rf "$work"
       ${pkgs.coreutils}/bin/cp -a "$src" "$work"
+      # cp -a preserves the store copy's read-only perms; the marker (and
+      # later corpus/target writes) need owner-writable trees.
+      ${pkgs.coreutils}/bin/chmod -R u+w "$work"
       printf '%s' "$src" > "$work/.viewport-pinned-rev"
     fi
     ${pkgs.coreutils}/bin/mkdir -p "$out"
