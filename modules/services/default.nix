@@ -175,5 +175,9 @@
     udisks2.enable = true;
     gnome.gnome-keyring.enable = true;
     pcscd.enable = true;
+    # Uses pkgs.yubikey-agent (v0.2.0 overlay from pkgs/yubikey-agent.nix) for
+    # post-quantum hybrid SSH keys. Also enables pcscd and starts the user
+    # unit wired to programs.gnupg.agent.pinentryPackage.
+    yubikey-agent.enable = true;
   };
 }

@@ -54,6 +54,7 @@
         ssh-to-age
         age
         age-plugin-yubikey
+        yubikey-manager
       ]
       ++ lib.optional config.services.scx-loader.enable (
         # One command to move between the sched_ext schedulers this host has

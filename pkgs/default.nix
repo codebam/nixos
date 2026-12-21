@@ -124,4 +124,8 @@ rec {
   # Git gpg.program shim that delegates commit/tag signing and verification to
   # sequoia-sq (ML-DSA-65+Ed25519) without GnuPG 2.4's gpg-agent.
   sq-git-gpg = pkgs.callPackage ./sq-git-gpg.nix { inherit sequoia-sq; };
+
+  # yubikey-agent v0.2.0: nixpkgs is still on 0.1.6, which predates
+  # post-quantum hybrid keys (ssh-mldsa44-ed25519 / ssh-mldsa87-p384).
+  yubikey-agent = pkgs.callPackage ./yubikey-agent.nix { };
 }

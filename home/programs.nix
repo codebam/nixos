@@ -521,9 +521,11 @@
         set fish_greeting ""
         # PATH comes from home.sessionPath (home/home.nix), which
         # home-manager exports to every shell; the statics below are in
-        # home.sessionVariables for the same reason. Only the dynamic
-        # gpgconf lookup has to live here.
-        set -gx SSH_AUTH_SOCK (gpgconf --list-dirs agent-ssh-socket)
+        # home.sessionVariables for the same reason. Point SSH at yubikey-agent
+        # dynamically from XDG_RUNTIME_DIR.
+        if test -n "$XDG_RUNTIME_DIR"
+          set -gx SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/yubikey-agent/yubikey-agent.sock"
+        end
         # set -gx AMD_USERQ 1
         # set -gx RADV_PERFTEST userq
         # set -gx WLR_DRM_NO_ATOMIC 1

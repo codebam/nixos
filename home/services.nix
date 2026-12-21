@@ -57,7 +57,10 @@ in
     # this is the agent codebam actually gets.
     gpg-agent = {
       enable = true;
-      enableSshSupport = true;
+      # SSH is handled by services.yubikey-agent (modules/services/default.nix);
+      # leaving gpg-agent SSH support on points SSH_AUTH_SOCK at gpg-agent and
+      # makes gpg-agent hold an exclusive smartcard lock that blocks yubikey-agent.
+      enableSshSupport = false;
       # Cache the PIN/passphrase for 8 hours, so the YubiKey prompts at most
       # once a day. Without these the agent runs on its built-in defaults —
       # default-cache-ttl 600 (the every-10-minutes re-prompt) and
@@ -68,11 +71,6 @@ in
       # `systemctl --user reload gpg-agent` -- switching alone changes nothing.
       defaultCacheTtl = 28800;
       maxCacheTtl = 28800;
-      # SSH auth through the agent has its own pair of TTLs, untouched by the
-      # two above: without these, YubiKey SSH (git push, logins) falls back to
-      # the built-in 1800 idle / 7200 max and re-prompts every half hour.
-      defaultCacheTtlSsh = 28800;
-      maxCacheTtlSsh = 28800;
       # pinentry-tty in a terminal window of its own under a graphical
       # session, on the calling tty when there is none. See pkgs/pinentry-auto.nix.
       pinentry.package = pkgs.pinentry-auto.override { terminal = config.defaultTerminal; };

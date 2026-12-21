@@ -55,7 +55,18 @@
         split row (char esep) |
         prepend ${config.home.homeDirectory}/.local/bin
         )
-        $env.SSH_AUTH_SOCK = (gpgconf --list-dirs agent-ssh-socket)
+        ${
+          if config.home.username == "codebam" then
+            ''
+              if ($env.XDG_RUNTIME_DIR? | is-not-empty) {
+                $env.SSH_AUTH_SOCK = $"($env.XDG_RUNTIME_DIR)/yubikey-agent/yubikey-agent.sock"
+              }
+            ''
+          else
+            ''
+              $env.SSH_AUTH_SOCK = (gpgconf --list-dirs agent-ssh-socket)
+            ''
+        }
         $env.GPG_TTY = (tty)
       '';
     };
