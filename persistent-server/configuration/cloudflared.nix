@@ -4,9 +4,11 @@
   # endpoints. Uses the pre-existing `hermes-telegram-server` tunnel and its
   # SOPS credential (TunnelID 94f313ae-dda9-4ed8-bac3-708efdc20d50):
   #   - obsidian.codebam.ca -> loopback nginx -> CouchDB (127.0.0.1:5984)
-  #   - hermes.codebam.ca   -> loopback nginx -> Hermes webapp (127.0.0.1:9119)
   #   - webhook.codebam.ca  -> Telegram webhook listener (127.0.0.1:8443, direct)
   #   - ci.codebam.ca       -> nixbot CI service (127.0.0.1:8010, direct)
+  # The Hermes webapp is deliberately NOT here: it is tailnet-only via
+  # Tailscale Serve (server/configuration/services.nix), so there is no
+  # hermes.codebam.ca record.
   # The loopback-only nginx vhosts enforce Host/Origin proxying; no public web
   # ports are opened (cloudflared is outbound-only).
   services = {
@@ -16,7 +18,6 @@
         credentialsFile = config.sops.secrets.cloudflared-tunnel-credentials-server.path;
         ingress = {
           "obsidian.codebam.ca" = "http://127.0.0.1:80";
-          "hermes.codebam.ca" = "http://127.0.0.1:80";
           "webhook.codebam.ca" = "http://127.0.0.1:8443";
           "ci.codebam.ca" = "http://127.0.0.1:8010";
         };
@@ -24,39 +25,6 @@
       };
     };
 
-    # Public Hermes Webapp dashboard for this server, matching the desktop vhost
-    # shape: loopback-only nginx -> gateway webapp on 127.0.0.1:9119 with basic
-    # auth from the sops `hermes-env` template. cloudflared is the only ingress.
-    nginx.virtualHosts."hermes.codebam.ca" = {
-      listen = [
-        {
-          addr = "127.0.0.1";
-          port = 80;
-        }
-        {
-          addr = "[::1]";
-          port = 80;
-        }
-      ];
-      extraConfig = ''
-        allow 127.0.0.1;
-        allow ::1;
-        deny all;
-      '';
-      locations."/" = {
-        proxyPass = "http://127.0.0.1:9119";
-        proxyWebsockets = true;
-        extraConfig = ''
-          proxy_set_header Host $host;
-          proxy_set_header X-Real-IP $remote_addr;
-          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-          proxy_set_header X-Forwarded-Proto https;
-          proxy_buffering off;
-          proxy_cache off;
-          proxy_read_timeout 3600s;
-        '';
-      };
-    };
   };
 
   systemd.services.cloudflared-tunnel-hermes-telegram-server.serviceConfig = {

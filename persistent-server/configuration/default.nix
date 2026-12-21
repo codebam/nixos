@@ -49,15 +49,15 @@
   ];
 
   # Persistent Hetzner cx53 host: compute role for cron scheduling (desktop
-  # keeps the merge/cron fleet), while owning Telegram long polling and the
-  # public Hermes Webapp dashboard at https://hermes.codebam.ca.
+  # keeps the merge/cron fleet), while owning Telegram (webhook via the
+  # tunnel) and the tailnet-only Hermes webapp (Tailscale Serve -> nginx
+  # /hermes/; no public hostname).
   # Public :22 is closed now that tailnet SSH (tailscale0 trusted interface)
   # is verified; OpenSSH stays enabled for tailnet access with the key-only
   # settings in server/configuration/services.nix.
   services = {
     hermes = {
       role = "compute";
-      allowPublicWebapp = true;
       telegramGateway = true;
     };
     openssh.openFirewall = false;

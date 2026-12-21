@@ -888,14 +888,9 @@ in
         enabled = true;
         host = "127.0.0.1";
         port = 9119;
-        # The persistent server webapp is fronted at https://hermes.codebam.ca
-        # via its cloudflared tunnel; desktop and the ephemeral compute server
-        # are tailnet-only at https://<hostname>.tail7d7a2.ts.net/hermes.
-        public_url =
-          if isPersistentServer then
-            "https://hermes.codebam.ca"
-          else
-            "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
+        # Tailnet-only on every host: Tailscale Serve (443) -> loopback nginx
+        # /hermes/ -> 127.0.0.1:9119. There is deliberately no public hostname.
+        public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
       };
       model = {
         base_url = "";

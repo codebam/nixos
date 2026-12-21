@@ -6,16 +6,6 @@
   # runs the merge/cron scheduling role and whether it owns the Telegram
   # surface are declared options, set per host, never inferred from hostname.
   options.services.hermes = {
-    allowPublicWebapp = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Allow a compute-role host to be the origin for hermes.codebam.ca via
-        cloudflared (the persistent server's Hermes Webapp dashboard). Does not
-        switch the messaging scheduling role.
-      '';
-    };
-
     telegramGateway = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -39,9 +29,8 @@
         (nixos-desktop only) runs the desktop-owned scheduling cron fleet and
         stays the merge host. "compute" (ephemeral nixos-server-ephemeral and
         persistent nixos-server) gets no desktop cron fleet; a compute host
-        may serve the Hermes webapp at hermes.codebam.ca only with the explicit
-        `services.hermes.allowPublicWebapp = true` opt-in (used by
-        nixos-server), never by accident. Telegram delivery is separately
+        The Hermes webapp is tailnet-only on every host (Tailscale Serve,
+        no public hostname). Telegram delivery is separately
         gated by `services.hermes.telegramGateway`, set only on nixos-server.
       '';
     };
@@ -56,17 +45,15 @@
 
     assertions = [
       {
-        # Structural gate for the tunnel side of the rule: a compute host must
-        # never be the origin for hermes.codebam.ca, whatever tunnel name a
-        # future edit gives it. Telegram delivery is long polling, so no host
-        # needs this ingress for Telegram.
+        # The Hermes webapp is tailnet-only: no host may route it via
+        # cloudflared, whatever tunnel name a future edit gives it. Telegram
+        # keeps its own webhook.codebam.ca ingress; the webapp rides
+        # Tailscale Serve -> loopback nginx /hermes/ instead.
         assertion =
-          config.services.hermes.role == "messaging"
-          || config.services.hermes.allowPublicWebapp
-          || !lib.any (tunnel: lib.any (host: host == "hermes.codebam.ca") (lib.attrNames tunnel.ingress)) (
+          !lib.any (tunnel: lib.any (host: host == "hermes.codebam.ca") (lib.attrNames tunnel.ingress)) (
             lib.attrValues config.services.cloudflared.tunnels
           );
-        message = "services.hermes.role=compute hosts must not route hermes.codebam.ca via cloudflared unless services.hermes.allowPublicWebapp is explicitly true";
+        message = "the Hermes webapp is tailnet-only; hermes.codebam.ca must not appear in cloudflared tunnel ingress";
       }
     ];
   };
