@@ -93,6 +93,12 @@ rec {
   # differ. See pkgs/mcp-viewport.nix.
   mcp-viewport = pkgs.callPackage ./mcp-viewport.nix { inherit dsh-tool-viewport; };
 
+  # Persistent bridge: `viewport mcp` on ONE control-socket connection for the
+  # whole session, launched from the live system path so /proc/<pid>/exe
+  # attestation accepts it. The Node server above stays buildable for one cycle
+  # as the fallback (home/viewport-mcp.nix's nodeServer flag).
+  viewport-mcp-bridge = pkgs.callPackage ./viewport-mcp-bridge.nix { };
+
   # Personal quantum Universe Splitter CLI (github:codebam/usplit). home/home.nix
   # wraps the binary so QUFLIP_API_KEY is read from /run/secrets/quflip-api-key
   # at runtime rather than baked into the store.
