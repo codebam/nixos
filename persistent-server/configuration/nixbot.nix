@@ -64,6 +64,13 @@ in
       assertion = cfg.evalWorkerCount == null || cfg.evalWorkerCount <= 8;
       message = "services.nixbot.evalWorkerCount must not exceed 8 workers (daemon cores=2 budget, persistent-server/configuration/nix.nix).";
     }
+    {
+      assertion =
+        cfg.evalWorkerCount == null
+        || cfg.evalMaxMemorySize == null
+        || cfg.evalWorkerCount * cfg.evalMaxMemorySize <= 16384;
+      message = "services.nixbot eval envelope (workers * max-memory-size) must stay <= 16384 MiB on this 32 GiB host.";
+    }
   ];
 
   services.nixbot = {
@@ -89,12 +96,17 @@ in
     # Daemon limits live in ./nix.nix (max-jobs = 8, cores = 2, on a
     # 16 vCPU / 32 GiB cx53). nixbot concurrency is capped at the same
     # envelope: at most 8 concurrent attribute builds, one evaluation at
-    # a time, 4 eval workers x 2 GiB = 8 GiB worst case (headroom for the
+    # a time, 2 eval workers x 8 GiB = 16 GiB worst case (headroom for the
     # daemon's own builds). Tighten here, never widen past nix.nix.
     buildConcurrency = 8;
     evalConcurrency = 1;
-    evalWorkerCount = 4;
-    evalMaxMemorySize = 2048;
+    # The nixos-desktop check alone exceeded the old 4x2048=8192 MiB
+    # budget ("even when run alone", build #1 2026-12-21) while
+    # nixos-server needed ~0.9 GiB alloc. 2 workers x 8192 MiB keeps the
+    # same 16 GiB envelope with a per-worker cap a full desktop closure
+    # evaluation actually fits in; evalConcurrency stays 1.
+    evalWorkerCount = 2;
+    evalMaxMemorySize = 8192;
 
     # GitHub App integration: app nixbot-codebam, installed on
     # codebam/nixos only. Credentials come from sops (root-only mounts,
