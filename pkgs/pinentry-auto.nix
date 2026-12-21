@@ -1,6 +1,7 @@
 {
   lib,
   writeShellApplication,
+  bash,
   coreutils,
   gnused,
   pinentry-tty,
@@ -49,7 +50,9 @@ writeShellApplication {
     }
     trap cleanup EXIT
 
-    "$term" -e sh -c "tty > $tmp/tty; exec sleep 2147483647" &
+    # Absolute paths so terminals launched from a minimal systemd user unit
+    # PATH (e.g. yubikey-agent.service, which omits sh/bash) still exec cleanly.
+    "$term" -e ${lib.getExe' bash "sh"} -c "${lib.getExe' coreutils "tty"} > $tmp/tty; exec ${lib.getExe' coreutils "sleep"} 2147483647" &
     term_pid=$!
 
     # Wall clock, not a handshake: the window reports its pty by writing the
