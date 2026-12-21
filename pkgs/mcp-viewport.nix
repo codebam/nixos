@@ -7,6 +7,9 @@
   grim,
 }:
 
+# The Node MCP transport. Kept buildable as the documented one-line fallback:
+# home/viewport-mcp.nix defaults argv to pkgs.viewport-mcp-bridge; flipping
+# nodeServer to true there points argv back at this package.
 stdenvNoCC.mkDerivation {
   pname = "mcp-viewport";
   version = "0.1.0";
