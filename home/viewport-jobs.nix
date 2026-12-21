@@ -102,7 +102,9 @@ in
         Service = {
           Type = "oneshot";
           ExecStart = "${lib.getExe fuzzScript}";
-          WorkingDirectory = "${stateRoot}/fuzz-work";
+          # No WorkingDirectory: the wrapper seeds/cds into its work copy
+          # itself; a nonexistent CHDIR target fails the unit before ExecStart.
+          ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p \"${stateRoot}\"";
           Nice = 10;
           IOSchedulingClass = "idle";
           CPUQuota = "400%";
@@ -132,7 +134,8 @@ in
         Service = {
           Type = "oneshot";
           ExecStart = "${lib.getExe mutantsScript}";
-          WorkingDirectory = "${stateRoot}/mutants-work";
+          # No WorkingDirectory (see fuzz job): wrapper seeds + cds itself.
+          ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p \"${stateRoot}\"";
           Nice = 10;
           IOSchedulingClass = "idle";
           CPUQuota = "400%";
