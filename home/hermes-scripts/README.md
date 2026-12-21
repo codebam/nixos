@@ -21,14 +21,15 @@ symlinks pointing into `/nix/store`).
 `vault-intake-pending.py` is **not** a default-profile cron script: it is
 installed by `cronScripts` in `home/hermes-profiles.nix` into
 `~/.hermes/profiles/archiver/scripts/`. It is the `--monitor-script` source for
-the `obsidian-intake` cron in the archiver profile (every 15m, deliver
+the `obsidian-intake` cron in the archiver profile (every 1m fallback poll +
+inotify watcher in `home/vault-intake-watch.nix`, deliver
 `bot-chat:default` so `NEEDS_INPUT` reaches the interactive default agent),
 which the manager creates as runtime state after the switch. The manager's
 runtime cron must pass `--interpreter /etc/profiles/per-user/codebam/bin/python3`
 for this `.py` monitor under the Nix-packaged Hermes (the store PM venv is
 absent), per `docs/obsidian-livesync.md`. It prints
 `pending: none` or one sorted `<filename> <first16 sha256>` line per pending
-capture directly under `~/Documents/notes/Intake/` (skipping `README.md`,
+*settled* capture (untouched ≥60s) directly under `~/Documents/notes/Intake/` (skipping `README.md`,
 hidden files, subdirectories such as `Processed/`, and non
 `.md`/`.markdown`/`.txt` files). See `docs/obsidian-livesync.md`.
 

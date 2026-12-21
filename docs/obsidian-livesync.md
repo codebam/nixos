@@ -155,7 +155,7 @@ The `obsidian-intake` cron job is **runtime state**, not declarative; the
 manager creates it after the switch with:
 
 ```sh
-hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
+hermes -p archiver cron create 'every 1m' "<intake curation prompt>" \
   --name obsidian-intake --monitor-script vault-intake-pending.py \
   --deliver bot-chat:default --workdir /home/codebam/Documents/notes \
   --interpreter /etc/profiles/per-user/codebam/bin/python3
@@ -171,7 +171,17 @@ hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
   profile's canonical Bot Chat as a message the interactive default agent
   handles; this is how intake "grills" Sean. No pending → `NO_REPLY`
   suppresses delivery.
-- The monitor prints `pending: none` when no direct pending capture exists
+- **Instant pickup + 60s settle (2026-12-21):** `home/vault-intake-watch.nix`
+  (server-only user service `vault-intake-watch`) runs `inotifywait` on
+  `Intake/` and fires `hermes -p archiver cron run e265cf1557c9` on every
+  save/move. The cron schedule itself is `every 1m` as a fallback poll
+  (Hermes durations are minute-granular; the *watcher* is the instant path).
+  The monitor enforces the settle gate: only files whose mtime is at least
+  60s old are reported, so a file being actively edited stays invisible
+  until it has been untouched for a minute, then the next tick (watcher or
+  fallback) wakes archiver. Unchanged monitor output still suppresses the
+  agent run, so repeated fires while editing cost ticks, not tokens.
+- The monitor prints `pending: none` when no direct *settled* pending capture exists
   (skipping `README.md`, hidden files, subdirectories such as `Processed/`, and
   non `.md`/`.markdown`/`.txt` files), otherwise one sorted
   `<filename> <first16 of sha256(file bytes)>` line per pending file. Behavior:
@@ -210,7 +220,7 @@ hermes -p archiver cron create 'every 15m' "<intake curation prompt>" \
   If the DB is ever re-migrated or rebuilt, restore that `_local` document
   before clients connect.
 - Earlier desktop job facts (retired): id `4d41751c8383`, created 2026-12-18,
-  schedule `every 15m`, monitor `vault-intake-pending.py`, deliver
+  schedule `every 1m` (fallback poll; see watcher note below), monitor `vault-intake-pending.py`, deliver
   `bot-chat:default`, interpreter `/etc/profiles/per-user/codebam/bin/python3`.
 
 - XERJ indexes `~/Documents/notes` under prefix `notes` via

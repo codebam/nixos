@@ -431,6 +431,7 @@
                   ./home/sweep-targets.nix
                   ./home/merge-train.nix
                   ./home/viewport-jobs.nix
+                  ./home/vault-intake-watch.nix
                 ];
                 sharedModules = [
                   inputs.sops-nix.homeManagerModules.sops
