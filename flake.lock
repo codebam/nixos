@@ -872,11 +872,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797753081,
-        "narHash": "sha256-9CbNjJJg+uaXbP2rx8L3KbKfbkXSvSl5zRHAb0lyWwo=",
+        "lastModified": 1797842133,
+        "narHash": "sha256-Rv+uBmzqwFwdsG7GJpJLRXSdAneIvqSJ7/1pBwDCJSQ=",
         "owner": "codebam",
         "repo": "viewport",
-        "rev": "67787946069cde11b74afe3ab4156c6b11a9a479",
+        "rev": "ba759d1cd0f1db4ac1e5d5d88722381571e173aa",
         "type": "github"
       },
       "original": {

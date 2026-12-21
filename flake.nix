@@ -429,6 +429,7 @@
                   ./home/gcp-cloud-build.nix
                   ./home/sweep-targets.nix
                   ./home/merge-train.nix
+                  ./home/viewport-jobs.nix
                 ];
                 sharedModules = [
                   inputs.sops-nix.homeManagerModules.sops
