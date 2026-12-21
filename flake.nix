@@ -43,11 +43,12 @@
     # the patch only applies to the patchelf its own lock resolves (0.19.2). Our
     # pin resolves 0.15.2, where the hunk offsets do not match and the build fails
     # outright.
-    # Hermes's `stable` channel is a release tag (upstream has no stable git
-    # branch). Pin the Nix-built package to that stable release; bump the tag
-    # deliberately when moving the fleet to a newer stable release.
+    # Hermes's `canary` channel: dated prerelease tags cut from main
+    # (upstream has no stable git branch; `v1.0.8` was the last stable pin).
+    # Pin the Nix-built package to the latest canary tag; bump the tag
+    # deliberately (canary tracks main closely and can break the module).
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent/v1.0.8";
+      url = "github:NousResearch/hermes-agent/canary.20261221T065238Z-v1.0.8";
       # Keep nixpkgs separate (upstream patches patchelf 0.19.2; root has 0.15.2).
       inputs = {
         flake-parts.follows = "stylix/flake-parts";
