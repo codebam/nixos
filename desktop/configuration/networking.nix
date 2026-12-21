@@ -34,9 +34,21 @@ in
 
   # This host is the tailnet subnet-router/exit-node; the laptop and
   # Steam Deck stay client-only (see modules/services/default.nix).
+  # extraSetFlags re-applies the advertisement on every boot via
+  # tailscaled-set: without it the pref lives only in /var/lib/tailscale,
+  # so any `tailscale set --advertise-exit-node=false` cleanup (or a state
+  # wipe) silently un-lists the exit node from Android/client pickers.
+  # Both families are required together -- the CLI refuses 0.0.0.0/0 alone.
+  # Peers still need a grant to autogroup:internet (tailnet policy in the
+  # Tailscale console/API, tag:server -> autogroup:internet); without it
+  # peers see only the tailnet /32s even though the routes are enabled.
   services.tailscale = {
     openFirewall = lib.mkForce true;
     useRoutingFeatures = lib.mkForce "both";
+    extraSetFlags = [
+      "--advertise-exit-node"
+      "--advertise-routes=0.0.0.0/0,::/0"
+    ];
   };
 
   networking = {
