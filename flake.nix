@@ -108,6 +108,16 @@
       url = "github:spitfire05/curseforge-appimage-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Self-hosted nixbot CI (Mic92/nixbot), prepared disabled on
+    # nixos-server only (persistent-server/configuration/nixbot.nix):
+    # upstream is pre-1.0 and breaks module options between revisions, so
+    # pin the exact rev and bump deliberately with a rebuild to verify.
+    # Rev is upstream HEAD at declaration time (2026-12-03). Follow the
+    # host nixpkgs so the module evaluates against the fleet's nixpkgs.
+    nixbot = {
+      url = "github:Mic92/nixbot/21b4bfd2c669e576d98c4ebe7587671d1c4c59fc";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -400,6 +410,7 @@
             { nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux"; }
             inputs.disko.nixosModules.disko
             inputs.sops-nix.nixosModules.sops
+            inputs.nixbot.nixosModules.nixbot
             inputs.home-manager.nixosModules.home-manager
             inputs.nix-index-database.nixosModules.nix-index
             ./persistent-server/configuration
