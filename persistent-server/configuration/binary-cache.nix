@@ -31,7 +31,7 @@
 #
 # Bounded builds: run agent builds inside
 # `systemd-run --user --scope -p MemoryMax=24G` (see ./nix.nix). The daemon
-# stays at max-jobs=8, cores=2.
+# stays at max-jobs=4, cores=4.
 let
   secretKey = config.sops.secrets.nix-serve-key.path;
   pushScript = pkgs.writeShellApplication {

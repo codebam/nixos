@@ -35,7 +35,7 @@
 > 32 GiB (`MemoryMax=24G`, `TERMINAL_LOCAL_MEMORY_MAX_MB=4096`,
 > `CARGO_BUILD_JOBS=8`, bubblewrap `memory_mb=4096`,
 > `kanban.max_in_progress=12` / `6` per profile); Nix `max-jobs=8`,
-> `cores=2`, GC `min-free=16 GiB` / `max-free=32 GiB`.
+> `cores=4`, GC `min-free=16 GiB` / `max-free=32 GiB`.
 
 > **2026-12-18 update:** this host is now named `nixos-server` (flake host
 > `.#nixos-server`, Tailscale MagicDNS `nixos-server.tail7d7a2.ts.net`). The
@@ -139,7 +139,7 @@ provisioned (see below).
 | `persistent-server/configuration/boot.nix` | GRUB hybrid BIOS/UEFI on root disk; mounted labels `nixos` (`/`), `ESP` (`/boot`); `/srv` is a plain directory on the root filesystem; no preservation |
 | `persistent-server/configuration/data-layout.nix` | boot `tmpfiles` creates `/srv`, `/srv/git`, `/srv/hermes`, `/srv/hermes/workspaces` owned by `codebam:users` |
 | `persistent-server/configuration/networking.nix` | Hetzner virtio DHCP networkd, hostname, firewall, desktop hosts pin |
-| `persistent-server/configuration/nix.nix` | 16 vCPU / 32 GiB / 320 GiB build concurrency (`max-jobs = 8`, `cores = 2`, GC `min-free = 16 GiB` / `max-free = 32 GiB`) and trusted user |
+| `persistent-server/configuration/nix.nix` | 16 vCPU / 32 GiB / 320 GiB build concurrency (`max-jobs = 4`, `cores = 4`, GC `min-free = 16 GiB` / `max-free = 32 GiB`) and trusted user |
 | `persistent-server/configuration/sops.nix` | persistent host age identity, coding-agent/CouchDB/R2 secrets and Hermes templates |
 | `persistent-server/configuration/users.nix` | appends the new ML-DSA public key to the reused server user config |
 | `persistent-server/configuration/couchdb.nix` | sets CouchDB state to `/srv/couchdb` on the main disk and requires `/srv/couchdb` |
@@ -526,7 +526,7 @@ larger ephemeral `nixos-server-ephemeral`:
 
 The 12 workers × 4 GiB command cap, 24G gateway cgroup cap, and shared 50%
 zram swap keep the durable host responsive on 32 GiB RAM. Nix build
-concurrency on the persistent host is `max-jobs = 8`, `cores = 2`, with
+concurrency on the persistent host is `max-jobs = 4`, `cores = 4`, with
 `min-free = 16 GiB` / `max-free = 32 GiB` GC bounds on the 320 GiB root disk.
 The ephemeral server and desktop keep their existing large-host values.
 

@@ -53,8 +53,8 @@ in
   #     so nixbot complements — not replaces — their GitHub Actions.
   assertions = [
     {
-      assertion = cfg.buildConcurrency == null || cfg.buildConcurrency <= 8;
-      message = "services.nixbot.buildConcurrency must not exceed the daemon max-jobs=8 (persistent-server/configuration/nix.nix).";
+      assertion = cfg.buildConcurrency == null || cfg.buildConcurrency <= 4;
+      message = "services.nixbot.buildConcurrency must not exceed the daemon max-jobs=4 (persistent-server/configuration/nix.nix).";
     }
     {
       assertion = cfg.evalConcurrency == 1;
@@ -62,7 +62,7 @@ in
     }
     {
       assertion = cfg.evalWorkerCount == null || cfg.evalWorkerCount <= 8;
-      message = "services.nixbot.evalWorkerCount must not exceed 8 workers (daemon cores=2 budget, persistent-server/configuration/nix.nix).";
+      message = "services.nixbot.evalWorkerCount must not exceed 8 workers (daemon cores=4 budget, persistent-server/configuration/nix.nix).";
     }
     {
       assertion =
@@ -93,18 +93,24 @@ in
 
     buildSystems = [ "x86_64-linux" ];
 
-    # Daemon limits live in ./nix.nix (max-jobs = 8, cores = 2, on a
+    # Daemon limits live in ./nix.nix (max-jobs = 4, cores = 4, on a
     # 16 vCPU / 32 GiB cx53). nixbot concurrency is capped at the same
-    # envelope: at most 8 concurrent attribute builds, one evaluation at
+    # envelope: at most 4 concurrent attribute builds, one evaluation at
     # a time, 2 eval workers x 8 GiB = 16 GiB worst case (headroom for the
     # daemon's own builds). Tighten here, never widen past nix.nix.
-    buildConcurrency = 8;
+    buildConcurrency = 4;
     # voxtype's checkPhase (cargo test compile, -j2 release) legitimately
     # goes silent >20min under full-host parallel load and was killed by
     # the default 1200s cap in build #6 (2026-12-21) after a flawless
-    # 21m buildPhase. 3600s silent / 10800s total keeps a real hang
-    # bounded without killing slow-but-alive Rust test compiles.
+    # 21m buildPhase. 3600s silent keeps a real hang bounded without
+    # killing slow-but-alive Rust test compiles.
     buildMaxSilentTime = 3600;
+    # The steamdeck check builds Jovian's custom valve kernel from scratch
+    # (no substitute exists): build #9 (2026-12-21) died at the upstream
+    # 10800s default still compiling drivers/ (~16.8k objects, no vmlinux
+    # link). 21600s (6h) total with the daemon reshaped to 4x4 (-j4 kernel)
+    # puts a cold valve build at ~1.5-2h wall time.
+    buildTimeout = 21600;
     evalConcurrency = 1;
     # The nixos-desktop check alone exceeded the old 4x2048=8192 MiB
     # budget ("even when run alone", build #1 2026-12-21) while

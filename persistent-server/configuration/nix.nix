@@ -5,13 +5,16 @@ _: {
     trusted-users = [ "codebam" ];
 
     # Hetzner Cloud cx53: 16 vCPU / 32 GiB RAM / 320 GiB local SSD (OS,
-    # packages, and /srv data). Eight jobs x 2 cores uses all 16 vCPUs without
-    # letting parallel Nix builds overcommit 32 GiB. The 320 GiB root triggers
+    # packages, and /srv data). Four jobs x 4 cores uses all 16 vCPUs without
+    # letting parallel Nix builds overcommit 32 GiB (reshaped 2026-12-21 from
+    # 8x2: a -j2 kernel build cannot finish the valve kernel inside nixbot's
+    # old 3h cap — build #9 died at 16.8k objects — while -j4 halves it at the
+    # same total envelope). The 320 GiB root triggers
     # GC at 16 GiB free and caps a pass at 32 GiB freed, leaving room for the
     # store, /tmp, and the 50% zram swap.
     #
     # Bounded agent builds (NOT a daemon setting -- do not raise the daemon
-    # past 8x2 to compensate): run heavy builds from Kanban workers inside
+    # past 4x4 to compensate): run heavy builds from Kanban workers inside
     # an explicit user scope so a runaway derivation is OOM-contained to the
     # worker instead of taking the gateway with it:
     #
@@ -50,8 +53,8 @@ _: {
     # needed if a path must survive this host's GC (14d timer in
     # modules/system/nix.nix) -- see binary-cache.nix in this directory for
     # the push helper that uses the existing nix-serve-key.
-    max-jobs = 8;
-    cores = 2;
+    max-jobs = 4;
+    cores = 4;
     min-free = 16 * 1024 * 1024 * 1024;
     max-free = 32 * 1024 * 1024 * 1024;
   };
