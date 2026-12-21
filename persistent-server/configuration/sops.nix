@@ -113,6 +113,7 @@ in
       nixbot-github-app-key = rootSecret;
       nixbot-github-webhook-secret = rootSecret;
       nixbot-oauth-client-id = rootSecret;
+      nixbot-oauth-secret = rootSecret;
     }
     // lib.mergeAttrsList (
       map

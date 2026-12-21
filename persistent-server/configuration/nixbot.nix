@@ -11,8 +11,8 @@ in
   # ENABLED 2026-12-21: GitHub App nixbot-codebam exists and is installed
   # on codebam/nixos; the three credential files live in sops
   # (nixbot-github-app-key / nixbot-github-webhook-secret /
-  # nixbot-oauth-client-id) and DNS+ingress for ci.codebam.ca exist.
-  # OAuth login stays off (no client secret) — see below. Upstream:
+  # nixbot-oauth-client-id / nixbot-oauth-secret) and DNS+ingress for
+  # ci.codebam.ca exist. Upstream:
   # 21b4bfd2c669e576d98c4ebe7587671d1c4c59fc, flake.nix outputs
   # `nixosModules.nixbot` (nixosModules/nixbot.nix) and `packages.nixbot`
   # (packages/nixbot.nix). Imported only on nixos-server (wired in the
@@ -98,17 +98,17 @@ in
 
     # GitHub App integration: app nixbot-codebam, installed on
     # codebam/nixos only. Credentials come from sops (root-only mounts,
-    # handed over by LoadCredential). OAuth login button stays OFF: the
-    # upstream assertion requires oauthId+oauthSecretFile together and
-    # no client secret exists yet (the staged `secret` file is the
-    # webhook secret). Webhooks/builds/check-runs do not need OAuth;
-    # admin UI access then goes through personal API tokens or
-    # allowUnauthenticatedControl behind the tunnel (off by default).
+    # handed over by LoadCredential). OAuth login is wired (client ID +
+    # client secret together, per the upstream assertion) so the
+    # `github:codebam` admin can log in and enable projects in the UI.
+    # The staged `secret` file is the webhook secret, not OAuth.
     github = {
       enable = true;
       appId = 6322095;
       appSecretKeyFile = config.sops.secrets.nixbot-github-app-key.path;
       webhookSecretFile = config.sops.secrets.nixbot-github-webhook-secret.path;
+      oauthId = "Iv23liyHh8VtR63EAw3T";
+      oauthSecretFile = config.sops.secrets.nixbot-oauth-secret.path;
     };
 
     # Proven required on this Lix host (see caveats at the top): the
@@ -133,9 +133,8 @@ in
   #   - sops keys nixbot-github-app-key / nixbot-github-webhook-secret /
   #     nixbot-oauth-client-id hold the staged files from
   #     ~/nixbot-secrets on nixos-desktop.
-  #   - OAuth login intentionally not wired (no client secret); enable
-  #     by adding sops nixbot-oauth-secret + github.oauthId/oauthSecretFile
-  #     together.
+  #   - OAuth login wired 2026-12-21 (sops nixbot-oauth-secret +
+  #     github.oauthId/oauthSecretFile together).
   #   - First-run project enablement happens in the web UI as admin, or
   #     via the legacy `build-with-buildbot` topic import on an empty DB.
   # ---------------------------------------------------------------------
