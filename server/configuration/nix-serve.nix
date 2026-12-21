@@ -22,6 +22,18 @@
     bindAddress = "0.0.0.0";
 
     secretKeyFile = config.sops.secrets.nix-serve-key.path;
+
+    # Signing happens HERE, at serve time -- this is the push path. A path
+    # built on this host (by codebam via the daemon or locally) lands in
+    # /nix/store unsigned (ValidPaths.sigs NULL; verified 2026-12-21 with
+    # two probe builds) and is still substituted by the fleet because
+    # nix-serve-ng signs the narinfo on the fly and clients verify against
+    # `nixos-desktop-1` (modules/system/nix.nix extra-trusted-public-keys,
+    # priority 25 on clients / 30 Priority: here). Do NOT add
+    # `secret-key-files` to the daemon to "sign builds" -- the daemon never
+    # signs; only this unit's LoadCredential key does. For paths that must
+    # leave signed (GCS retention past the 14d GC), see
+    # persistent-server/configuration/binary-cache.nix (nix-cache-push).
   };
 
   # Ephemeral builder host: cache must never starve builds.
