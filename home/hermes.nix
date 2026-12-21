@@ -956,7 +956,6 @@ in
           "file"
           "browser"
           "vision"
-          "computer_use"
           "image_gen"
           "tts"
           "memory"
@@ -998,6 +997,7 @@ in
           "kanban"
           "skills"
           "delegation"
+          "computer_use"
         ];
         gui = [
           "web"
@@ -1005,6 +1005,7 @@ in
           "kanban"
           "skills"
           "delegation"
+          "computer_use"
         ];
         telegram = [
           "web"
@@ -1012,8 +1013,13 @@ in
           "kanban"
           "skills"
           "delegation"
+          "computer_use"
         ];
       };
+      # Live-desk CUA: native Wayland backend against the user's Viewport
+      # session (pure Wayland now; the bot screen :20 is separate). Without
+      # this the driver probes X11-only and sees zero windows.
+      computer_use.native_wayland = true;
       web = {
         # `deepseek-search-fetch` (enabled in plugins.enabled, in the default
         # profile's plugins dir) is a web *backend* provider, not a tool: it
@@ -1325,6 +1331,10 @@ in
       Environment=RUSTC_WRAPPER=sccache
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${gatewayPath}
+      # cua-driver lives in ~/.hermes/tools (PM-pinned, not on PATH here).
+      # Without this the computer_use provider's is_available() check fails
+      # and the tool silently vanishes from every session.
+      Environment=HERMES_CUA_DRIVER_CMD=${config.home.homeDirectory}/.hermes/tools/cua-driver-0.52.0-linux-x64/cua-driver
       # Persistent Hetzner cx53 has 32 GiB RAM: cap the gateway cgroup at
       # 24G so ~8 GiB stays for the kernel/OS, CouchDB, and obsidian-vault-sync
       # while zram (50%) absorbs spill. On the ephemeral Vultr host / desktop
