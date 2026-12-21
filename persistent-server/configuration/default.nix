@@ -37,6 +37,7 @@
     ./data-layout.nix
     ./networking.nix
     ./nix.nix
+    ./binary-cache.nix
     ./sops.nix
     ./cloudflared.nix
     ./users.nix
