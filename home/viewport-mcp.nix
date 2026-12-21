@@ -25,10 +25,20 @@ in
 
     Its screenshots are the live screen and its clicks, wheel turns and
     keystrokes land in the real session a person is sitting at. Screenshot
-    first, act in small steps, screenshot again to check, and keep the user
-    told what you are about to do to their screen. Coordinates are layout
-    pixels of the whole desktop, (0, 0) at the screenshot's top-left corner.
-    If no Viewport session is running, the tool reports the client's own error;
-    say so rather than reaching for another input path.
+    first: one fused `screenshot` call returns both the image and the indexed
+    window list (`#1 id=.. title=.. app_id=.. @ bounds`). Identical frames are
+    hash-deduplicated ("frame unchanged since capture N", fresh window indices,
+    no image), so do not re-screenshot blindly; act in small steps and pass
+    `capture_after: true` on an input action to get the after-state in the same
+    result (skipped on failure, never faked). `click`, `scroll` and `drag` can
+    address a window by index (`window: "#1"`) or id from the last capture
+    instead of guessing coordinates; the window list is size-only today (no
+    x/y from the compositor yet), so those clicks report themselves as
+    approximate output-centre fallbacks. Coordinates are layout pixels of the
+    whole desktop, (0, 0) at the screenshot's top-left corner. Every action
+    ends with a JSON verdict line (`effect: unverifiable` for injected input,
+    so re-capture to confirm; a refusal carries the client's code). If no
+    Viewport session is running, the tool reports the client's own error; say
+    so rather than reaching for another input path.
   '';
 }
