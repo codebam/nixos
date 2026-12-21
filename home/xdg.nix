@@ -41,17 +41,15 @@ in
     };
     mimeApps = {
       enable = true;
-      # The id is chromium-browser.desktop, NOT chromium.desktop: the nixpkgs
-      # chromium/ungoogled-chromium package installs its entry from upstream as
-      # chromium-browser.desktop. Naming a non-existent .desktop here fails
-      # silently -- xdg-mime falls through to the generic handler list, where
-      # Chrome (also installed, and claiming http/https/text/html) wins the
-      # alphabetical tie. Symptom: links open in Chrome despite this config.
+      # Firefox is the default browser (firefox.desktop, installed by the
+      # programs.firefox home module). Naming a non-existent .desktop here
+      # fails silently -- xdg-mime falls through to the generic handler list,
+      # where another installed browser claiming http/https/text/html wins.
       defaultApplications = {
-        "text/html" = "google-chrome.desktop";
-        "x-scheme-handler/http" = "google-chrome.desktop";
-        "x-scheme-handler/https" = "google-chrome.desktop";
-        "x-scheme-handler/about" = "google-chrome.desktop";
+        "text/html" = "firefox.desktop";
+        "x-scheme-handler/http" = "firefox.desktop";
+        "x-scheme-handler/https" = "firefox.desktop";
+        "x-scheme-handler/about" = "firefox.desktop";
         "inode/directory" = "term-folder.desktop";
       };
     };
