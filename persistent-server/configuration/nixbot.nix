@@ -1,10 +1,18 @@
-{ config, ... }:
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
 let
   cfg = config.services.nixbot;
 in
 {
-  # PREPARE ONLY — do not enable until the human-only steps at the bottom
-  # of this file exist. Upstream: Mic92/nixbot rev
+  # ENABLED 2026-12-21: GitHub App nixbot-codebam exists and is installed
+  # on codebam/nixos; the three credential files live in sops
+  # (nixbot-github-app-key / nixbot-github-webhook-secret /
+  # nixbot-oauth-client-id) and DNS+ingress for ci.codebam.ca exist.
+  # OAuth login stays off (no client secret) — see below. Upstream:
   # 21b4bfd2c669e576d98c4ebe7587671d1c4c59fc, flake.nix outputs
   # `nixosModules.nixbot` (nixosModules/nixbot.nix) and `packages.nixbot`
   # (packages/nixbot.nix). Imported only on nixos-server (wired in the
@@ -59,7 +67,7 @@ in
   ];
 
   services.nixbot = {
-    enable = false;
+    enable = true;
 
     # Required even while disabled: `domain` has no default in the module.
     domain = "ci.codebam.ca";
@@ -88,24 +96,25 @@ in
     evalWorkerCount = 4;
     evalMaxMemorySize = 2048;
 
-    # GitHub App integration — INTENTIONALLY left unset while disabled.
-    # When the human-only App exists (see below), flip github.enable and
-    # fill these from sops secret paths (values never in git):
-    #   github.appId             = <numeric GitHub App ID>  # not a secret
-    #   github.appSecretKeyFile  = config.sops.secrets.nixbot-github-app-key.path
-    #   github.webhookSecretFile = config.sops.secrets.nixbot-github-webhook-secret.path
-    #   github.oauthId           = "<GitHub App OAuth client ID>"  # pair with:
-    #   github.oauthSecretFile   = config.sops.secrets.nixbot-github-oauth-secret.path
-    # Upstream asserts oauthId/oauthSecretFile are set together. Declaring
-    # the sops secrets themselves is a separate, human-approved change to
-    # ./sops.nix + secrets/secrets.yaml — out of scope here, since the keys
-    # do not exist yet and sops-nix would fail activation if declared now.
-    # Also required before flipping enable (proven necessary by probe):
-    #   packages.nix-eval-jobs =
-    #     inputs.nixbot.packages.${pkgs.stdenv.hostPlatform.system}.nix-eval-jobs;
-    # (the module argument list above would then need `inputs`/`pkgs` —
-    # probe used exactly this pin, see caveats at the top of this file.)
-    github.enable = false;
+    # GitHub App integration: app nixbot-codebam, installed on
+    # codebam/nixos only. Credentials come from sops (root-only mounts,
+    # handed over by LoadCredential). OAuth login button stays OFF: the
+    # upstream assertion requires oauthId+oauthSecretFile together and
+    # no client secret exists yet (the staged `secret` file is the
+    # webhook secret). Webhooks/builds/check-runs do not need OAuth;
+    # admin UI access then goes through personal API tokens or
+    # allowUnauthenticatedControl behind the tunnel (off by default).
+    github = {
+      enable = true;
+      appId = 6322095;
+      appSecretKeyFile = config.sops.secrets.nixbot-github-app-key.path;
+      webhookSecretFile = config.sops.secrets.nixbot-github-webhook-secret.path;
+    };
+
+    # Proven required on this Lix host (see caveats at the top): the
+    # pkgs nix-eval-jobs replaced by modules/lix.nix fails to evaluate
+    # inside nixbot; upstream's own patched package evaluates cleanly.
+    packages.nix-eval-jobs = inputs.nixbot.packages.${pkgs.stdenv.hostPlatform.system}.nix-eval-jobs;
 
     # Database: upstream defaults to a local PostgreSQL (peer auth over
     # the unix socket); no extra wiring needed before enablement.
@@ -113,35 +122,21 @@ in
   };
 
   # ---------------------------------------------------------------------
-  # HUMAN-ONLY STEPS before enablement (none performed in this card):
-  #
-  # 1. Create the GitHub App (github.com/settings/apps/new), suggested name
-  #    `nixbot-codebam` (must be globally unique on GitHub):
-  #    - Homepage URL: https://ci.codebam.ca
-  #    - Webhook (Active): URL https://ci.codebam.ca/webhooks/github,
-  #      secret = the value later stored as sops `nixbot-github-webhook-secret`
-  #    - Callback URL (OAuth): https://ci.codebam.ca/auth/github/callback
-  #    - Repository permissions: Contents read-only, Checks read+write,
-  #      Metadata read-only, Pull requests read-only, Issues read-only
-  #      (Contents / Pull requests read+write only if effects must push
-  #      branches or comment — see upstream docs/GITHUB.md)
-  #    - Subscribe to events: Push, Pull request, Check run, Check suite,
-  #      Issue comment
-  #    - Save the numeric App ID and the OAuth client ID/secret, and
-  #      generate + download the App private key (.pem).
-  # 2. Install the App on the repos nixbot should build (Settings ->
-  #    GitHub Apps -> Configure; re-accept if permissions later change).
-  # 3. Create DNS for ci.codebam.ca and add the tunnel ingress
-  #    "ci.codebam.ca" -> http://127.0.0.1:8010 in ./cloudflared.nix
-  #    (separate card owns cloudflared.nix; not touched here).
-  # 4. Add sops secret NAMES (values only via `sops secrets/secrets.yaml`,
-  #    never in git) and declare them in ./sops.nix, e.g.:
-  #      nixbot-github-app-key          (.pem contents)
-  #      nixbot-github-webhook-secret   (must match the App webhook secret)
-  #      nixbot-github-oauth-secret     (OAuth client secret)
-  # 5. Flip services.nixbot.enable = true and services.nixbot.github.enable
-  #    = true, fill github.appId / appSecretKeyFile / webhookSecretFile /
-  #    oauthId / oauthSecretFile as sketched above, re-check the lix
-  #    nix-eval-jobs caveat, then build + switch nixos-server.
+  # Enablement state (2026-12-21, all verified before flipping):
+  #   - GitHub App nixbot-codebam created with homepage
+  #     https://ci.codebam.ca, webhook
+  #     https://ci.codebam.ca/webhooks/github (Active), the five
+  #     subscribed events, and the minimal permissions in the App.
+  #   - Installed on codebam/nixos only (verified via installation API).
+  #   - DNS ci.codebam.ca -> hermes-telegram-server tunnel (proxied
+  #     CNAME) and cloudflared ingress -> 127.0.0.1:8010.
+  #   - sops keys nixbot-github-app-key / nixbot-github-webhook-secret /
+  #     nixbot-oauth-client-id hold the staged files from
+  #     ~/nixbot-secrets on nixos-desktop.
+  #   - OAuth login intentionally not wired (no client secret); enable
+  #     by adding sops nixbot-oauth-secret + github.oauthId/oauthSecretFile
+  #     together.
+  #   - First-run project enablement happens in the web UI as admin, or
+  #     via the legacy `build-with-buildbot` topic import on an empty DB.
   # ---------------------------------------------------------------------
 }

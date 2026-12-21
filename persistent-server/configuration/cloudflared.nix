@@ -6,6 +6,7 @@
   #   - obsidian.codebam.ca -> loopback nginx -> CouchDB (127.0.0.1:5984)
   #   - hermes.codebam.ca   -> loopback nginx -> Hermes webapp (127.0.0.1:9119)
   #   - webhook.codebam.ca  -> Telegram webhook listener (127.0.0.1:8443, direct)
+  #   - ci.codebam.ca       -> nixbot CI service (127.0.0.1:8010, direct)
   # The loopback-only nginx vhosts enforce Host/Origin proxying; no public web
   # ports are opened (cloudflared is outbound-only).
   services = {
@@ -17,6 +18,7 @@
           "obsidian.codebam.ca" = "http://127.0.0.1:80";
           "hermes.codebam.ca" = "http://127.0.0.1:80";
           "webhook.codebam.ca" = "http://127.0.0.1:8443";
+          "ci.codebam.ca" = "http://127.0.0.1:8010";
         };
         default = "http_status:404";
       };

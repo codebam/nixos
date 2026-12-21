@@ -105,6 +105,14 @@ in
       # connector (obsidian.codebam.ca -> loopback nginx -> CouchDB). Root-only:
       # cloudflared runs as the root system service.
       cloudflared-tunnel-credentials-server = rootSecret;
+
+      # nixbot GitHub App (persistent-server/configuration/nixbot.nix).
+      # Root-only: nixbot reads them via LoadCredential. The OAuth client
+      # secret deliberately does not exist yet (login button only), so
+      # only the client ID is stored; add the pair together if enabled.
+      nixbot-github-app-key = rootSecret;
+      nixbot-github-webhook-secret = rootSecret;
+      nixbot-oauth-client-id = rootSecret;
     }
     // lib.mergeAttrsList (
       map
