@@ -239,6 +239,14 @@ in
         key = "hermes.codebam.ca";
       };
       hermes-webapp-secret = { };
+      # Bearer key for the Hermes API server on this host, consumed by the
+      # hermes-env template below as API_SERVER_KEY. Declared so sops-nix
+      # exposes its placeholder; the Hermes Browser Extension pairs with the
+      # default profile's listener (127.0.0.1:8642) using this key.
+      api-server-key = {
+        owner = "codebam";
+        mode = "0400";
+      };
     }
     # Tailscale OAuth client, mounted on the desktop (the provisioning host)
     # so tailscale-prune-nixos-server (desktop/home.nix) can mint a
@@ -289,6 +297,8 @@ in
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+          API_SERVER_ENABLED=true
+          API_SERVER_KEY=${config.sops.placeholder.api-server-key}
           ${lib.optionalString config.services.hermes.telegramGateway "TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}\n"}
           HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
