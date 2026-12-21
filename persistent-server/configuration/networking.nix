@@ -22,12 +22,16 @@
 
   networking = {
     hostName = "nixos-server";
-    # Keep the desktop's stable tailnet address resolvable without depending on
-    # tailscaled's MagicDNS state, matching the existing server.
+    # Keep peer tailnet addresses resolvable without depending on tailscaled's
+    # MagicDNS state (--accept-dns=false in server/configuration/tailscale.nix).
     hosts = {
       "100.101.46.50" = [
         "nixos-desktop"
         "nixos-desktop.tail7d7a2.ts.net"
+      ];
+      "100.94.77.59" = [
+        "nixos-steamdeck"
+        "nixos-steamdeck.tail7d7a2.ts.net"
       ];
     };
     useDHCP = false;

@@ -14,5 +14,6 @@ _:
     ./programs.nix
     ./system.nix
     ./preservation.nix
+    ./users.nix
   ];
 }
