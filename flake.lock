@@ -408,6 +408,27 @@
         "type": "github"
       }
     },
+    "nixbot": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796279545,
+        "narHash": "sha256-KapD+CB0ot7jPfP1W6IwdEYjGKacsDql4JA1KuJmvWQ=",
+        "owner": "Mic92",
+        "repo": "nixbot",
+        "rev": "21b4bfd2c669e576d98c4ebe7587671d1c4c59fc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "nixbot",
+        "rev": "21b4bfd2c669e576d98c4ebe7587671d1c4c59fc",
+        "type": "github"
+      }
+    },
     "nixcord": {
       "inputs": {
         "home-manager": [
@@ -605,6 +626,7 @@
         "lanzaboote": "lanzaboote",
         "lsfg-vk-flake": "lsfg-vk-flake",
         "nix-index-database": "nix-index-database",
+        "nixbot": "nixbot",
         "nixcord": "nixcord",
         "nixpkgs": "nixpkgs_2",
         "preservation": "preservation",

@@ -39,6 +39,7 @@
     ./nix.nix
     ./sops.nix
     ./cloudflared.nix
+    ./nixbot.nix
     ./users.nix
     ./couchdb.nix
     ./obsidian-backup.nix
