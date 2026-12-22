@@ -18,6 +18,10 @@ _:
     ./merge-train.nix
     ./viewport-jobs.nix
     ./gcp-cloud-build.nix
+    # Idle-capacity auto-filer; internally gated to nixos-server, so absent on
+    # desktop/laptop/steamdeck. nixos-server does not import this file and
+    # lists the module explicitly in flake.nix.
+    ./hermes-idle-scheduler.nix
     # apps / data
     ./home.nix
     ./programs.nix
