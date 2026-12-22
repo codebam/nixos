@@ -24,4 +24,6 @@ and model as the card you are working on:
 - **Automated card chains** (cron, `fix-balancer.py`, `merge-train.sh` —
   not initially initiated by a human) MUST pin `provider="deepseek"` and
   `model="deepseek-flash"` (never route automated cards onto coding-agent
-  subscription accounts).
+  subscription accounts). If the 6h exhaustion flag
+  `~/.hermes/cache/scratch/model-fallback.state` is fresh (mtime < 6h), pin
+  `provider="nano-gpt"` and `model="deepseek/deepseek-v4-flash-latest"` instead.

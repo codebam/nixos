@@ -49,9 +49,11 @@ blank because almost nothing in it is lit. A frame with a 0.71 peak and 0.4% of
 its pixels above a quarter grey is a black screen with a speck on it, and 0.08%
 mean drive sounds ideal to a budget that only looks at drive.
 
-The knob is `peak` (`--peak`, default 0.55, or `[` / `]` live): the largest
-fraction of full drive any pixel may reach, applied as a soft chroma-preserving
-knee so luminance asymptotes to it instead of clipping and shifting hue.
+The knob is `peak` (`--peak`, default 0.72 in `bake.mjs`; `live.html`'s
+`?peak=` default is 0.55, and `[` / `]` adjust the live view by ±0.05): the
+largest fraction of full drive any pixel may reach, applied as a soft
+chroma-preserving knee so luminance asymptotes to it instead of clipping and
+shifting hue.
 
 ## The pieces
 
@@ -78,50 +80,101 @@ $ ./oled-cycle --list                          # the rotation order
 $ ./oled-cycle --interval 30m                  # rotate for real
 ```
 
+`bake.mjs` defaults: `--w 640`, `--h 180`, `--count 24`, `--jobs 2`,
+`--format webp`, `--quality 1.0`, `--dither 1`, `--dither-mode ign` (only the
+exact string `bayer` selects bayer), `--apl-max 0.055`, `--peak 0.72`,
+`--oct 5`, `--chrome google-chrome`, `--out` `pool` (or `preview.png` for
+`sheet`).
+
 `verify` is the check worth having. It decodes each file the way the shell will
 and reports the same budget on the artifact, and with `--diff` it re-renders
-the parameters that made each frame and compares them pixel by pixel. That is
-what catches an encode that crushed the dither and left the dark end banded,
-which no summary average can see, because banding is a shape. The whole shipped
-pool currently diffs at **0/255** — the files are exactly what the shader drew.
+the parameters that made each frame (from `manifest.json`) and compares them
+pixel by pixel, flagging `maxDiff > 6/255` or `over2 > 2%`. That is what
+catches an encode that crushed the dither and left the dark end banded, which
+no summary average can see, because banding is a shape. The shipped pool
+(`pool/manifest.json`, generated `2026-09-12T02:31:28Z`) diffs at **0/255** in
+the last bake — the files are exactly what the shader drew.
 
 To choose by eye, open `pool/preview.html`, or look at `preview.png`; both show
 the frames in rotation order with their drive.
 
+`live.html` query params: `mode` (scene index, default 0), `pal` (palette,
+default `dragon`; note `?pal=`, not `?palette=`), `peak` (default 0.55), `oct`
+(5), `dither` (1), `gain` (1), `dithermode` (`ign`, or `bayer`), `dpr` (1,
+clamped 1..2), `preserve` (`1` enables `preserveDrawingBuffer`), `rotate`
+(seconds per scene, default 1500; 0 = never), `speed` (1), `dim` (1), `t` (7.5).
+
+`oled-cycle` options: `--pool DIR`, `--interval DUR` (default `30m`), `--once`,
+`--dry-run`, `--list`, `--start`, `--seed`, `--command TEMPLATE`,
+`--socket PATH`, `--quiet-at HH:MM-HH:MM`, `--quiet-only`, `--verbose`. The
+shipped pool has two `quiet` frames: `04-ripple-orchid-quiet.webp` and
+`09-nebula-ice-quiet.webp`.
+
 ### Size
 
-14 frames at 5120×1440 are **29 MB**, because they are stored lossless. That is
-worth knowing before it is committed: `pool/` is a build product of
-`live.html` plus a fixed seed, so it can be `.gitignore`d and regenerated, or
-made smaller with `--count 7`. The lossless choice is not caution —
-WebP at quality ≤ 0.98 measured **17–18/255 of error** on the aurora frame,
-which is a quantiser step several times larger than the 1-LSB dither it then
-throws away, and a dither that does not survive the encode is not protecting
-the gradient it was added for. At quality 1.0 WebP is lossless, and measures
-2–3× smaller than PNG for this art (`--format png` is there if you want a
-format that is lossless by construction rather than by measurement).
+14 frames at 5120×1440 are **29 MB**, because they are stored lossless; the
+pool is committed in git (14 `.webp` files + `manifest.json` + `preview.html`).
+`pool/` is a build product of `live.html` plus a fixed seed, so to regenerate
+without committing it, add `pool/` to `.gitignore` and untrack it (a rebuild
+rewires the PATH wrapper's baked pool from the checkout); or make it smaller
+with `--count 7`. The lossless choice is not caution — WebP at quality ≤ 0.98
+measured **17–18/255 of error** on the aurora frame, which is a quantiser step
+several times larger than the 1-LSB dither it then throws away, and a dither
+that does not survive the encode is not protecting the gradient it was added
+for. At quality 1.0 WebP is lossless, and measures 2–3× smaller than PNG for
+this art (`--format png` is there if you want a format that is lossless by
+construction rather than by measurement).
 
 ## Wiring it into this desk
 
-The desktop is Viewport (Smithay) drawing DP-1 + DP-3 joined as one
-5120×1440 surface, so the frames are baked at exactly that: nothing is scaled
-or cropped, which is also why the art is written to be continuous in x rather
-than centred on a single screen.
+The desktop and laptop run Viewport with the **chromium** backend
+(`desktop-laptop/configuration/environment.nix`: `programs.viewport.package` is
+the upstream default; `chromiumBinary` is Google Chrome's Blink engine). The
+compositor draws the stylix wallpaper on each output's own desktop, so DP-1 and
+DP-3 mirror the same image: `stylix.image` is `pool/02-nebula-ember.webp` and
+`fill` keeps its centre 2560 columns per monitor
+(`modules/stylix/default.nix:16-37`; base16 scheme is `kanagawa-dragon`).
+
+The live desktop is currently **not** showing stills from `oled-cycle`:
+`home/viewport.nix:516-543` registers two procedural extensions and activates
+the snake:
+
+```json
+"wallpaper_extensions": {
+  "oled-gradient": "wallpapers/oled-gradient.js",
+  "oled-snake": "wallpapers/oled-snake.js"
+},
+"wallpaper_extension": "oled-snake",
+"wallpaper_options": { "palette": "dragon", "snakes": 10, "speed": 1.0, "length": 24, "cell": 14, "intensity": 1.0 },
+"wallpaper_oled_guard": "warn"
+```
+
+`stylix.image` (via `home/viewport.nix:271-272` `wallpaper` /
+`wallpaper_mode`) is kept as the final fallback: clearing `wallpaper_extension`
+returns to it. While `wallpaper_extension = "oled-snake"` is active, the static
+`config.wallpaper` path below has no visible effect — use it (or `oled-cycle`)
+only when the extension is cleared or for the still pool as an alternative.
 
 The wallpaper is settable at runtime, which upstream documents as the thing a
 wallpaper cycler uses — no config reload, nothing written to disk:
 
 ```console
-$ viewport msg -t config.wallpaper --path /persistent/etc/nixos/wallpapers/oled/pool/00-silk-mono.webp
+$ viewport msg -t config.wallpaper --path /etc/nixos/wallpapers/oled/pool/00-silk-mono.webp
 $ viewport msg -t config.wallpaper --mode fill     # mode and picture are independent
 ```
 
-`oled-cycle` runs that on a timer. The rotation order is interleaved by scene,
-so no two neighbours are the same one; it holds no state on disk and starts at
-a fresh point each launch. To run it as a user service, in the style of
-`home/services.nix`:
+`oled-cycle` runs that on a timer (exec `viewport msg -t config.wallpaper
+--path <abs>`), holding no state on disk and starting at a fresh random point
+each launch. It is already installed on PATH for the desktop, laptop and
+Steam Deck by `home/home.nix:59-76` as a `writeShellApplication` that bakes
+`--pool <store>/wallpapers/oled/pool`; a re-baked pool needs a rebuild to reach
+that copy, or pass `--pool /etc/nixos/wallpapers/oled/pool` while iterating
+(the checkout pool). No systemd unit for it is declared today; to run it as a
+user service:
 
 ```nix
+# oled-cycle is the writeShellApplication defined in home/home.nix (on PATH at
+# /etc/profiles/per-user/codebam/bin/oled-cycle); it is not a pkgs/ package.
 systemd.user.services.oled-cycle = {
   Unit = {
     Description = "Rotate the OLED wallpaper pool";
@@ -129,7 +182,7 @@ systemd.user.services.oled-cycle = {
     PartOf = [ "graphical-session.target" ];
   };
   Service = {
-    ExecStart = "/persistent/etc/nixos/wallpapers/oled/oled-cycle --interval 30m";
+    ExecStart = "/etc/profiles/per-user/codebam/bin/oled-cycle --interval 30m";
     Restart = "always";
     RestartSec = 30;
   };
@@ -137,12 +190,17 @@ systemd.user.services.oled-cycle = {
 };
 ```
 
-`pool` is the script's own directory, so there is nothing to point at. No
-`WAYLAND_DISPLAY` is needed: `viewport msg` falls back to the newest
-`viewport-*.sock` in `$XDG_RUNTIME_DIR` when it is unset, which is the case for
-a unit that never imported the session environment (name one with `--socket`
-to override). A 30 minute interval is a default, not a rule — what matters is
-that no frame is up for hours.
+`pool` resolves relative to the script's own directory, so a direct
+`./oled-cycle` needs no `--pool`; the PATH wrapper bakes the store pool above.
+`/etc/nixos` is the stable alias for this flake checkout (symlinked to
+`/persistent/etc/nixos` on impermanent hosts and to `~/nixos` on
+`nixos-server`). No `WAYLAND_DISPLAY` is needed: the socket is resolved from
+`--socket`, else `viewport-<WAYLAND_DISPLAY>.sock`, else the newest
+`viewport-*.sock` in `$XDG_RUNTIME_DIR`/`/run/user/<uid>`
+(`oled-cycle:134-146`). A 30 minute interval is a default, not a rule — what
+matters is that no frame is up for hours. `--once` sets one frame and exits (for
+an external timer); `--quiet-at 22:00-07:00` / `--quiet-only` prefer the pool's
+two quiet frames.
 
 For a *static* setting that survives restarts, `pool/00-*.webp` is an ordinary
 picture path, so `stylix.image` can point at one (or `programs.viewport.extraArgs`
@@ -151,21 +209,22 @@ at `--wallpaper`). The rotation is the part that wants the socket.
 ## Choices worth knowing
 
 - **Scene.** `silk` (domain-warped fbm), `aurora`, `nebula`, `orbit`, `ripple`,
-  `bands`, `whisper`. `whisper` is silk at a fraction of the drive, for a dark
-  room or a panel that already has hours on it. `?mode=N` live, or `--list`.
-- **Palette.** `dragon` is the default and is Kanagawa Dragon's own accents on
-  a near-black ground, so a frame stays coherent with the pinned base16 scheme;
-  `orchid`, `ice`, `ember`, `synthwave`, `mono` are the others. Low saturation
-  is deliberate — it is the friendliest thing to ask of a subpixel every day.
-  `synthwave` measures ~30% more drive than `dragon` for the same scene, which
-  is the honest cost of the punchier colour.
+  `bands`, `whisper`. `whisper` is a dimmer shader variant (mode 6); the pool
+  also schedules every fifth frame as a still `quiet` variant (`--quiet-at` /
+  `--quiet-only` in `oled-cycle`). `?mode=N` live, or `--list`. The pool's
+  scenes are those 7; palettes are `dragon`, `orchid`, `ice`, `ember`,
+  `synthwave`, `mono`.
+- **Palette.** `dragon` is the default (`live.html` `?pal=`, not `?palette=`),
+  Kanagawa Dragon's own accents on a near-black ground — the base16 scheme here
+  is `kanagawa-dragon`. Low saturation is deliberate.
 - **Why not an animated GIF or video.** Both are supported as a `wallpaper`,
   and both loop. A loop puts its light back in the same pixels every cycle, so
   over a day the exposure per pixel is exactly the same as a still — only
-  smearier. Rotation is the thing that moves the light.
-- **`background_terminal`** would allow a genuinely animated backdrop, but the
-  running compositor here is the **CEF** shell, which paints opaque and refuses
-  it (the docs say to start with `--shell-backend=webkitgtk`). Hence stills.
+  smearier. Rotation is the thing that moves the light; the live shell instead
+  uses the procedural `oled-snake` extension above.
+- **`background_terminal`** would allow a genuinely animated backdrop; whether
+  the current chromium backend refuses it is not documented in this repo — the
+  active animated path today is `wallpaper_extension = "oled-snake"`.
 - **`live.html`** is the real animated answer, at 60 fps, with a Lissajous
   pixel offset whose two periods never line up and no overscan needed — the
   content is procedural and unbounded, so translating it cannot uncover an
@@ -180,4 +239,5 @@ at `--wallpaper`). The rotation is the part that wants the socket.
   anywhere, because a label is a fixed shape.
 - **Not included.** Screen-off/idle handling (the compositor and swayidle
   already do that), and anything that writes to the compositor's config: the
-  rotation is runtime only, so a restart lands back on `stylix.image`.
+  rotation is runtime only, so a restart lands back on `stylix.image` (or on
+  the active `wallpaper_extension` when set).
