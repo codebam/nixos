@@ -16,7 +16,6 @@ state-machine tests (no uinput, no evdev grabs, no ember-dictate calls).
 import errno
 import fcntl
 import glob
-import grp
 import os
 import pwd
 import selectors
@@ -264,12 +263,9 @@ def wayland_display_for(uid):
 
 def make_action_runner(user_name, ember_bin, children):
     pw = pwd.getpwnam(user_name)
-    gids = []
-    for gname in os.getgrouplist(pw.pw_name, pw.pw_gid):
-        try:
-            gids.append(grp.getgrnam(gname).gr_gid)
-        except KeyError:
-            pass
+    # os.getgrouplist() returns integer gids directly.
+    gids = list(os.getgrouplist(pw.pw_name, pw.pw_gid))
+    drop_priv = os.geteuid() == 0
 
     def child_env():
         return {
@@ -285,27 +281,26 @@ def make_action_runner(user_name, ember_bin, children):
 
     def run_action(action, blocking):
         argv = [ember_bin, action]
+        kwargs = {}
+        if drop_priv:
+            kwargs.update(user=pw.pw_uid, group=pw.pw_gid, extra_groups=gids)
         if blocking:
             return subprocess.run(
                 argv,
                 env=child_env(),
-                user=pw.pw_uid,
-                group=pw.pw_gid,
-                extra_groups=gids,
                 stdin=subprocess.DEVNULL,
                 close_fds=True,
                 timeout=15,
                 check=False,
+                **kwargs,
             )
         proc = subprocess.Popen(
             argv,
             env=child_env(),
-            user=pw.pw_uid,
-            group=pw.pw_gid,
-            extra_groups=gids,
             stdin=subprocess.DEVNULL,
             start_new_session=True,
             close_fds=True,
+            **kwargs,
         )
         children.append(proc)
         return None
@@ -542,7 +537,15 @@ def self_test():
     d.remove_device_fd(2002)
     assert actions == [("start", False), ("stop", False)], "stale release after disconnect double-stopped"
 
-    print("self-test passed: chord press/release, passthrough, repeat, partial read, cross-device and disconnect")
+    # Exercise the real action runner construction and subprocess spawning
+    # (including root's user/group/extra_groups kwargs when run as root).
+    import sys as _sys
+    runner_children = []
+    runner = make_action_runner("codebam", _sys.executable, runner_children)
+    res = runner("--version", True)
+    assert res is not None and res.returncode == 0, f"blocking runner failed: {res}"
+
+    print("self-test passed: chord press/release, passthrough, repeat, partial read, cross-device, disconnect and runner")
     return 0
 
 
