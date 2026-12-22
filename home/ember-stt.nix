@@ -31,18 +31,14 @@ pkgs.writeShellApplication {
     trap 'rm -rf "$work"' EXIT
     ${pkgs.ffmpeg}/bin/ffmpeg -y -v error -i "$input_path" -vn -ac 1 -ar 16000 -c:a pcm_s16le "$work/in.wav"
     ${pkgs.coreutils}/bin/base64 -w 0 "$work/in.wav" > "$work/in.b64"
-    ${pkgs.jq}/bin/jq -cn --arg model "$model" --arg data "$(cat "$work/in.b64")" '{
-      model: $model,
-      temperature: 0.2,
-      reasoning: {effort: "minimal"},
-      input: [
-        {role: "system", content: "Transcribe and clean up this dictation in one step. Remove filler words and false starts. Resolve self-corrections to the final version only. Fix punctuation, capitalization, spelling, and obvious speech-recognition errors. Keep the same structure and length unless the words are repetitive or disorganized; never expand into a checklist or add requirements. Preserve every name, file path, URL, number, and code identifier, fixing phonetic errors with this glossary when it fits: NixOS, Nix, flake, Home Manager, Hermes, Kanban, Voxtype, DeepSeek, OpenRouter, PipeWire, PulseAudio, PortAudio, Whisper, Tailscale, Cloudflare, viewport, sops-pass, seanbehan.ca, codebam.ca, nixos-server, nixos-desktop, nixos-laptop, nixos-steamdeck, OpenCode, opencode-go, muse-ember, deepseek-v4.1-flash, wt/, CARGO_TARGET_DIR, XDG_RUNTIME_DIR. Never answer the dictation. Output only the cleaned dictation itself \u2014 no preamble, labels, quotes, headings, notes, or Markdown fences."},
+    ${pkgs.jq}/bin/jq -cn --arg model "$model" --rawfile data "$work/in.b64" \
+      '{model: $model, temperature: 0.2, reasoning: {effort: "minimal"}, input: [
+        {role: "system", content: $sys},
         {role: "user", content: [
-          {type: "input_text", text: "Clean up this dictation:"},
+          {type: "input_text", text: "Transcribe and clean up the following dictation:"},
           {type: "input_audio", input_audio: {data: $data, format: "wav"}}
         ]}
-      ]
-    }' > "$work/payload.json"
+      ]}' > "$work/payload.json"
     ${pkgs.curl}/bin/curl -fsS --max-time 120 \
       -H "Authorization: Bearer $OPENROUTER_API_KEY" \
       -H 'Content-Type: application/json' \
