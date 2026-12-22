@@ -8,7 +8,7 @@ let
   # The checkout the running system was built from. /etc/nixos is an
   # environment.etc symlink to this path (modules/system/environment.nix);
   # using the real path gives `nix flake` a lock file to rewrite without
-  # walking through /etc's overlay, and matches programs.nh.flake.
+  # walking through /etc's overlay (there is no `programs.nh` in this repo).
   flakeDir = "/persistent/etc/nixos";
 
   flake = "${flakeDir}#${config.networking.hostName}";

@@ -16,14 +16,11 @@ in
   # 21b4bfd2c669e576d98c4ebe7587671d1c4c59fc, flake.nix outputs
   # `nixosModules.nixbot` (nixosModules/nixbot.nix) and `packages.nixbot`
   # (packages/nixbot.nix). Imported only on nixos-server (wired in the
-  # nixos-server stanza of flake.nix, gated by `enable = false` here).
+  # nixos-server stanza of flake.nix, enabled below with `enable = true`).
   #
-  # Public endpoint plan (no DNS / tunnel change in this card, which owns
-  # neither cloudflared.nix nor DNS): hostname ci.codebam.ca, reached only
-  # through the existing outbound Cloudflare Tunnel (same pattern as
-  # hermes.codebam.ca and webhook.codebam.ca in ./cloudflared.nix). Proposed
-  # ingress, for the separate tunnel card to add:
-  #   "ci.codebam.ca" = "http://127.0.0.1:8010"
+  # Public endpoint (live): hostname ci.codebam.ca, reached only through the
+  # existing outbound Cloudflare Tunnel (`hermes-telegram-server`, see
+  # ./cloudflared.nix ingress `"ci.codebam.ca" = "http://127.0.0.1:8010"`).
   # nixbot listens on loopback TCP 8010 (the module default `port`) with
   # `nginx.enable = false` + `useHTTPS = true`, so it generates
   # https://ci.codebam.ca/ URLs for the GitHub App webhook
@@ -45,8 +42,8 @@ in
   #     `services.nixbot.packages.nix-eval-jobs =
   #     inputs.nixbot.packages.x86_64-linux.nix-eval-jobs` (name
   #     nix-eval-jobs-2.35.4) evaluates cleanly (ExecStart resolves,
-  #     warnings = []). That pin must be added (commented sketch below)
-  #     before services.nixbot.enable can flip.
+  #     warnings = []). That pin is applied below at
+  #     `services.nixbot.packages.nix-eval-jobs`, so nixbot is enabled.
   #   - Frontend/eval builds evaluate ".#checks" (plus herculesCI onPush
   #     outputs when present): repos without checks (viewport,
   #     viewport-vulkan at declaration time) get no builds from nixbot,
@@ -76,7 +73,7 @@ in
   services.nixbot = {
     enable = true;
 
-    # Required even while disabled: `domain` has no default in the module.
+    # Required (no default in the module): `domain`.
     domain = "ci.codebam.ca";
 
     # Cloudflare Tunnel terminates HTTPS; the module therefore binds no
@@ -153,7 +150,7 @@ in
   #   - DNS ci.codebam.ca -> hermes-telegram-server tunnel (proxied
   #     CNAME) and cloudflared ingress -> 127.0.0.1:8010.
   #   - sops keys nixbot-github-app-key / nixbot-github-webhook-secret /
-  #     nixbot-oauth-client-id hold the staged files from
+  #     nixbot-oauth-secret (and nixbot-oauth-client-id) hold the staged files from
   #     ~/nixbot-secrets on nixos-desktop.
   #   - OAuth login wired 2026-12-21 (sops nixbot-oauth-secret +
   #     github.oauthId/oauthSecretFile together).

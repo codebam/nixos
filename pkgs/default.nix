@@ -79,16 +79,16 @@ rec {
     base = prev.playwright-mcp;
   };
 
-  # dsh's model-facing Viewport tool. It drives the compositor through the
-  # session's own `viewport msg` client (the only client the control socket
-  # trusts for synthetic input) and captures through grim; home/agents.nix
-  # copies it into $DSH_HOME next to the profile's node_modules.
+  # Viewport control modules for the MCP server below. Drives the compositor
+  # through the session's own `viewport msg` client (the only client the
+  # control socket trusts for synthetic input) and captures through grim;
+  # mcp-viewport reuses its src/ (the dsh harness was removed in ed88aa5).
   dsh-tool-viewport = pkgs.callPackage ./dsh-tool-viewport.nix { };
 
-  # The same desktop control as a standard MCP stdio server, so the harnesses
-  # that cannot load dsh plugins get computer use too. It reuses the pinned
-  # dsh-tool-viewport protocol modules; only the transport and result shapes
-  # differ. See pkgs/mcp-viewport.nix.
+  # The desktop control as a standard MCP stdio server, for harnesses that
+  # cannot load dsh plugins (dsh itself was removed in ed88aa5). It reuses
+  # the pinned dsh-tool-viewport protocol modules; only the transport and
+  # result shapes differ. See pkgs/mcp-viewport.nix.
   mcp-viewport = pkgs.callPackage ./mcp-viewport.nix { inherit dsh-tool-viewport; };
 
   # Persistent bridge: `viewport mcp` on ONE control-socket connection for the

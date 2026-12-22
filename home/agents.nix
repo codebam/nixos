@@ -1160,8 +1160,8 @@ let
 
   # Obsidian vault MCP (home/obsidian-mcp.nix): filesystem-native server over
   # ~/Documents/notes (vault id `notes`), mounted only where the vault exists
-  # (nixos-desktop). One definition shared by the qwen, agy, dsh, opencode and
-  # pi registrations and their standing guidance below.
+  # (nixos-desktop via Antigravity CLI `agyMcpConfig`; the default Hermes
+  # profile on desktop and the archiver profile in home/hermes.nix also mount it).
   obsidianMcp = import ./obsidian-mcp.nix { inherit config pkgs; };
 
   # Microsoft's Playwright MCP server, declared once and rendered in each

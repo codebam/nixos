@@ -181,10 +181,10 @@ in
         owner = "codebam";
         mode = "0400";
       };
-      # cloudflared credentials for the tg.codebam.ca tunnel
-      # (desktop/configuration/cloudflared.nix), loaded by the tunnel unit as
+      # cloudflared credentials for the desktop tunnel (llm.codebam.ca;
+      # desktop/configuration/cloudflared.nix), loaded by the tunnel unit as
       # a runtime credential -- systemd reads it as root, so root ownership is
-      # fine. The tunnel now fronts the Matrix appservice webhook bridge.
+      # fine.
       cloudflared-tunnel-credentials = { };
       # Bearer for the agentic-inbox email MCP bridge (home/email-mcp.nix):
       # the bridge launcher exports it as MCP_AUTH_TOKEN so the stdio bridge
@@ -283,10 +283,11 @@ in
     );
 
     # Assembled .env for Hermes CLI on the desktop (home/hermes.nix).
-    # Telegram long polling runs HERE: nixos-desktop is the durable
-    # merge/cron/Telegram host. The ephemeral nixos-server mounts no bot
-    # token and runs no cloudflared tunnel, so it can never steal delivery
-    # (or launch rival crons) mid-batch.
+    # Desktop is role=messaging for the durable merge/cron scheduling fleet
+    # only (telegramGateway=false): the Telegram webhook gateway lives on
+    # persistent nixos-server. The ephemeral nixos-server mounts no bot token
+    # and runs no cloudflared tunnel, so it can never steal delivery or
+    # launch rival crons mid-batch.
     # Only the first OpenCode Go subscription is exported: Hermes would seed
     # OPENCODE_GO_API_KEY_2 as a second pool credential, and that subscription
     # has ended. The secret stays mounted for dsh's explicit selection.

@@ -23,10 +23,6 @@
       # but nix's resolver does not. Nix then times out on it, `fallback = true`
       # silently drops the cache, and a rebuild that should substitute becomes
       # a source build.
-      # Persistent nixos-server runs nix-serve-ng over the tailnet
-      # (server/configuration/nix-serve.nix) at priority 25, ahead of
-      # nixos-desktop (default 30) and cache.nixos.org (40). Each cache host
-      # omits itself so it never queries its own store over the tailnet.
       extra-substituters =
         lib.optional (
           config.networking.hostName != "nixos-server"

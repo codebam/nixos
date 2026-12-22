@@ -112,9 +112,8 @@ in
       cloudflared-tunnel-credentials-server = rootSecret;
 
       # nixbot GitHub App (persistent-server/configuration/nixbot.nix).
-      # Root-only: nixbot reads them via LoadCredential. The OAuth client
-      # secret deliberately does not exist yet (login button only), so
-      # only the client ID is stored; add the pair together if enabled.
+      # Root-only: nixbot reads them via LoadCredential. OAuth login wired
+      # 2026-12-21 (nixbot.nix uses literal oauthId + nixbot-oauth-secret).
       nixbot-github-app-key = rootSecret;
       nixbot-github-webhook-secret = rootSecret;
       nixbot-oauth-client-id = rootSecret;

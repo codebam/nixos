@@ -24,8 +24,8 @@ stdenvNoCC.mkDerivation {
   # The published files are the ESM sources; there is no build step.
   dontBuild = true;
 
-  # home/agents.nix copies this directory into $DSH_HOME next to the profile's
-  # node_modules symlink, where Node resolves the @deepseek-ai/* peers.
+  # Only mcp-viewport consumes this package's src/ now (the dsh harness was
+  # removed in ed88aa5); node_modules peers are resolved by the consumer.
   installPhase = ''
     runHook preInstall
     install -d -m 0755 "$out/lib/dsh-tool-viewport"

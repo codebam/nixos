@@ -26,8 +26,8 @@
 # so `nix store sign -k` as codebam fails with EACCES -- that is expected,
 # not a bug. There is deliberately no codebam-owned copy of the key.
 #
-#   sudo nix-cache-push /nix/store/<hash>-viewport /nix/store/<hash>-...
-#   sudo nix-cache-push --to s3://codebam-nix-cloudbuild-cache?... <paths...>
+#   run0 nix-cache-push /nix/store/<hash>-viewport /nix/store/<hash>-...
+#   run0 nix-cache-push --to s3://codebam-nix-cloudbuild-cache?... <paths...>
 #
 # Bounded builds: run agent builds inside
 # `systemd-run --user --scope -p MemoryMax=24G` (see ./nix.nix). The daemon

@@ -4,9 +4,11 @@
 }:
 {
   # Outbound-only Cloudflare tunnel so nothing listens on the WAN.
-  # Serves only the local llama-server router (llm.codebam.ca); hermes.codebam.ca
-  # and obsidian.codebam.ca live on persistent nixos-server's tunnel, and the
-  # retired matrix-bridge (tg.codebam.ca) was dropped with dsh.
+  # Serves only the local llama-server router (llm.codebam.ca);
+  # obsidian.codebam.ca, webhook.codebam.ca and ci.codebam.ca live on
+  # persistent nixos-server's tunnel (the Hermes webapp is tailnet-only via
+  # Tailscale Serve), and the retired matrix-bridge (tg.codebam.ca) was
+  # dropped with dsh.
   services.cloudflared = {
     enable = true;
     tunnels.hermes-telegram = {

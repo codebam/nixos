@@ -111,8 +111,8 @@
       url = "github:spitfire05/curseforge-appimage-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Self-hosted nixbot CI (Mic92/nixbot), prepared disabled on
-    # nixos-server only (persistent-server/configuration/nixbot.nix):
+    # Self-hosted nixbot CI (Mic92/nixbot), enabled on nixos-server only
+    # (persistent-server/configuration/nixbot.nix, ci.codebam.ca via tunnel):
     # upstream is pre-1.0 and breaks module options between revisions, so
     # pin the exact rev and bump deliberately with a rebuild to verify.
     # Rev is upstream HEAD at declaration time (2026-12-03). Follow the
@@ -401,9 +401,10 @@
 
         # Persistent Hetzner Cloud cx53 host (16 vCPU / 32 GiB RAM / 320 GB
         # root SSD; /srv data lives on the main disk, no impermanence): owns
-        # Telegram long polling, CouchDB/LiveSync, obsidian-vault-sync, public
-        # hermes.codebam.ca, and nightly R2 backups. See
-        # docs/nixos-server-persistent.md.
+        # Telegram (webhook via webhook.codebam.ca), CouchDB/LiveSync,
+        # obsidian-vault-sync, tailnet-only Hermes webapp (Tailscale Serve),
+        # nixbot CI (ci.codebam.ca), nix-serve-ng, and nightly R2 backups.
+        # See docs/nixos-server-persistent.md.
         nixos-server = nixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [

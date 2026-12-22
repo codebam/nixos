@@ -15,8 +15,9 @@
     ../../modules/lix.nix
     ../../modules/users/subids.nix
 
-    # Shared Self-hosted LiveSync/CouchDB surface (same loopback-only CouchDB
-    # and nginx vhost as the desktop; this host keeps its own data directory).
+    # Self-hosted LiveSync/CouchDB surface (imported by this host only; the
+    # desktop CouchDB instance was retired in 8d5d340). Host-specific data
+    # directory is set in ./couchdb.nix.
     ../../modules/services/obsidian-livesync.nix
 
     # Unchanged server policies reused directly; host-specific differences

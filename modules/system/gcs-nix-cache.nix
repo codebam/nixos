@@ -1,8 +1,8 @@
 { config, lib, ... }:
 {
   # Private GCS S3-compatible binary cache fed by Google Cloud Build
-  # (cloudbuild.yaml, us-central1). Priority 41 sits below both the free
-  # tailnet cache (30) and free cache.nixos.org (40) so hosts pull stock
+  # (cloudbuild.yaml, us-central1). Priority 41 sits below the free
+  # tailnet caches (nixos-server 25, nixos-desktop 30) and cache.nixos.org (40) so hosts pull stock
   # nixpkgs from cache.nixos.org and only incur GCS egress for custom
   # derivations built on Cloud Build.
   #

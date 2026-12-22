@@ -50,7 +50,7 @@ buildNpmPackage (finalAttrs: {
   # npm links the bin as a symlink onto build/index.js, whose shebang reads
   # `#!/usr/bin/env node`; on NixOS that resolves to nothing under a harness's
   # minimal service environment. Replace the link with the store's node,
-  # like pkgs/dsh.nix does, so the bin is self-contained.
+  # like the other Node MCP wrappers here, so the bin is self-contained.
   postInstall = ''
     rm -f "$out/bin/google-calendar-mcp"
     makeWrapper ${lib.getExe' nodejs "node"} "$out/bin/google-calendar-mcp" \

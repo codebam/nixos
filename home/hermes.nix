@@ -114,8 +114,9 @@ let
     cp ${./hermes-plugins/kanban-assignee-guard/plugin.yaml} $out/plugin.yaml
     cp ${./hermes-plugins/kanban-assignee-guard/__init__.py} $out/__init__.py
   '';
-  # Upstream Hermes Agent as a real store path, pinned to the stable release tag
-  # in flake.nix. Every fleet host runs this package; there is no writable
+  # Upstream Hermes Agent as a real store path, pinned to the upstream main
+  # lock rev in flake.nix (rolled every 4h by hermes-main-build on nixos-server).
+  # Every fleet host runs this package; there is no writable
   # checkout or self-updating install.
   #
   # Upstream's Nix package never passes `version` to nix/hermes-agent.nix, so
@@ -231,10 +232,11 @@ let
     emberSttPlugin
   ];
   # Viewport cron fleet scripts: declarative copies in home/hermes-scripts/,
-  # symlinked into ~/.hermes/scripts by hermesAgentSetup below (same ln -sfn
-  # pattern as the plugins) so every host (desktop + ephemeral server) gets
-  # them from the flake instead of an imperative rsync. Cron entries
-  # themselves stay runtime state -- see home/hermes-scripts/README.md.
+  # copied into ~/.hermes/scripts by hermesAgentSetup below (rm -f then
+  # install -m; Hermes cron rejects symlinks into /nix/store) so every Hermes
+  # host (desktop + both servers) gets them from the flake instead of an
+  # imperative rsync. Cron entries stay runtime state -- see
+  # home/hermes-scripts/README.md.
   hermesCronScripts = [
     "fix-balancer.py"
     "nightly-cycle.py"
@@ -697,7 +699,7 @@ let
     CARGO_BUILD_JOBS = cargoBuildJobs;
   }
   // lib.optionalAttrs osConfig.services.hermes.telegramGateway {
-    # Telegram in webhook mode on the messaging host ONLY (role-gated; see
+    # Telegram in webhook mode on the telegramGateway host ONLY (see
     # modules/system/hermes-role.nix): Telegram pushes updates to
     # webhook.codebam.ca (Cloudflare Tunnel, see
     # persistent-server/configuration/cloudflared.nix) which terminates
@@ -909,12 +911,12 @@ in
   imports = [ ./hermes-profiles.nix ];
 
   # Fully declarative Hermes: every host runs the Nix-built package pinned in
-  # flake.nix (stable release tag), with settings, MCP servers, SOUL.md, sops
+  # flake.nix (upstream main lock rev), with settings, MCP servers, SOUL.md, sops
   # secrets, specialist profiles, plugins, and the gateway systemd unit all
   # declared here. There is no writable checkout or self-updater. Interactive
   # CLI, Webapp gateway, and delegator run on nixos-desktop, nixos-server, and
-  # nixos-server-ephemeral; Telegram (long polling) runs on persistent
-  # nixos-server only (services.hermes.telegramGateway = true).
+  # nixos-server-ephemeral; Telegram (webhook via webhook.codebam.ca) runs on
+  # persistent nixos-server only (services.hermes.telegramGateway = true).
   #
   # `settings` and `hermesBin` share this one `services.hermes` set, with
   # `profiles` left as a separate dotted key below: statix's repeated_keys lint
@@ -1450,7 +1452,7 @@ in
 
     # ── Where `hermes` itself comes from ─────────────────────────────────────
     # Every Hermes host runs the Nix-built package from flake.nix (pinned to the
-    # stable release tag): no writable checkout, no self-updater, and no
+    # upstream main lock rev): no writable checkout, no self-updater, and no
     # bootstrap step that needs network on first boot.
     hermesBin = lib.mkIf hasHermes (lib.mkForce "${hermesPkg}/bin/hermes");
   };

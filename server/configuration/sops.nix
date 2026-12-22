@@ -69,10 +69,10 @@ in
       # (fix-balancer, nightly-cycle, nightly-merge-watch, autonomy-watch):
       # it is short-lived compute, and from a fresh checkout its local wt/
       # queue looks empty, so those crons would launch rival analysis rounds
-      # on shared API quota and bump the flake pin mid-batch. Telegram long
-      # polling lives on nixos-desktop only (home/hermes.nix +
-      # desktop/configuration/sops.nix), and this host runs no cloudflared
-      # tunnel at all (server/configuration/cloudflared.nix is gone). A batch
+      # on shared API quota and bump the flake pin mid-batch. The Telegram
+      # webhook gateway lives on persistent nixos-server only (telegramGateway
+      # = true); this host mounts no bot token and runs no cloudflared
+      # tunnel at all. A batch
       # host cannot receive chat messages; it is steered by card comments only.
       tavily-api-key = agentSecret;
       # Bearer key for the Hermes API server (RoomLink member endpoint);
@@ -136,8 +136,8 @@ in
           API_SERVER_ENABLED=true
           API_SERVER_KEY=${config.sops.placeholder.api-server-key}
           # No TELEGRAM_BOT_TOKEN here by design (see secrets above):
-          # Telegram polling is desktop-only, so this gateway can never
-          # take webhook/polling delivery.
+          # the Telegram webhook gateway lives on persistent nixos-server, so
+          # this ephemeral gateway can never take delivery.
           HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
           HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}

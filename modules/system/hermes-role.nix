@@ -10,8 +10,9 @@
       type = lib.types.bool;
       default = false;
       description = ''
-        Mount the Telegram bot token and enable Hermes Telegram long polling on
-        this host. Set this on exactly one host; it is independent of
+        Mount the Telegram bot token/webhook secret and enable the Hermes Telegram
+        webhook gateway on this host (TELEGRAM_WEBHOOK_URL, direct listener on
+        127.0.0.1:8443). Set this on exactly one host; it is independent of
         services.hermes.role so the desktop can keep the merge/cron scheduling
         role while the persistent server owns the Telegram surface.
       '';
@@ -28,10 +29,11 @@
         Scheduling role of this host in the Hermes fleet. "messaging"
         (nixos-desktop only) runs the desktop-owned scheduling cron fleet and
         stays the merge host. "compute" (ephemeral nixos-server-ephemeral and
-        persistent nixos-server) gets no desktop cron fleet; a compute host
-        The Hermes webapp is tailnet-only on every host (Tailscale Serve,
-        no public hostname). Telegram delivery is separately
-        gated by `services.hermes.telegramGateway`, set only on nixos-server.
+        persistent nixos-server) gets no desktop cron fleet. The Hermes webapp
+        is tailnet-only on every host (Tailscale Serve, no public hostname).
+        Telegram delivery is separately gated by
+        `services.hermes.telegramGateway`, set only on nixos-server (webhook
+        mode).
       '';
     };
   };

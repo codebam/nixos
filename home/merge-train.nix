@@ -52,9 +52,10 @@ in
   };
 
   # Exactly ONE host merges and pushes main. That is the always-on desktop:
-  # nixos-server is on-demand compute now (Hetzner CCX53, run when in use).
-  # It publishes finished branches to origin as wt/<task-id> and never merges
-  # or pushes main, so no ssh path between the two hosts is needed.
+  # nixos-server is the persistent Hetzner cx53 host and nixos-server-ephemeral
+  # is the on-demand Vultr compute host. Compute hosts publish finished branches
+  # to origin as wt/<task-id> and never merge or push main, so no ssh path
+  # between hosts is needed.
   systemd.user.timers.hermes-merge-train =
     lib.mkIf (osConfig.networking.hostName == "nixos-desktop")
       {
