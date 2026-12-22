@@ -1,4 +1,4 @@
-{ pkgs }:
+{ pkgs, openrouterKeyFile }:
 let
   emberStt = import ./ember-stt.nix { inherit pkgs; };
 in
@@ -13,12 +13,19 @@ pkgs.writeShellApplication {
   ];
   text = ''
     EMBER_STT=${emberStt}/bin/ember-stt
+    OPENROUTER_KEY_FILE=${openrouterKeyFile}
     set -eu
     mode="''${1:-toggle}"
     state_dir="''${XDG_RUNTIME_DIR:-/tmp}"
     pidfile="$state_dir/ember-dictate.pid"
     wavfile="$state_dir/ember-dictate.wav"
     logfile="$state_dir/ember-dictate.log"
+    # Keybind-spawned processes inherit the compositor environment, which
+    # lacks OPENROUTER_API_KEY. Read the sops secret directly when unset.
+    if [ -z "''${OPENROUTER_API_KEY:-}" ] && [ -r "$OPENROUTER_KEY_FILE" ]; then
+      OPENROUTER_API_KEY=$(cat "$OPENROUTER_KEY_FILE")
+      export OPENROUTER_API_KEY
+    fi
     notify() { command -v notify-send >/dev/null 2>&1 && notify-send "$@" || true; }
     stop_recording() {
       pid=""
@@ -53,9 +60,11 @@ pkgs.writeShellApplication {
       printf '%s' "$text" > "$state_dir/ember-dictate-last.txt"
       printf '%s' "$text" | ${pkgs.wl-clipboard}/bin/wl-copy || true
       if command -v ydotool >/dev/null 2>&1; then
-        printf '%s' "$text" | ydotool type -f - || true
+        printf '%s' "$text" | ydotool type -f - 2>>"$logfile" || notify "Dictation" "Typing failed (ydotool); text is on the clipboard"
       elif [ -n "''${WAYLAND_DISPLAY:-}" ] && command -v wtype >/dev/null 2>&1; then
-        wtype -- "$text" || true
+        wtype -- "$text" 2>>"$logfile" || notify "Dictation" "Typing failed (wtype); text is on the clipboard"
+      else
+        notify "Dictation" "No typer available; text is on the clipboard"
       fi
       notify "Dictation" "Done"
     }
