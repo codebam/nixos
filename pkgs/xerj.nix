@@ -4,17 +4,20 @@
   fetchurl,
 }:
 
+# Pinned at rc.105: the v1.0.0-rc.107 release binary refuses format-version-4
+# index dirs written by rc.105 ("supports up to 3"), so the daemon fails to
+# start against existing data. Keep rc.105 until a release reads format 4.
 let
-  version = "1.0.0-rc.107";
+  version = "1.0.0-rc.105";
 
   sources = {
     x86_64-linux = {
       target = "x86_64-unknown-linux-musl";
-      hash = "sha256-nbK2kwPFK2oIR1Yz/vpCsobzESgP06RcDnrvkd2EDAI=";
+      hash = "sha256-UpFxJOUG2dJeqg2DhsCU8YpZn90poXuMfAuy3ZuiEUQ=";
     };
     aarch64-linux = {
       target = "aarch64-unknown-linux-musl";
-      hash = "sha256-/vciuwKgt6hHof9gUAoSIIDMGE5oVSlLx6MoRfDzvLc=";
+      hash = "sha256-aR8bq5jPNezKHMxljOyB/8GV5rt8NjySw4wR0L6mwCc=";
     };
   };
 

@@ -5,7 +5,7 @@
 }:
 
 let
-  version = "1.0.0-rc.107";
+  version = "1.0.0-rc.105";
 in
 # XERJ Query-1 model bundle (`xerj-model-bundle-v1`), passed to the xerj daemon
 # via `--facts-model-dir` to enable `/_facts` and the `xerj_facts_ask` MCP tool.
@@ -15,7 +15,7 @@ stdenvNoCC.mkDerivation {
 
   src = fetchurl {
     url = "https://github.com/xerj-org/xerj/releases/download/v${version}/xerj-model-bundle-v1-v${version}.tar.gz";
-    hash = "sha256-Qu06FuarB1+6s7yxiEV1XU/xk2a6r1Xi2wf/r99TlME=";
+    hash = "sha256-dPe3q/j0oSD9jC1NYSHfAlr5tmy2MYZwnOdevQSrPHc=";
   };
 
   dontConfigure = true;
