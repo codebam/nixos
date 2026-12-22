@@ -24,8 +24,9 @@ in
 {
   # Push-to-talk dictation with both mouse side buttons held down: records
   # while BTN_SIDE and BTN_EXTRA are held, stops and transcribes on the first
-  # release. Side-button clicks are swallowed (not sent as Back/Forward) and
-  # all other mouse events pass through a uinput virtual mouse.
+  # release. Individual side buttons still click normally (Back/Forward on
+  # release); clicks are only suppressed for a two-button PTT chord. All other
+  # mouse events pass through a uinput virtual mouse.
   #
   # Runs as a root system service because /dev/input/event* is root:input 0660
   # without user ACLs on mice. Each spawned ember-dictate drops to codebam in

@@ -21,8 +21,9 @@ in
   # - Both mouse side buttons held together on the desktop (push-to-talk:
   #   record while both are held, stop on the first release), handled by the
   #   desktop system service `ember-dictate-mouse.service` calling
-  #   `ember-dictate start` / `stop`. Both modes are idempotent so press and
-  #   release edges never double-start or re-transcribe stale audio.
+  #   `ember-dictate start` / `stop`. Pressing one side button alone still
+  #   delivers its normal click (Back/Forward). Both modes are idempotent so
+  #   press and release edges never double-start or re-transcribe stale audio.
   # - Mod4+c toggles recording (fallback keyboard chord, bound in
   #   home/viewport.nix).
   #

@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Push-to-talk for ember-dictate on both mouse side buttons (BTN_SIDE + BTN_EXTRA).
 
-Grabs physical pointer devices that expose side buttons, forwards everything
-except BTN_SIDE/BTN_EXTRA to one persistent uinput virtual mouse, and tracks
-aggregate side-button state across all grabbed mice:
+Grabs physical pointer devices that expose side buttons and forwards them
+through one persistent uinput virtual mouse using chord-overload semantics:
 
-  * both side buttons held  -> ember-dictate start (runs as the desktop user)
-  * either button released  -> ember-dictate stop
+  * single side button tap/click on its own -> forwarded as a normal click
+    on release (browser Back for BTN_SIDE, Forward for BTN_EXTRA), so
+    individual side buttons keep working;
+  * both side buttons held together          -> PTT chord: ember-dictate start
+    on chord formation, ember-dictate stop on the first release, and neither
+    side button's click is delivered to apps (no Back/Forward navigation).
 
-Swallowing BTN_SIDE/BTN_EXTRA prevents Back/Forward navigation and clicks in
-the focused app while the chord is held. Run --self-test for pure-userspace
-state-machine tests (no uinput, no evdev grabs, no ember-dictate calls).
+Run --self-test for pure-userspace state-machine tests (no uinput, no evdev
+grabs, no ember-dictate calls).
 """
-
 import errno
 import fcntl
 import glob
@@ -100,7 +101,20 @@ class _DeviceState:
 
 
 class SideButtonChordDaemon:
-    """Pure event/chord state machine; uinput and command spawning are injected."""
+    """Pure event/chord state machine; uinput and command spawning are injected.
+
+    Overload model (no timers):
+      - A side button pressed alone sits in `pending_tap` and is emitted as a
+        complete press+release click when physically released, unless the
+        other side button is pressed before release.
+      - When both are physically held, PTT starts (`start`) and neither press
+        is forwarded. First release fires `stop`; any side button still held
+        stays in `suppressed_held` until physically released so lifting the
+        second finger never emits a stray click.
+    Invariants:
+      * pending_tap, suppressed_held are disjoint;
+      * a code is only in those sets while physically held on some device.
+    """
 
     def __init__(self, run_action, emit_bytes, logger=log):
         self.run_action = run_action
@@ -108,6 +122,8 @@ class SideButtonChordDaemon:
         self.log = logger
         self.devices = {}
         self.chord_active = False
+        self.pending_tap = set()
+        self.suppressed_held = set()
 
     def add_device_fd(self, fd, name="", rdev=0):
         self.devices[fd] = _DeviceState(fd, name, rdev)
@@ -115,8 +131,13 @@ class SideButtonChordDaemon:
     def remove_device_fd(self, fd):
         if self.devices.pop(fd, None) is None:
             return
-        # A chord cannot outlive the physical buttons that formed it.
-        self._update_chord()
+        for code in SIDE_BUTTONS:
+            if not self._phys_held(code):
+                self.pending_tap.discard(code)
+                self.suppressed_held.discard(code)
+        if self.chord_active and not self._chord_physically_held():
+            self._end_chord(stop=True, reason="device disconnected during chord")
+        self._assert_invariants()
 
     def feed_bytes(self, fd, data):
         dev = self.devices.get(fd)
@@ -135,35 +156,102 @@ class SideButtonChordDaemon:
 
     def _handle_event(self, dev, etype, code, value, raw):
         if etype == EV_KEY and code in SIDE_BUTTONS:
-            dev.frame_has_swallowed = True
             if value == 1:
+                was_held = self._phys_held(code)
                 dev.held.add(code)
+                dev.frame_has_swallowed = True
+                if not was_held:
+                    self._on_press_edge(dev, code)
             elif value == 0:
                 dev.held.discard(code)
-            # value == 2 (autorepeat) is swallowed without changing state.
+                dev.frame_has_swallowed = True
+                if not self._phys_held(code):
+                    self._on_release_edge(dev, code)
+            else:
+                # Autorepeat (value == 2) never produces clicks.
+                dev.frame_has_swallowed = True
+            self._flush_frame_if_syn(dev, etype, code)
+            self._assert_invariants()
             return
         if etype == EV_MSC and dev.frame_has_swallowed:
+            self._flush_frame_if_syn(dev, etype, code)
             return
         dev.out_chunks.append(raw)
+        self._flush_frame_if_syn(dev, etype, code)
+
+    def _flush_frame_if_syn(self, dev, etype, code):
         if etype == EV_SYN and code == SYN_REPORT:
             if dev.out_chunks:
                 self.emit_bytes(b"".join(dev.out_chunks))
                 dev.out_chunks = []
             dev.frame_has_swallowed = False
-            self._update_chord()
 
-    def _update_chord(self):
-        side_held = any(BTN_SIDE in d.held for d in self.devices.values())
-        extra_held = any(BTN_EXTRA in d.held for d in self.devices.values())
-        want = side_held and extra_held
-        if want and not self.chord_active:
+    def _phys_held(self, code):
+        return any(code in d.held for d in self.devices.values())
+
+    def _chord_physically_held(self):
+        return self._phys_held(BTN_SIDE) and self._phys_held(BTN_EXTRA)
+
+    def _queue_click(self, dev, code):
+        dev.out_chunks.append(make_event(EV_KEY, code, 1))
+        dev.out_chunks.append(make_event(EV_SYN, SYN_REPORT, 0))
+        dev.out_chunks.append(make_event(EV_KEY, code, 0))
+        dev.out_chunks.append(make_event(EV_SYN, SYN_REPORT, 0))
+
+    def _on_press_edge(self, dev, code):
+        other = BTN_EXTRA if code == BTN_SIDE else BTN_SIDE
+        if self.chord_active:
+            self.pending_tap.discard(code)
+            self.suppressed_held.add(code)
+            return
+        if self._phys_held(other):
+            # Other side button already held (pending or still down from a
+            # previous chord): both are now held -> start push-to-talk.
             self.chord_active = True
+            self.pending_tap.difference_update(SIDE_BUTTONS)
+            for c in SIDE_BUTTONS:
+                if self._phys_held(c):
+                    self.suppressed_held.add(c)
             self.log("both side buttons held -> ember-dictate start")
             self.run_action("start", False)
-        elif not want and self.chord_active:
-            self.chord_active = False
-            self.log("side-button chord released -> ember-dictate stop")
+        else:
+            # Alone so far: hold back until release or chord formation.
+            self.suppressed_held.discard(code)
+            self.pending_tap.add(code)
+
+    def _on_release_edge(self, dev, code):
+        if self.chord_active:
+            # Chord ends on the first button release.
+            self.pending_tap.discard(code)
+            self.suppressed_held.discard(code)
+            self._end_chord(stop=True, reason="side-button chord released")
+        elif code in self.pending_tap:
+            self.pending_tap.discard(code)
+            # Single side button used alone -> deliver its normal click.
+            self._queue_click(dev, code)
+        else:
+            self.suppressed_held.discard(code)
+
+    def _end_chord(self, stop, reason):
+        self.chord_active = False
+        # Keep any still-held side button suppressed until it comes up so its
+        # eventual release cannot trigger a stray Back/Forward click.
+        for c in SIDE_BUTTONS:
+            self.pending_tap.discard(c)
+            if self._phys_held(c):
+                self.suppressed_held.add(c)
+            else:
+                self.suppressed_held.discard(c)
+        self.log(f"{reason} -> ember-dictate stop")
+        if stop:
             self.run_action("stop", False)
+
+    def _assert_invariants(self):
+        assert not (self.pending_tap and self.suppressed_held), (
+            f"pending_tap and suppressed_held overlap: {self.pending_tap} {self.suppressed_held}"
+        )
+        for c in self.pending_tap | self.suppressed_held:
+            assert self._phys_held(c), f"button {c:#x} tracked as held but not physical"
 
 
 def is_candidate_mouse(fd):
@@ -211,11 +299,10 @@ def create_uinput_mouse(retries=60, retry_sleep=1.0):
     try:
         for ev in (EV_SYN, EV_KEY, EV_REL, EV_MSC):
             fcntl.ioctl(fd, UI_SET_EVBIT, ev)
-        # BTN_MISC (0x100) .. BTN_TASK (0x117), excluding BTN_SIDE/BTN_EXTRA so
-        # the compositor's virtual pointer cannot even advertise side buttons.
+        # BTN_MISC (0x100) .. BTN_TASK (0x117), including BTN_SIDE/BTN_EXTRA:
+        # single side buttons are forwarded as normal clicks on release.
         for key in range(0x100, 0x118):
-            if key not in SIDE_BUTTONS:
-                fcntl.ioctl(fd, UI_SET_KEYBIT, key)
+            fcntl.ioctl(fd, UI_SET_KEYBIT, key)
         # REL_X .. REL_HWHEEL_HI_RES (0x00 .. 0x0c), including high-res wheel.
         for rel in range(0x00, 0x0D):
             fcntl.ioctl(fd, UI_SET_RELBIT, rel)
@@ -431,8 +518,6 @@ def run_daemon(user_name, ember_bin):
 
 
 def self_test():
-    # Each test builds an isolated daemon with pipes standing in for evdev fds
-    # and lists capturing uinput bytes and spawned ember-dictate actions.
     def harness():
         actions = []
         emitted = bytearray()
@@ -443,109 +528,135 @@ def self_test():
         )
         return daemon, actions, emitted
 
-    def pipe_fd():
-        rfd, wfd = os.pipe()
-        os.set_blocking(rfd, False)
-        os.set_blocking(wfd, False)
-        return rfd, wfd
-
     def frame(*evs):
         return b"".join(make_event(t, c, v) for (t, c, v) in evs) + make_event(EV_SYN, SYN_REPORT, 0)
+
+    def key_events(buf):
+        return [(c, v) for (t, c, v) in parse_events(bytes(buf)) if t == EV_KEY]
 
     SIDE_PRESS = (EV_KEY, BTN_SIDE, 1)
     SIDE_UP = (EV_KEY, BTN_SIDE, 0)
     EXTRA_PRESS = (EV_KEY, BTN_EXTRA, 1)
     EXTRA_UP = (EV_KEY, BTN_EXTRA, 0)
+    fd = 1000
 
-    # 1. Single side button alone never starts recording and is swallowed.
-    d, actions, emitted = harness()
-    r, w = pipe_fd()
-    d.add_device_fd(r, "mouse-a")
-    os.close(r)
-    os.close(w)
-    fake_fd = 1000
-    d.add_device_fd(fake_fd, "mouse-a")
-    d.feed_bytes(fake_fd, frame(SIDE_PRESS))
-    d.feed_bytes(fake_fd, frame(SIDE_UP))
-    assert actions == [], f"single side button triggered actions: {actions}"
-    evs = parse_events(bytes(emitted))
-    assert all(c not in SIDE_BUTTONS for (t, c, _v) in evs if t == EV_KEY), evs
+    # 1. Individual side-button taps still work and never start PTT.
+    for code, press, up in ((BTN_SIDE, SIDE_PRESS, SIDE_UP), (BTN_EXTRA, EXTRA_PRESS, EXTRA_UP)):
+        d, actions, emitted = harness()
+        d.add_device_fd(fd, "mouse-a")
+        d.feed_bytes(fd, frame(press))
+        assert emitted == b"".join([]) or key_events(emitted) == [], f"{code:#x} press should be buffered"
+        d.feed_bytes(fd, frame(up))
+        assert key_events(emitted) == [(code, 1), (code, 0)], f"single-button click missing: {key_events(emitted)}"
+        assert actions == [], f"single-button click started PTT: {actions}"
 
-    # 2. Ordinary buttons, motion and wheel pass through byte-for-byte.
+    # Repeated single clicks alternate Back/Forward cleanly.
     d, actions, emitted = harness()
-    d.add_device_fd(fake_fd, "mouse-a")
+    d.add_device_fd(fd, "mouse-a")
+    for press, up, code in ((SIDE_PRESS, SIDE_UP, BTN_SIDE), (EXTRA_PRESS, EXTRA_UP, BTN_EXTRA), (SIDE_PRESS, SIDE_UP, BTN_SIDE)):
+        d.feed_bytes(fd, frame(press) + frame(up))
+    assert key_events(emitted) == [(BTN_SIDE, 1), (BTN_SIDE, 0), (BTN_EXTRA, 1), (BTN_EXTRA, 0), (BTN_SIDE, 1), (BTN_SIDE, 0)]
+    assert actions == []
+
+    # 2. Ordinary buttons, motion and wheel pass through byte-for-byte, including while a side button is pending.
+    d, actions, emitted = harness()
+    d.add_device_fd(fd, "mouse-a")
     passthrough = (
         frame((EV_KEY, BTN_LEFT, 1), (EV_MSC, MSC_SCAN, 0x90001))
         + frame((EV_REL, 0x00, 12), (EV_REL, 0x01, -4), (EV_REL, 0x08, 1), (EV_REL, 0x0B, 120), (EV_KEY, BTN_LEFT, 0))
         + frame((EV_KEY, BTN_RIGHT, 1), (EV_KEY, BTN_MIDDLE, 1))
     )
-    d.feed_bytes(fake_fd, passthrough)
-    assert bytes(emitted) == passthrough, "ordinary mouse events were altered"
-    assert actions == []
+    d.feed_bytes(fd, passthrough)
+    assert bytes(emitted) == passthrough
+    emitted.clear()
+    d.feed_bytes(fd, frame(SIDE_PRESS) + passthrough + frame(SIDE_UP))
+    got_keys = key_events(emitted)
+    assert got_keys[-2:] == [(BTN_SIDE, 1), (BTN_SIDE, 0)], f"pending release click wrong: {got_keys}"
+    assert (EV_REL, 0x00, 12) in parse_events(bytes(emitted)), "motion dropped during pending side button"
 
-    # 3. Chord press order (side then extra), repeat, first-release stop.
+    # 3. Chord: side then extra -> start on both held, no side clicks leak, stop on first release, second release silent.
     d, actions, emitted = harness()
-    d.add_device_fd(fake_fd, "mouse-a")
-    d.feed_bytes(fake_fd, frame(SIDE_PRESS, (EV_REL, 0x00, 5)))
-    assert actions == [], "must not start before both buttons are held"
-    assert (EV_REL, 0x00, 5) in parse_events(bytes(emitted)), "motion dropped during pending chord"
-    emitted.clear()
-    d.feed_bytes(fake_fd, frame(EXTRA_PRESS, (EV_MSC, MSC_SCAN, 0x90005)))
-    assert actions == [("start", False)], f"expected start once, got {actions}"
-    evs = parse_events(bytes(emitted))
-    assert all(c not in SIDE_BUTTONS for (t, c, _v) in evs if t == EV_KEY), f"side button leaked: {evs}"
-    assert all(t != EV_MSC for (t, _c, _v) in evs), f"MSC_SCAN from swallowed button leaked: {evs}"
-    # Repeat event while held must neither restart nor leak.
-    emitted.clear()
-    d.feed_bytes(fake_fd, frame((EV_KEY, BTN_SIDE, 2)))
-    assert actions == [("start", False)]
-    assert all(c not in SIDE_BUTTONS for (t, c, _v) in parse_events(bytes(emitted)) if t == EV_KEY)
-    # Release one button -> stop immediately even though the other is still down.
-    d.feed_bytes(fake_fd, frame(SIDE_UP))
+    d.add_device_fd(fd, "mouse-a")
+    d.feed_bytes(fd, frame(SIDE_PRESS) + frame(EXTRA_PRESS, (EV_MSC, MSC_SCAN, 0x90005)))
+    assert actions == [("start", False)], f"chord did not start: {actions}"
+    assert key_events(emitted) == [], f"chord leaked side clicks: {key_events(emitted)}"
+    d.feed_bytes(fd, frame((EV_KEY, BTN_SIDE, 2)))
+    assert actions == [("start", False)], f"repeat restarted chord: {actions}"
+    d.feed_bytes(fd, frame(SIDE_UP))
     assert actions == [("start", False), ("stop", False)], f"first release did not stop: {actions}"
-    # Remaining button's release must not stop again.
-    d.feed_bytes(fake_fd, frame(EXTRA_UP))
+    d.feed_bytes(fd, frame(EXTRA_UP))
     assert actions == [("start", False), ("stop", False)], f"second release double-stopped: {actions}"
+    assert key_events(emitted) == [], f"chord leaked Back/Forward click: {key_events(emitted)}"
 
-    # 4. Reverse press order (extra then side) and extra released first.
-    d, actions, emitted = harness()
-    d.add_device_fd(fake_fd, "mouse-a")
-    d.feed_bytes(fake_fd, frame(EXTRA_PRESS) + frame(SIDE_PRESS) + frame(EXTRA_UP) + frame(SIDE_UP))
-    assert actions == [("start", False), ("stop", False)], f"reverse order failed: {actions}"
-
-    # 5. Partial struct split across read() boundaries.
-    d, actions, emitted = harness()
-    d.add_device_fd(fake_fd, "mouse-a")
-    raw_press = frame(SIDE_PRESS)
-    d.feed_bytes(fake_fd, raw_press[:10])
-    assert actions == []
-    d.feed_bytes(fake_fd, raw_press[10:] + frame(EXTRA_PRESS))
-    assert actions == [("start", False)], f"split read broke press handling: {actions}"
-    d.feed_bytes(fake_fd, frame(EXTRA_UP))
+    # After chord, individual side buttons immediately work again.
+    emitted.clear()
+    d.feed_bytes(fd, frame(EXTRA_PRESS) + frame(EXTRA_UP))
+    assert key_events(emitted) == [(BTN_EXTRA, 1), (BTN_EXTRA, 0)], f"tap after chord broken: {key_events(emitted)}"
     assert actions == [("start", False), ("stop", False)]
 
-    # 6. Aggregate state across two grabbed interfaces on the same mouse:
-    #    buttons split across nodes still form a chord, and node disconnect stops.
+    # 4. Reverse order (extra then side), extra released first.
+    d, actions, emitted = harness()
+    d.add_device_fd(fd, "mouse-a")
+    d.feed_bytes(fd, frame(EXTRA_PRESS) + frame(SIDE_PRESS) + frame(EXTRA_UP) + frame(SIDE_UP))
+    assert actions == [("start", False), ("stop", False)], f"reverse chord failed: {actions}"
+    assert key_events(emitted) == [], f"reverse chord leaked clicks: {key_events(emitted)}"
+
+    # 5. Re-press before lifting leftover finger starts another recording cleanly.
+    d, actions, emitted = harness()
+    d.add_device_fd(fd, "mouse-a")
+    d.feed_bytes(fd, frame(SIDE_PRESS) + frame(EXTRA_PRESS))   # chord 1 -> start
+    d.feed_bytes(fd, frame(SIDE_UP))                            # first release -> stop, EXTRA still held
+    d.feed_bytes(fd, frame(SIDE_PRESS))                         # press SIDE again while EXTRA still down
+    assert actions == [("start", False), ("stop", False), ("start", False)], f"re-press did not re-chord: {actions}"
+    d.feed_bytes(fd, frame(EXTRA_UP) + frame(SIDE_UP))          # release both -> one stop, no clicks
+    assert actions == [("start", False), ("stop", False), ("start", False), ("stop", False)], f"bad stop count: {actions}"
+    assert key_events(emitted) == [], f"re-press sequence leaked clicks: {key_events(emitted)}"
+
+    # 6. Partial struct split across read() boundaries.
+    d, actions, emitted = harness()
+    d.add_device_fd(fd, "mouse-a")
+    raw_press = frame(SIDE_PRESS)
+    d.feed_bytes(fd, raw_press[:10])
+    d.feed_bytes(fd, raw_press[10:])
+    assert actions == [] and key_events(emitted) == []
+    d.feed_bytes(fd, frame(SIDE_UP))
+    assert key_events(emitted) == [(BTN_SIDE, 1), (BTN_SIDE, 0)] and actions == []
+
+    # 7. Cross-device tracking: same physical button mirrored on two nodes produces only ONE click;
+    #    buttons split across nodes form a chord; disconnect mid-chord stops.
     d, actions, emitted = harness()
     d.add_device_fd(2001, "mouse-if0")
     d.add_device_fd(2002, "mouse-if1")
     d.feed_bytes(2001, frame(SIDE_PRESS))
+    d.feed_bytes(2002, frame(SIDE_PRESS))
+    d.feed_bytes(2001, frame(SIDE_UP))
+    assert key_events(emitted) == [], "button released on only one node must stay held"
+    d.feed_bytes(2002, frame(SIDE_UP))
+    assert key_events(emitted) == [(BTN_SIDE, 1), (BTN_SIDE, 0)], f"mirrored click count wrong: {key_events(emitted)}"
+    emitted.clear()
+    d.feed_bytes(2001, frame(SIDE_PRESS))
     d.feed_bytes(2002, frame(EXTRA_PRESS))
     assert actions == [("start", False)], f"cross-device chord failed: {actions}"
-    d.remove_device_fd(2001)
+    d.remove_device_fd(2001)  # SIDE disappears while EXTRA still held -> stop, EXTRA suppressed
     assert actions == [("start", False), ("stop", False)], f"disconnect mid-chord did not stop: {actions}"
-    d.remove_device_fd(2002)
-    assert actions == [("start", False), ("stop", False)], "stale release after disconnect double-stopped"
+    d.feed_bytes(2002, frame(EXTRA_UP))
+    assert actions == [("start", False), ("stop", False)] and key_events(emitted) == []
 
-    # Exercise the real action runner construction and subprocess spawning
-    # (including root's user/group/extra_groups kwargs when run as root).
+    # 8. Disconnect while a single button is pending does not emit a click.
+    d, actions, emitted = harness()
+    d.add_device_fd(3001, "mouse-x")
+    d.feed_bytes(3001, frame(SIDE_PRESS))
+    d.remove_device_fd(3001)
+    assert actions == [] and key_events(emitted) == []
+
+    # 9. Real action runner construction + spawning (incl. root's privilege drop).
     import sys as _sys
     runner_children = []
     runner = make_action_runner(pwd.getpwuid(os.geteuid()).pw_name, _sys.executable, runner_children)
     res = runner("--version", True)
     assert res is not None and res.returncode == 0, f"blocking runner failed: {res}"
 
-    print("self-test passed: chord press/release, passthrough, repeat, partial read, cross-device, disconnect and runner")
+    print("self-test passed: individual taps, chord PTT (no click leak, first-release stop, silent release), cross-device, disconnect, runner")
     return 0
 
 
