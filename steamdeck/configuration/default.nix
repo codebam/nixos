@@ -12,6 +12,7 @@ _:
     ./networking.nix
     ./jovian.nix
     ./programs.nix
+    ./sops.nix
     ./system.nix
     ./preservation.nix
     ./users.nix
