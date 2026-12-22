@@ -1263,7 +1263,6 @@ in
         temperature = 0.2;
         timeout = 180;
         glossary = "NixOS, Nix, flake, Home Manager, Hermes, Kanban, Voxtype, DeepSeek, OpenRouter, PipeWire, PulseAudio, PortAudio, Whisper, Tailscale, Cloudflare, viewport, sops-pass, seanbehan.ca, codebam.ca, nixos-server, nixos-desktop, nixos-laptop, nixos-steamdeck, OpenCode, opencode-go, muse-ember, deepseek-v4.1-flash, wt/, CARGO_TARGET_DIR, XDG_RUNTIME_DIR";
-        key_file = osConfig.sops.secrets.openrouter-api-key.path or "";
       };
       # Kanban dispatcher concurrency: host-wide cap on running workers
       # (24 ephemeral server / 12 persistent server / 18 desktop; scopes
@@ -2058,6 +2057,7 @@ in
                 | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
               | del(.stt.providers.ember-audio)
+              | del(.plugins.entries.ember-stt.settings.key_file)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
             ' "$cfg"

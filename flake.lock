@@ -327,11 +327,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797923200,
-        "narHash": "sha256-8I9YR6zD/MCPeWNPC99qCn0m2sfKlPtdXDEKd9vqILs=",
+        "lastModified": 1797923900,
+        "narHash": "sha256-RxW6qjbLrJhVWivOlJAwVSgPBfG65nwLCCR8S/TNeXQ=",
         "owner": "codebam",
         "repo": "hermes-ember-stt",
-        "rev": "74459662fd2c4b1a5aa4b9555591847ed83444a0",
+        "rev": "4cb977b56f968fac3c4db70572f15ec3da5a3087",
         "type": "github"
       },
       "original": {
