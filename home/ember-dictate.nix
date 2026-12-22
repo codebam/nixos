@@ -1,5 +1,4 @@
 {
-  lib,
   osConfig,
   pkgs,
   ...
@@ -35,7 +34,7 @@
       PartOf = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${lib.getExe pkgs.ydotool} daemon";
+      ExecStart = "${pkgs.ydotool}/bin/ydotoold";
       Restart = "on-failure";
       RestartSec = 2;
     };
