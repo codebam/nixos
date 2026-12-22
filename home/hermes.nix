@@ -308,13 +308,14 @@ let
 
   delegationPolicy = ''
     Delegation routes: `quick` (OpenRouter `meta/muse-ember-1.1`, with
-    multi-provider fallbacks) is the default for subagents.
-    `intelligent` (OpenRouter `openai/gpt-6.2-sol`), `frontier` (OpenRouter
-    `google/gemini-4-neon`), and `local` (Qwen4 RCO IQ2s on nixos-desktop)
-    must NEVER be selected autonomously - use them only when the user
-    explicitly asks for that route in the current conversation, or has
-    approved that specific task for that route. If a task seems to need
-    one, ask first; do not route and report after.
+    multi-provider fallbacks) and `workhorse` (OpenRouter
+    `deepseek/deepseek-v4.1-flash-1214`, flat 1M context) are the defaults
+    for subagents. `intelligent` (OpenRouter `google/gemini-helium`),
+    `frontier` (OpenRouter `google/gemini-4-neon`), and `local` (Qwen4 RCO
+    IQ2s on nixos-desktop) must NEVER be selected autonomously - use them
+    only when the user explicitly asks for that route in the current
+    conversation, or has approved that specific task for that route. If a
+    task seems to need one, ask first; do not route and report after.
   '';
 
   agentGuidance =
@@ -1011,7 +1012,11 @@ in
       agent = {
         environment_hint = agentGuidance;
         coding_instructions = agentGuidance;
-        reasoning_effort = "max";
+        # Ember 1.1 is the everyday chat loop; `max` added ~11s of
+        # pre-token latency and thinking-token burn for little gain.
+        # Specialists keep their own `high`/`medium` tiers (see
+        # specialistBaseConfig and the per-profile overrides).
+        reasoning_effort = "low";
         # Skills self-improvement re-enabled (2026-12-13): creation nudges every
         # 5 tool-iters; curator consolidates daily with no idle gate. The
         # `skills` toolset is enabled via the platform_toolsets allowlist below
@@ -1172,10 +1177,30 @@ in
             ];
           }
           {
-            name = "intelligent";
-            description = "USER-APPROVAL-ONLY mid-tier escalation: GPT-6.2 Sol via OpenRouter (~$1.14/task, AA v5.1 54) for hard coding and debugging; fallbacks degrade to DeepSeek (never to Neon).";
+            name = "workhorse";
+            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: NanoGPT DeepSeek, direct DeepSeek, local Qwen.";
             provider = "openrouter";
-            model = "openai/gpt-6.2-sol";
+            model = "deepseek/deepseek-v4.1-flash-1214";
+            fallback_providers = [
+              {
+                provider = "nano-gpt";
+                model = "deepseek/deepseek-v4-flash-latest";
+              }
+              {
+                provider = "deepseek";
+                model = "deepseek-flash";
+              }
+              {
+                provider = "llama-cpp";
+                model = "qwen4-35b-a3b-gsq-rco-iq2s";
+              }
+            ];
+          }
+          {
+            name = "intelligent";
+            description = "USER-APPROVAL-ONLY mid-tier escalation: Gemini Helium via OpenRouter (flat 1M context) for hard reasoning, long-context synthesis, and decks; fallbacks degrade to DeepSeek (never to Neon).";
+            provider = "openrouter";
+            model = "google/gemini-helium";
             fallback_providers = [
               {
                 provider = "openrouter";
@@ -1193,13 +1218,13 @@ in
           }
           {
             name = "frontier";
-            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via OpenRouter (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: GPT-6.2 Sol, then DeepSeek chain.";
+            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via OpenRouter (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: Gemini Helium, then DeepSeek chain.";
             provider = "openrouter";
             model = "google/gemini-4-neon";
             fallback_providers = [
               {
                 provider = "openrouter";
-                model = "openai/gpt-6.2-sol";
+                model = "google/gemini-helium";
               }
               {
                 provider = "openrouter";
