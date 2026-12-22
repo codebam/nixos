@@ -44,12 +44,12 @@
     # pin resolves 0.15.2, where the hunk offsets do not match and the build fails
     # outright.
     # Hermes tracks upstream `main` directly (canary tags were dated
-    # prerelease snapshots of it). The lock rev is rolled four times a day
-    # by the hermes-main-build timer on nixos-server, which builds the
-    # package first and only then commits the lock bump — a main that does
-    # not build never reaches the lock. Version stamping no longer reads
-    # the URL ref (see hermesPinVersion in home/hermes.nix): upstream's
-    # pyproject version is the only parseable base the plugin gates accept.
+    # prerelease snapshots of it). The lock rev is rolled every four
+    # hours by the hermes-main-build timer on nixos-server (lock-only:
+    # fetch, commit, push when changed — no builds on schedule; switches
+    # and nixbot CI verify). Version stamping no longer reads the URL
+    # ref (see hermesPinVersion in home/hermes.nix): upstream's pyproject
+    # version is the only parseable base the plugin gates accept.
     hermes-agent = {
       url = "github:NousResearch/hermes-agent/main";
       # Keep nixpkgs separate (upstream patches patchelf 0.19.2; root has 0.15.2).
