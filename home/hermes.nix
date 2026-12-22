@@ -1035,6 +1035,7 @@ in
           "memory"
           "session_search"
           "skills_hub"
+          "tool_search"
         ];
       };
       skills = {
