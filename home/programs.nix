@@ -422,6 +422,12 @@
           # lie about the colour scheme.
           "privacy.resistFingerprinting" = false;
           "privacy.fingerprintingProtection" = true;
+          # With a 384 kHz default sink (e.g. FiiO BTR15), cubeb reports
+          # 384000 Hz to AudioContext and MediaRecorder; Firefox's Opus
+          # AudioTrackEncoder fails to initialize (UnknownError, 0 chunks),
+          # breaking web voice input (Hermes, Gemini). Pin Firefox's cubeb
+          # graph to 48 kHz without lowering the host DAC/PipeWire rate.
+          "media.cubeb.force_sample_rate" = 48000;
         };
       };
     };
