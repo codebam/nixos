@@ -95,17 +95,14 @@ let
   bubblewrapPlugin = pkgs.runCommand "bubblewrap" { } ''
     cp -r ${hermesOfficialPlugins}/bubblewrap $out
   '';
-  # Local `muse-ember-fix` plugin: appends a tool-continuation rule to the
-  # system prompt only for `muse-ember*` models (via `llm_request`
-  # middleware) so muse-ember stops ending turns with prose instead of tool
-  # calls. No-op for every other model; RULE is byte-identical and appended
-  # to the end of the system prompt on every muse-ember request so the
-  # prompt prefix stays cacheable. Source: home/hermes-plugins/muse-ember-fix/.
-  museEmberFixPlugin = pkgs.runCommand "muse-ember-fix" { } ''
-    mkdir -p $out
-    cp ${./hermes-plugins/muse-ember-fix/plugin.yaml} $out/plugin.yaml
-    cp ${./hermes-plugins/muse-ember-fix/__init__.py} $out/__init__.py
-  '';
+  # DISABLED (2026-12-22): the `muse-ember-fix` plugin (tool-continuation
+  # rule appended for muse-ember* models) is no longer installed or enabled
+  # anywhere, to test Ember without it. Source kept in
+  # home/hermes-plugins/muse-ember-fix/ for re-enable; hermesPluginsEnable
+  # strips "muse-ember-fix" from plugins.enabled on switch so live configs
+  # drop it too. Re-enable: restore the runCommand binding below, add it to
+  # declarativePlugins + the sandbox symlink + profile plugin lists, and
+  # flip the yq map(select(...)) strip back to the ensure-on form.
   # Local `kanban-assignee-guard` plugin: `tool_request` middleware that
   # rewrites kanban_create assignee=default/blank from a worker to the caller's
   # own profile. Prompt wording alone let steward file t_5ecccc30 to the
@@ -230,7 +227,6 @@ let
   declarativePlugins = [
     bubblewrapPlugin
     advancedDelegationPlugin
-    museEmberFixPlugin
     kanbanAssigneeGuardPlugin
     emberSttPlugin
   ];
@@ -534,7 +530,6 @@ let
       rm -f "$pdir"/plugins/nix-managed-*
       ln -sfn ${lib.escapeShellArg "${bubblewrapPlugin}"} "$pdir/plugins/nix-managed-bubblewrap"
       ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
-      ln -sfn ${lib.escapeShellArg "${museEmberFixPlugin}"} "$pdir/plugins/nix-managed-muse-ember-fix"
       ln -sfn ${lib.escapeShellArg "${kanbanAssigneeGuardPlugin}"} "$pdir/plugins/nix-managed-kanban-assignee-guard"
       ln -sfn ${lib.escapeShellArg "${emberSttPlugin}"} "$pdir/plugins/nix-managed-ember-stt"
 
@@ -1661,7 +1656,6 @@ in
           }
         ];
         plugins.enabled = [
-          "muse-ember-fix"
           "kanban-assignee-guard"
         ];
         webapp.enabled = false;
@@ -1680,7 +1674,6 @@ in
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [
-          museEmberFixPlugin
           kanbanAssigneeGuardPlugin
         ];
         skills = [
@@ -1752,7 +1745,6 @@ in
         model = "meta/muse-ember-1.1";
         sandbox = false;
         plugins = [
-          museEmberFixPlugin
           kanbanAssigneeGuardPlugin
         ];
         skills = [
@@ -1803,7 +1795,6 @@ in
         model = "meta/muse-ember-1.1";
         sandbox = false;
         plugins = [
-          museEmberFixPlugin
           kanbanAssigneeGuardPlugin
         ];
         skills = [
@@ -1854,7 +1845,6 @@ in
         model = "deepseek/deepseek-v4.1-flash-1214";
         sandbox = false;
         plugins = [
-          museEmberFixPlugin
           kanbanAssigneeGuardPlugin
         ];
         skills = [
@@ -1940,7 +1930,6 @@ in
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [
-          museEmberFixPlugin
           kanbanAssigneeGuardPlugin
         ];
         skills = [
@@ -2061,7 +2050,7 @@ in
       );
 
       # Hermes user plugins are opt-in: ensure "bubblewrap",
-      # "advanced-delegation", "muse-ember-fix", "kanban-assignee-guard",
+      # "advanced-delegation", "kanban-assignee-guard",
       # and the bundled "kanban"
       # dashboard plugin are listed in plugins.enabled (and drop the
       # retired custom "bwrap" plugin) after hermesAgentSetup merges
@@ -2076,7 +2065,7 @@ in
                 | map(select(. != "bwrap"))
                 | if any_c(. == "bubblewrap") then . else . + ["bubblewrap"] end
                 | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end
-                | if any_c(. == "muse-ember-fix") then . else . + ["muse-ember-fix"] end
+                | map(select(. != "muse-ember-fix"))
                 | if any_c(. == "kanban-assignee-guard") then . else . + ["kanban-assignee-guard"] end
                 | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
