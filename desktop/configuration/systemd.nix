@@ -107,6 +107,36 @@
         };
       };
 
+      # Dedicated tailnet HTTPS endpoint on :8643 for the Hermes API server
+      # (loopback 127.0.0.1:8642) so gateway-owned cross-machine group chats
+      # can dispatch peer turns to desktop agents (RoomLink). The advertised
+      # endpoint (gateway.room_link_url in home/hermes.nix) is
+      # https://nixos-desktop.tail7d7a2.ts.net:8643; API_SERVER_KEY auth
+      # still applies behind the Serve TLS termination, and Only-tailscale
+      # access is enforced by Tailscale Grants like :443/:8443.
+      tailscale-serve-hermes-api = {
+        description = "Expose Hermes API server over Tailscale Serve HTTPS on :8643";
+        after = [
+          "tailscaled.service"
+          # hermes-gateway is a user unit; ordering against it from a system
+          # unit is not available, so rely on tailscaled + Serve retry.
+          # Serve proxies to 127.0.0.1:8642 whenever the gateway is up.
+        ];
+        requires = [ "tailscaled.service" ];
+        wantedBy = [ "multi-user.target" ];
+        unitConfig = {
+          StartLimitIntervalSec = 300;
+          StartLimitBurst = 10;
+        };
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          Restart = "on-failure";
+          RestartSec = 5;
+          ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=8643 http://127.0.0.1:8642";
+        };
+      };
+
       navidrome = {
         serviceConfig.ProtectHome = lib.mkForce "read-only";
       };

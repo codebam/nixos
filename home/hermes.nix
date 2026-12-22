@@ -1326,6 +1326,13 @@ in
         unmanaged_idle_exit_seconds = 0;
       }
       // lib.optionalAttrs isDesktop {
+        # Advertised RoomLink endpoint for gateway-owned cross-machine
+        # group chats: peer turns dispatch to this HTTPS URL (Tailscale
+        # Serve :8643 -> loopback api_server, see
+        # desktop/configuration/systemd.nix). Without it the catalog
+        # reports endpoint not_configured and group creation refuses
+        # desktop agents even with the API server running.
+        room_link_url = "https://nixos-desktop.tail7d7a2.ts.net:8643";
         platforms = {
           api_server = {
             enabled = true;
