@@ -11,16 +11,14 @@ let
   # intakes from (obsidian-vault-sync). Other hosts never watch Intake/.
   isServer = osConfig.networking.hostName == "nixos-server";
 
-  settleSeconds = 61;
-
   vaultDir = "${config.home.homeDirectory}/Documents/notes";
   intakeDir = "${vaultDir}/Intake";
 
   # Trigger script: ask the archiver cron to run now. Kept tiny on purpose —
-  # all settling/dedup intelligence lives in vault-intake-pending.py (the
-  # cron monitor), so this script only needs to fire on every editor save.
-  # `cron run` requests a real run including delivery; when the monitor
-  # output is unchanged (nothing settled yet, or already processed) Hermes
+  # dedup intelligence lives in vault-intake-pending.py (the cron monitor:
+  # unchanged output suppresses the agent run), so this script only needs to
+  # fire on every save. `cron run` requests a real run including delivery; when the monitor
+  # output is unchanged (nothing pending, or already processed) Hermes
   # suppresses the agent run, so extra fires cost a tick, not tokens.
   trigger = pkgs.writeShellApplication {
     name = "vault-intake-trigger";
@@ -38,11 +36,12 @@ let
   };
 
   # Daemon: watch Intake/ (direct children only — Processed/ is excluded by
-  # the monitor) and fire the trigger only after the directory has been
-  # quiet for a full settle window. inotifywait is event-driven, so an idle
-  # vault costs nothing; edits keep resetting the timer, so a file saved at
-  # T is handed to archiver at ~T+61s and never while still being typed in.
-  # The monitor's own 60s mtime gate is the second lock on the same rule.
+  # the monitor) and fire the trigger immediately on any create/close-write/
+  # move/modify event. Pickup is instant by design (owner preference: files
+  # are only dropped in Intake/ once finished, never typed into in place),
+  # so there is deliberately no debounce/settle timer here or in the monitor.
+  # inotifywait is event-driven, so an idle vault costs nothing and a save
+  # wakes archiver in milliseconds.
   daemon = pkgs.writeShellApplication {
     name = "vault-intake-watch";
     runtimeInputs = [
@@ -52,16 +51,8 @@ let
     text = ''
       intake_dir=${lib.escapeShellArg intakeDir}
       mkdir -p "$intake_dir"
-      # Drain events; every event re-arms the quiet timer. `read -t` times
-      # out after ${toString settleSeconds}s of silence, which is the single
-      # "settled" signal that fires archiver. The inner loop therefore emits
-      # at most one trigger per burst of edits.
-      settle_seconds=${toString settleSeconds}
       inotifywait -q -m -e create,close_write,moved_to,modify --format '%e %f' "$intake_dir" |
-        while true; do
-          while read -r -t "$settle_seconds" _events _file; do
-            :
-          done
+        while read -r _events _file; do
           ${lib.getExe trigger} >/dev/null 2>&1 || true
         done
     '';

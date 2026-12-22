@@ -6,17 +6,16 @@ The manager creates the cron job as a runtime entry with
 script into `~/.hermes/profiles/archiver/scripts/`. The monitor output decides
 whether the cron wakes the archiver model:
 
-- `pending: none` when no *settled* capture is waiting in the vault's Intake/
+- `pending: none` when no reference capture is waiting in the vault's Intake/
   directory;
-- one sorted line `<filename> <first16-of-sha256>` per settled pending file
-  otherwise.
+- one sorted line `<filename> <first16-of-sha256>` per pending file otherwise.
 
-A capture is settled only after it has been untouched (mtime not newer than
-the cutoff) for `SETTLE_SECONDS` (60s). The watcher fires the cron on every
-save, so the monitor itself enforces the debounce: a file still being edited
-stays invisible until it goes quiet for a minute, and the next tick picks it
-up. Untouched-but-unprocessed files from before a watcher restart also settle
-by mtime age, so nothing is stranded.
+Pickup is instant by design (owner preference, 2026-12-21): the inotify
+watcher fires the cron on every save and the monitor reports any file
+present, with no mtime/quiet gate. Authors must therefore only drop a file
+into Intake/ once it is finished — editing in place will be picked up
+mid-edit. (A 60s settle gate existed briefly and was removed at the owner's
+request.)
 
 Only direct children of `${HOME}/Documents/notes/Intake` are counted. README.md,
 hidden files, subdirectories (including `Processed/`), and files that are not
@@ -40,9 +39,6 @@ def intake_dir() -> Path:
     return Path(os.environ.get("HOME") or str(Path.home())).joinpath(*INTAKE_SUBDIR)
 
 
-SETTLE_SECONDS = 60
-
-
 def pending_files(root: Path) -> list[str]:
     lines: list[str] = []
     try:
@@ -51,9 +47,6 @@ def pending_files(root: Path) -> list[str]:
         print(f"vault-intake-pending: cannot read {root}: {exc}", file=sys.stderr)
         return lines
 
-    import time
-
-    cutoff = time.time() - SETTLE_SECONDS
     for entry in entries:
         name = entry.name
         if name == "README.md" or name.startswith("."):
@@ -65,12 +58,6 @@ def pending_files(root: Path) -> list[str]:
             print(f"vault-intake-pending: cannot stat {name}: {exc}", file=sys.stderr)
             continue
         if Path(name).suffix.lower() not in ALLOWED_SUFFIXES:
-            continue
-        try:
-            if entry.stat(follow_symlinks=False).st_mtime > cutoff:
-                continue
-        except OSError as exc:
-            print(f"vault-intake-pending: cannot stat {name}: {exc}", file=sys.stderr)
             continue
         try:
             digest = hashlib.sha256(Path(entry.path).read_bytes()).hexdigest()[:16]

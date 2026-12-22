@@ -171,17 +171,18 @@ hermes -p archiver cron create 'every 1m' "<intake curation prompt>" \
   profile's canonical Bot Chat as a message the interactive default agent
   handles; this is how intake "grills" Sean. No pending → `NO_REPLY`
   suppresses delivery.
-- **Instant pickup + 60s settle (2026-12-21):** `home/vault-intake-watch.nix`
+- **Instant pickup, no settle gate (2026-12-21):** `home/vault-intake-watch.nix`
   (server-only user service `vault-intake-watch`) runs `inotifywait` on
   `Intake/` and fires `hermes -p archiver cron run e265cf1557c9` on every
-  save/move. The cron schedule itself is `every 1m` as a fallback poll
-  (Hermes durations are minute-granular; the *watcher* is the instant path).
-  The monitor enforces the settle gate: only files whose mtime is at least
-  60s old are reported, so a file being actively edited stays invisible
-  until it has been untouched for a minute, then the next tick (watcher or
-  fallback) wakes archiver. Unchanged monitor output still suppresses the
-  agent run, so repeated fires while editing cost ticks, not tokens.
-- The monitor prints `pending: none` when no direct *settled* pending capture exists
+  save/move, firing archiver immediately — there is intentionally no
+  debounce/settle timer in the watcher or the monitor (owner preference:
+  files are dropped into Intake/ only once finished, never edited in place;
+  a brief 60s settle experiment was removed the same day). The cron
+  schedule itself is `every 1m` as a fallback poll (Hermes durations are
+  minute-granular; the *watcher* is the instant path). Unchanged monitor
+  output still suppresses the agent run, so repeated fires cost ticks, not
+  tokens.
+- The monitor prints `pending: none` when no direct pending capture exists
   (skipping `README.md`, hidden files, subdirectories such as `Processed/`, and
   non `.md`/`.markdown`/`.txt` files), otherwise one sorted
   `<filename> <first16 of sha256(file bytes)>` line per pending file. Behavior:
