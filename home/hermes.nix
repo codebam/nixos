@@ -128,15 +128,37 @@ let
   # pin back in so the stamp names the release the pin points at.
   # Upstream `main` has no release ref to stamp (ref = "main" gives the
   # plugin `requires_hermes` gate nothing parseable). Stamp upstream's
-  # pyproject version from the locked input tree instead — the same base
-  # the canary pin passed via its v1.0.8 tag suffix. Bump deliberately
-  # when upstream releases (pyproject `version = "1.0.6"` at d0cb1e9f).
+  # pyproject version from the locked input tree, floored at the last
+  # real release (1.0.8): upstream has not bumped pyproject since 1.0.6,
+  # so stamping it verbatim makes `hermes --version` claim an older
+  # release than the code actually is (and than the canary pin printed).
+  # Raise the floor deliberately when upstream releases a newer tag.
   hermesPinVersion =
     let
       pyproject = builtins.readFile "${inputs.hermes-agent}/pyproject.toml";
       m = builtins.match ".*\nversion = \"([^\"]+)\".*" pyproject;
+      parsed = if m != null then builtins.head m else "0.0.0";
+      # builtins.split drops captured groups differently than lib.splitString;
+      # use lib.splitString (lib is in scope) for plain dot splitting.
+      nums = map (x: builtins.fromJSON x) (lib.splitString "." parsed);
+      geFloor =
+        let
+          n = builtins.length nums;
+        in
+        if n == 0 then
+          false
+        else if (builtins.elemAt nums 0) != 1 then
+          (builtins.elemAt nums 0) > 1
+        else if n < 2 then
+          false
+        else if (builtins.elemAt nums 1) != 0 then
+          (builtins.elemAt nums 1) > 0
+        else if n < 3 then
+          false
+        else
+          (builtins.elemAt nums 2) >= 8;
     in
-    if m != null then builtins.head m else "0.0.0";
+    if geFloor then parsed else "1.0.8";
   emberStt = import ./ember-stt.nix { inherit pkgs; };
   hermesPkgBase = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
