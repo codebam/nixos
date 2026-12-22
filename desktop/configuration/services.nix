@@ -930,11 +930,11 @@ in
               })
             ];
           };
-          # 2048 @ 384 kHz = 5.33 ms (same latency as 256 @ 48 kHz; PipeWire
-          # scales quantum proportionally for 48 kHz devices like the Shure MV6).
+          # 256 @ 48 kHz = 5.33 ms (PipeWire scales quantum proportionally for
+          # higher-rate devices like the FiiO BTR15).
           "92-low-latency" = {
             "context.properties" = {
-              "default.clock.quantum" = 2048;
+              "default.clock.quantum" = 256;
               "default.clock.min-quantum" = 256;
               "default.clock.max-quantum" = 4096;
             };
@@ -951,7 +951,12 @@ in
                 352800
                 384000
               ];
-              "default.clock.rate" = 384000;
+              # Keep default at 48 kHz: pipewire-pulse advertises default.clock.rate
+              # as the default sample spec, and at 384 kHz Firefox opens AudioContext
+              # at 384 kHz where MediaRecorder Opus fails with UnknownError (0 chunks),
+              # breaking Hermes and Gemini voice input. High-res sinks still switch up
+              # via allowed-rates (FiiO BTR15 stays pinned to S32LE / 384 kHz).
+              "default.clock.rate" = 48000;
             };
           };
         };
