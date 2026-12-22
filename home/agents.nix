@@ -1152,11 +1152,14 @@ let
     };
   };
 
-  # XERJ (home/xerj.nix holds the definition): one local daemon on loopback
-  # port 9200 with XERJ Query-1 enabled, plus the shared stdio MCP wrapper,
-  # memory migration script, and standing guidance. Replaces both zvec-grep
-  # and agent-memory.
-  xerjMcp = import ./xerj.nix { inherit lib pkgs; };
+  # XERJ (home/xerj.nix holds the definition): `nixos-server` is the single
+  # canonical hub with the only local daemon (loopback port 9200) and notes
+  # autoindexer; `nixos-desktop` runs no local writer and reaches the hub via
+  # the `xerj-tunnel.service` SSH local forward to 127.0.0.1:9210. Other hosts
+  # keep their local-only daemon on 9200. Shared stdio MCP wrapper, memory
+  # migration script, and standing guidance. Replaces both zvec-grep and
+  # agent-memory.
+  xerjMcp = import ./xerj.nix { inherit lib pkgs osConfig; };
 
   # Obsidian vault MCP (home/obsidian-mcp.nix): filesystem-native server over
   # ~/Documents/notes (vault id `notes`), mounted only where the vault exists
@@ -1617,8 +1620,10 @@ in
       };
 
   # Shared XERJ search, memory, and Query-1 facts daemon (127.0.0.1:9200).
+  # `nixos-desktop` has no local writer: it talks to the `nixos-server` hub
+  # through `xerj-tunnel` on 127.0.0.1:9210 instead.
   systemd.user.services = {
-    xerj = {
+    xerj = lib.mkIf (!isDesktop) {
       Unit = {
         Description = "XERJ local AI search, agent memory, and Query-1 facts daemon";
         StartLimitIntervalSec = 0;
@@ -1651,7 +1656,7 @@ in
       Install.WantedBy = [ "default.target" ];
     };
 
-    xerj-migrate-memory = {
+    xerj-migrate-memory = lib.mkIf (!isDesktop) {
       Unit = {
         Description = "Migrate legacy agent-memory JSONL graph into XERJ";
         After = [ "xerj.service" ];
@@ -1667,41 +1672,76 @@ in
       Install.WantedBy = [ "default.target" ];
     };
 
-    # Desktop and the persistent nixos-server: the server's
-    # obsidian-vault-sync.service mirrors ~/Documents/notes, so its XERJ
-    # daemon should index the vault too. Excluded from nixos-server-ephemeral,
-    # which does not run the vault sync.
-    xerj-autoindex-notes =
-      lib.mkIf
-        (osConfig.networking.hostName == "nixos-desktop" || osConfig.networking.hostName == "nixos-server")
-        {
-          Unit = {
-            Description = "XERJ autoindex watcher for the Obsidian vault";
-            After = [ "xerj.service" ];
-            Wants = [ "xerj.service" ];
-            StartLimitIntervalSec = 0;
-          };
-          Service = {
-            Type = "simple";
-            ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.home.homeDirectory}/Documents/notes ${config.home.homeDirectory}/.local/share/xerj/autoindex/notes";
-            ExecStart = lib.concatStringsSep " " [
-              (lib.getExe pkgs.xerj)
-              "autoindex"
-              "${config.home.homeDirectory}/Documents/notes"
-              "--prefix"
-              "notes"
-              "--watch"
-              "--no-graph"
-              "--state-dir"
-              "${config.home.homeDirectory}/.local/share/xerj/autoindex/notes"
-            ];
-            Restart = "always";
-            RestartSec = 5;
-            StandardOutput = "journal";
-            StandardError = "journal";
-          };
-          Install.WantedBy = [ "default.target" ];
-        };
+    # Desktop only: loopback SSH forward to the canonical hub. BatchMode keeps
+    # the unit non-interactive; ExitOnForwardFailure makes a port collision
+    # fail the unit so Restart retries instead of running degraded;
+    # ServerAlive* reaps a dead tailnet connection so Restart reconnects. The
+    # short hostname `nixos-server` is the name that resolves and verifies
+    # non-interactively on desktop; do not substitute the MagicDNS FQDN.
+    xerj-tunnel = lib.mkIf isDesktop {
+      Unit = {
+        Description = "SSH local forward to the canonical XERJ hub on nixos-server";
+        After = [ "network-online.target" ];
+        Wants = [ "network-online.target" ];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        ExecStart = lib.concatStringsSep " " [
+          "${pkgs.openssh}/bin/ssh"
+          "-N"
+          "-o"
+          "BatchMode=yes"
+          "-o"
+          "ExitOnForwardFailure=yes"
+          "-o"
+          "ServerAliveInterval=15"
+          "-o"
+          "ServerAliveCountMax=3"
+          "-L"
+          "127.0.0.1:${toString xerjMcp.tunnelPort}:127.0.0.1:${toString xerjMcp.port}"
+          xerjMcp.hubHost
+        ];
+        Restart = "always";
+        RestartSec = 5;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    # Canonical hub only: the persistent nixos-server mirrors ~/Documents/notes
+    # through obsidian-vault-sync.service, so its XERJ daemon owns the notes
+    # index. Desktop reaches that index over the tunnel. Excluded from
+    # nixos-server-ephemeral, which does not run the vault sync.
+    xerj-autoindex-notes = lib.mkIf (osConfig.networking.hostName == "nixos-server") {
+      Unit = {
+        Description = "XERJ autoindex watcher for the Obsidian vault";
+        After = [ "xerj.service" ];
+        Wants = [ "xerj.service" ];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.home.homeDirectory}/Documents/notes ${config.home.homeDirectory}/.local/share/xerj/autoindex/notes";
+        ExecStart = lib.concatStringsSep " " [
+          (lib.getExe pkgs.xerj)
+          "autoindex"
+          "${config.home.homeDirectory}/Documents/notes"
+          "--prefix"
+          "notes"
+          "--watch"
+          "--no-graph"
+          "--state-dir"
+          "${config.home.homeDirectory}/.local/share/xerj/autoindex/notes"
+        ];
+        Restart = "always";
+        RestartSec = 5;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
   };
 }
 // lib.optionalAttrs (isDesktop || isServer) {

@@ -258,7 +258,7 @@ let
   obsidianMcp = import ./obsidian-mcp.nix { inherit config pkgs; };
   calendarMcp = import ./google-calendar-mcp.nix { inherit config pkgs; };
   viewportMcp = import ./viewport-mcp.nix { inherit pkgs; };
-  xerj = import ./xerj.nix { inherit lib pkgs; };
+  xerj = import ./xerj.nix { inherit lib pkgs osConfig; };
   cfCli = import ./cf.nix;
   commitTrailer = import ./commit-trailer.nix;
   followThrough = import ./follow-through.nix;
@@ -837,7 +837,7 @@ let
       }
 
       check_http "hermes-webapp" "http://127.0.0.1:9119/" "200|302|401"
-      check_http "xerj" "http://127.0.0.1:9200/" "200"
+      check_http "xerj" "${xerj.url}/" "200"
       check_http "searxng" "http://127.0.0.1:8081/" "200"
       check_http "llama-cpp" "http://127.0.0.1:8080/health" "200"
 
