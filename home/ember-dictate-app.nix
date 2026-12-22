@@ -1,7 +1,8 @@
-{ pkgs, openrouterKeyFile }:
-let
-  emberStt = import ./ember-stt.nix { inherit pkgs; };
-in
+{
+  pkgs,
+  emberStt,
+  openrouterKeyFile,
+}:
 pkgs.writeShellApplication {
   name = "ember-dictate";
   runtimeInputs = with pkgs; [

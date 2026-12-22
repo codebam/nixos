@@ -159,10 +159,7 @@ let
           (builtins.elemAt nums 2) >= 8;
     in
     if geFloor then parsed else "1.0.8";
-  emberStt = import ./ember-stt.nix {
-    inherit pkgs;
-    openrouterKeyFile = osConfig.sops.secrets.openrouter-api-key.path or null;
-  };
+  emberSttPlugin = inputs.hermes-ember-stt.packages.${pkgs.stdenv.hostPlatform.system}.default;
   hermesPkgBase = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
   };
@@ -235,6 +232,7 @@ let
     advancedDelegationPlugin
     museEmberFixPlugin
     kanbanAssigneeGuardPlugin
+    emberSttPlugin
   ];
   # Viewport cron fleet scripts: declarative copies in home/hermes-scripts/,
   # symlinked into ~/.hermes/scripts by hermesAgentSetup below (same ln -sfn
@@ -538,6 +536,7 @@ let
       ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
       ln -sfn ${lib.escapeShellArg "${museEmberFixPlugin}"} "$pdir/plugins/nix-managed-muse-ember-fix"
       ln -sfn ${lib.escapeShellArg "${kanbanAssigneeGuardPlugin}"} "$pdir/plugins/nix-managed-kanban-assignee-guard"
+      ln -sfn ${lib.escapeShellArg "${emberSttPlugin}"} "$pdir/plugins/nix-managed-ember-stt"
 
       if [ -f "$base_env" ]; then
         tmp_env=$(mktemp "$pdir/.env.XXXXXX")
@@ -998,20 +997,13 @@ in
       # device="auto" (which probes CUDA, fails to load the CUDA runtime here,
       # then falls back). `small` on the desktop for accuracy; `base` on the
       # server, whose root filesystem is tight on space. Standalone dictation
-      # Voice runs both ways: this provider (Hermes voice notes/mode)
-      # and the standalone ember-dictate app share the one Ember engine
-      # in home/ember-stt.nix; local Whisper stays as automatic fallback.
+      # Voice uses the native hermes-ember-stt plugin (inputs.hermes-ember-stt,
+      # OpenRouter Muse Ember 1.1 Responses API, zero pip deps); standalone
+      # dictation uses inputs.ember-stt. Local Whisper stays as fallback.
       stt = {
         enabled = true;
-        provider = "ember-audio";
+        provider = "ember-stt";
         language = "en";
-        providers.ember-audio = {
-          type = "command";
-          command = "${emberStt}/bin/ember-stt {input_path} {output_path} meta/muse-ember-1.1";
-          normalize = true;
-          timeout = 180;
-          env_passthrough = [ "OPENROUTER_API_KEY" ];
-        };
         local = {
           model = if isDesktop then "small" else "base";
           device = "cpu";
@@ -1264,6 +1256,14 @@ in
         memory_mb = bubblewrapMemoryMb;
         cpu_seconds = 600;
         max_procs = 256;
+      };
+      plugins.entries.ember-stt.settings = {
+        model = "meta/muse-ember-1.1";
+        reasoning_effort = "minimal";
+        temperature = 0.2;
+        timeout = 180;
+        glossary = "NixOS, Nix, flake, Home Manager, Hermes, Kanban, Voxtype, DeepSeek, OpenRouter, PipeWire, PulseAudio, PortAudio, Whisper, Tailscale, Cloudflare, viewport, sops-pass, seanbehan.ca, codebam.ca, nixos-server, nixos-desktop, nixos-laptop, nixos-steamdeck, OpenCode, opencode-go, muse-ember, deepseek-v4.1-flash, wt/, CARGO_TARGET_DIR, XDG_RUNTIME_DIR";
+        key_file = osConfig.sops.secrets.openrouter-api-key.path or "";
       };
       # Kanban dispatcher concurrency: host-wide cap on running workers
       # (24 ephemeral server / 12 persistent server / 18 desktop; scopes
@@ -2055,7 +2055,9 @@ in
                 | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end
                 | if any_c(. == "muse-ember-fix") then . else . + ["muse-ember-fix"] end
                 | if any_c(. == "kanban-assignee-guard") then . else . + ["kanban-assignee-guard"] end
+                | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
+              | del(.stt.providers.ember-audio)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
             ' "$cfg"

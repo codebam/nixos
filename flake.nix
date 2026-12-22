@@ -78,6 +78,14 @@
       url = "github:codebam/sops-pass";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    ember-stt = {
+      url = "github:codebam/ember-stt";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    hermes-ember-stt = {
+      url = "github:codebam/hermes-ember-stt";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     viewport = {
       url = "github:codebam/viewport";
       inputs = {
