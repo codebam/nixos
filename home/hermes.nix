@@ -137,9 +137,45 @@ let
       m = builtins.match ".*\nversion = \"([^\"]+)\".*" pyproject;
     in
     if m != null then builtins.head m else "0.0.0";
-  hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+  hermesPkgBase = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
   };
+  # sounddevice (voice extra) probes PortAudio through
+  # ctypes.util.find_library, which is blind to /nix/store on NixOS, so
+  # the import always fails with "PortAudio library not found" even with
+  # LD_LIBRARY_PATH set (verified: find_library returns None for the
+  # soname, the bare name, and absolute paths alike). The Python code
+  # lives in the sealed hermes-agent-env venv derivation, so the fix
+  # cannot patch the wrapper package output. Instead the gateway unit
+  # (90-nix.conf) exports LD_LIBRARY_PATH and PYTHONPATH pointing at a
+  # patched sounddevice.py that dlopens the store PortAudio directly;
+  # PYTHONPATH shadows the venv copy for every Hermes process.
+  hermesPkg = hermesPkgBase.overrideDerivation (old: {
+    postInstall = (old.postInstall or "") + ''
+      for bin in $out/bin/hermes $out/bin/hermes-agent $out/bin/hermes-acp; do
+        if [ -e "$bin" ]; then
+          wrapProgram "$bin" \
+            --suffix PYTHONPATH : "${sounddevicePatched}" \
+            --suffix LD_LIBRARY_PATH : "${lib.getLib pkgs.portaudio}/lib"
+        fi
+      done
+    '';
+  });
+  # Shadow loader (see hermesPkg note above). Built from
+  # nixpkgs' own sounddevice wheel so it tracks the shipped version.
+  # nixpkgs' python sounddevice already dlopens the store PortAudio by
+  # absolute path (its loader is patched in nixpkgs); upstream's uv2nix
+  # wheel is not, which is why the sealed venv import fails. Shadow the
+  # venv copy with nixpkgs' loader via PYTHONPATH (gateway unit env +
+  # the hermesPkg wrapper below). Only sounddevice.py is copied:
+  # _sounddevice (cffi) resolves from the venv site-packages next on
+  # sys.path, and both packages are 0.5.6.
+  sounddevicePatched = pkgs.runCommand "hermes-sounddevice-patched" { } ''
+    mkdir -p $out
+    cp ${pkgs.python314Packages.sounddevice}/lib/python*/site-packages/sounddevice.py $out/sounddevice.py
+    grep -q "dlopen('/nix/store" $out/sounddevice.py \
+      || { echo "nixpkgs sounddevice loader is no longer store-patched; revisit hermes-sounddevice-patched" >&2; exit 1; }
+  '';
   # Native Hermes Desktop (Electron) app from the same upstream pin. Only
   # installed on the desktop host (see the isDesktop package list below);
   # it talks to that host's local gateway service, declared in this file.
@@ -1343,6 +1379,20 @@ in
       # Without this the computer_use provider's is_available() check fails
       # and the tool silently vanishes from every session.
       Environment=HERMES_CUA_DRIVER_CMD=${config.home.homeDirectory}/.hermes/tools/cua-driver-0.52.0-linux-x64/cua-driver
+      # PortAudio for sounddevice (voice capture + wake word): upstream's
+      # uv2nix wheel ships the Python package without the native library,
+      # and sounddevice locates it via ctypes.util.find_library, which on
+      # NixOS can never see store paths (no ldconfig cache for /nix/store,
+      # no gcc/cc on the gateway PATH for the gcc fallback) -- so every
+      # import dies with "PortAudio library not found" even though the
+      # wheel is installed. Exporting the store lib dir alone is not
+      # enough (find_library still returns None); the wrapper below also
+      # prepends the absolute lib path so dlopen succeeds directly.
+      # Server has no audio backend either way (headless Hetzner): the
+      # library loads and Pa_Initialize then fails cleanly, which the
+      # voice probes already handle as "no backend", not a crash.
+      Environment=LD_LIBRARY_PATH=${lib.getLib pkgs.portaudio}/lib
+      Environment=PYTHONPATH=${sounddevicePatched}
       # Persistent Hetzner cx53 has 32 GiB RAM: cap the gateway cgroup at
       # 24G so ~8 GiB stays for the kernel/OS, CouchDB, and obsidian-vault-sync
       # while zram (50%) absorbs spill. On the ephemeral Vultr host / desktop
