@@ -6,9 +6,13 @@
 pkgs.writeShellApplication {
   name = "ember-dictate";
   runtimeInputs = with pkgs; [
+    coreutils
     ffmpeg
+    findutils
+    gnugrep
     libnotify
     python3
+    util-linux
     wl-clipboard
     wtype
     ydotool
@@ -20,8 +24,11 @@ pkgs.writeShellApplication {
         mode="''${1:-toggle}"
         state_dir="''${XDG_RUNTIME_DIR:-/tmp}"
         pidfile="$state_dir/ember-dictate.pid"
-        wavfile="$state_dir/ember-dictate.wav"
+        lockfile="$state_dir/ember-dictate.lock"
         logfile="$state_dir/ember-dictate.log"
+        rec_pid=""
+        rec_start=""
+        rec_wav=""
         # Keybind-spawned processes inherit the compositor environment, which
         # lacks OPENROUTER_API_KEY. Read the sops secret directly when unset.
         if [ -z "''${OPENROUTER_API_KEY:-}" ] && [ -r "$OPENROUTER_KEY_FILE" ]; then
@@ -29,29 +36,145 @@ pkgs.writeShellApplication {
           export OPENROUTER_API_KEY
         fi
         notify() { command -v notify-send >/dev/null 2>&1 && notify-send "$@" || true; }
-        stop_recording() {
-          pid=""
-          [ -f "$pidfile" ] && pid=$(cat "$pidfile" 2>/dev/null || true)
-          if [ -n "''${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then
-            kill -INT "$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
-            for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.3; done
-            kill -9 "$pid" 2>/dev/null || true
-            wait "$pid" 2>/dev/null || true
+
+        lock_state() {
+          exec 9>"$lockfile"
+          flock -x 9
+        }
+        unlock_state() {
+          flock -u 9 2>/dev/null || true
+          exec 9>&-
+        }
+        read_pidfile() {
+          rec_pid=""
+          rec_start=""
+          rec_wav=""
+          if [ -f "$pidfile" ]; then
+            read -r rec_pid rec_start rec_wav < "$pidfile" || true
+          fi
+          rec_pid="''${rec_pid:-}"
+          rec_start="''${rec_start:-}"
+          rec_wav="''${rec_wav:-}"
+        }
+        # Echo "<state> <starttime>" from /proc/<pid>/stat (or a single space if
+        # the process is gone). starttime never changes after fork, so pid +
+        # starttime identifies the exact process with no exec-window or PID-reuse
+        # ambiguity.
+        proc_info() {
+          if [ -n "$1" ] && [ -r "/proc/$1/stat" ]; then
+            s=$(cat "/proc/$1/stat" 2>/dev/null || true)
+            if [ -n "$s" ]; then
+              r="''${s##*) }"
+              st="''${r%% *}"
+              i=0
+              while [ "$i" -lt 19 ]; do
+                r="''${r#* }"
+                i=$((i + 1))
+              done
+              printf '%s %s' "$st" "''${r%% *}"
+              return 0
+            fi
+          fi
+          printf ' '
+        }
+        is_recording() {
+          pid_check="$1"
+          start_check="$2"
+          [ -n "$pid_check" ] && [ -n "$start_check" ] || return 1
+          info=$(proc_info "$pid_check")
+          pstate="''${info%% *}"
+          pstart="''${info#* }"
+          case "$pstate" in S|R|D|T|t|I) ;; *) return 1 ;; esac
+          [ -n "$pstart" ] && [ "$pstart" = "$start_check" ]
+        }
+        # Kill only the recorder belonging to the current pidfile session.
+        kill_current_recording() {
+          if is_recording "$rec_pid" "$rec_start"; then
+            kill -INT "$rec_pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+              is_recording "$rec_pid" "$rec_start" || break
+              sleep 0.2
+            done
+            if is_recording "$rec_pid" "$rec_start"; then
+              kill -9 "$rec_pid" 2>/dev/null || true
+            fi
+            wait "$rec_pid" 2>/dev/null || true
+          fi
+        }
+        # Idempotent start: a no-op while a recording is already running.
+        start_recording() {
+          lock_state
+          read_pidfile
+          if is_recording "$rec_pid" "$rec_start"; then
+            unlock_state
+            return 0
           fi
           rm -f "$pidfile"
+          # Sweep only captures old enough that no live transcriber reads them.
+          find "$state_dir" -maxdepth 1 -name 'ember-dictate-rec-*.wav*' -mmin +120 -delete 2>/dev/null || true
+          wavfile=$(mktemp "$state_dir/ember-dictate-rec-XXXXXX.wav")
+          readyfile="$wavfile.ready"
+          # Background bash children inherit SIGINT=SIG_IGN and blocked signals.
+          # Python restores SIG_DFL + unblocks SIGINT/SIGTERM, writes a ready file,
+          # then execs ffmpeg. start waits for ready before publishing the pidfile,
+          # so a stop issued immediately after start can never hit SIG_IGN.
+          ${pkgs.python3}/bin/python3 -c 'import os,signal,sys; signal.signal(signal.SIGINT,signal.SIG_DFL); signal.signal(signal.SIGTERM,signal.SIG_DFL); signal.pthread_sigmask(signal.SIG_UNBLOCK,{signal.SIGINT,signal.SIGTERM}); open(sys.argv[1],"w").write("ready"); os.execv(sys.argv[2],sys.argv[2:])' \
+            "$readyfile" ${pkgs.ffmpeg}/bin/ffmpeg -y -v error -f pulse -i default -ac 1 -ar 16000 -c:a pcm_s16le "$wavfile" </dev/null >>"$logfile" 2>&1 9>&- &
+          new_pid=$!
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100; do
+            [ -f "$readyfile" ] && break
+            sleep 0.01
+          done
+          info=$(proc_info "$new_pid")
+          new_start="''${info#* }"
+          printf '%s %s %s\n' "$new_pid" "$new_start" "$wavfile" > "$pidfile.tmp"
+          mv -f "$pidfile.tmp" "$pidfile"
+          unlock_state
+          notify "Dictation" "Recording..."
         }
-        start_recording() {
-          rm -f "$wavfile"
-          # viewport spawns keybind children with SIGINT and SIGTERM blocked
-          # (SigBlk: 0x4002). Unblock them before exec'ing ffmpeg so stop_recording
-          # can flush and finalize the WAV instead of falling through to SIGKILL
-          # and leaving a 0-byte capture.
-          ${pkgs.python3}/bin/python3 -c 'import os,signal,sys; signal.pthread_sigmask(signal.SIG_UNBLOCK,{signal.SIGINT,signal.SIGTERM}); os.execv(sys.argv[1],sys.argv[1:])' \
-            ${pkgs.ffmpeg}/bin/ffmpeg -y -v error -f pulse -i default -ac 1 -ar 16000 -c:a pcm_s16le "$wavfile" </dev/null 2>>"$logfile" &
-          echo $! > "$pidfile"
-          notify "Dictation" "Recording... run ember-dictate again to stop"
+        # Idempotent stop: a no-op when nothing is recording, so stray releases
+        # never re-transcribe or re-type an earlier clip.
+        stop_action() {
+          lock_state
+          read_pidfile
+          if ! is_recording "$rec_pid" "$rec_start"; then
+            rm -f "$pidfile" "$rec_wav.ready"
+            unlock_state
+            return 0
+          fi
+          rm -f "$pidfile"
+          unlock_state
+          kill_current_recording
+          transcribe_and_type "$rec_wav"
+          rm -f "$rec_wav" "$rec_wav.wav2" "$rec_wav.ready"
+        }
+        cancel_action() {
+          lock_state
+          read_pidfile
+          rm -f "$pidfile"
+          unlock_state
+          kill_current_recording
+          if [ -n "$rec_wav" ]; then
+            rm -f "$rec_wav" "$rec_wav.wav2" "$rec_wav.ready"
+          fi
+          notify "Dictation" "Cancelled"
+        }
+        toggle_action() {
+          lock_state
+          read_pidfile
+          is_active=false
+          if is_recording "$rec_pid" "$rec_start"; then
+            is_active=true
+          fi
+          unlock_state
+          if [ "$is_active" = true ]; then
+            stop_action
+          else
+            start_recording
+          fi
         }
         transcribe_and_type() {
+          wavfile="$1"
           [ -s "$wavfile" ] || { notify "Dictation" "No audio captured"; return 0; }
           notify "Dictation" "Transcribing..."
           out=$(mktemp)
@@ -114,18 +237,10 @@ pkgs.writeShellApplication {
           notify "Dictation" "Done"
         }
         case "$mode" in
-          toggle)
-            if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile" 2>/dev/null)" 2>/dev/null; then
-              stop_recording
-              transcribe_and_type
-            else
-              rm -f "$pidfile"
-              start_recording
-            fi
-            ;;
+          toggle) toggle_action ;;
           start) start_recording ;;
-          stop) stop_recording; transcribe_and_type ;;
-          cancel) stop_recording; rm -f "$wavfile"; notify "Dictation" "Cancelled" ;;
+          stop) stop_action ;;
+          cancel) cancel_action ;;
           text)
             output_dir="''${2:?usage: ember-dictate text <wav-file>}"
             "$EMBER_STT" "$output_dir" "$state_dir/ember-dictate-direct.txt" meta/muse-ember-1.1
