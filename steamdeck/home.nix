@@ -1,5 +1,4 @@
 {
-  inputs,
   pkgs,
   lib,
   config,
@@ -7,8 +6,6 @@
 }:
 
 {
-  programs.voxtype.package = (import ../home/voxtype-package.nix { inherit pkgs inputs; }).vulkan;
-
   stylix = {
     targets = {
       qt.enable = lib.mkForce false;

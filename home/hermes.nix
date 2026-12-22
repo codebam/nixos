@@ -137,6 +137,7 @@ let
       m = builtins.match ".*\nversion = \"([^\"]+)\".*" pyproject;
     in
     if m != null then builtins.head m else "0.0.0";
+  emberStt = import ./ember-stt.nix { inherit pkgs; };
   hermesPkgBase = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
   };
@@ -971,11 +972,21 @@ in
       # download. ctranslate2 ships no ROCm backend, so pin cpu/int8 rather than
       # device="auto" (which probes CUDA, fails to load the CUDA runtime here,
       # then falls back). `small` on the desktop for accuracy; `base` on the
-      # server, whose root filesystem is tight on space.
+      # server, whose root filesystem is tight on space. Standalone dictation
+      # Voice runs both ways: this provider (Hermes voice notes/mode)
+      # and the standalone ember-dictate app share the one Ember engine
+      # in home/ember-stt.nix; local Whisper stays as automatic fallback.
       stt = {
         enabled = true;
-        provider = "local";
+        provider = "ember-audio";
         language = "en";
+        providers.ember-audio = {
+          type = "command";
+          command = "${emberStt}/bin/ember-stt {input_path} {output_path} meta/muse-ember-1.1";
+          normalize = true;
+          timeout = 180;
+          env_passthrough = [ "OPENROUTER_API_KEY" ];
+        };
         local = {
           model = if isDesktop then "small" else "base";
           device = "cpu";

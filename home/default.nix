@@ -23,8 +23,8 @@ _:
     ./programs.nix
     ./agents.nix
     ./hermes.nix
+    ./ember-dictate.nix
     # /rewrite: one prompt-improver across all harnesses
     ./rewrite.nix
-    ./voxtype.nix
   ];
 }

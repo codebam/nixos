@@ -109,7 +109,6 @@ the Android Linux Terminal VM (aarch64 Debian).
 │   ├── sway.nix                 # Sway config (keybindings, outputs, inputs, gaps, bars)
 │   ├── terminal.nix             # defaultTerminal option
 │   ├── viewport.nix             # Viewport bootstrap config
-│   ├── voxtype.nix              # Offline dictation daemon and transcript processing
 │   ├── waybar.nix               # Base Waybar bar config
 │   └── xdg.nix                  # MIME apps
 ├── pkgs/                        # Local derivations (also a standalone flake)
@@ -126,7 +125,6 @@ the Android Linux Terminal VM (aarch64 Debian).
 │   ├── ripwire.nix              # C++ codebase-map CLI + MCP server
 │   ├── sigmashake-desktop.nix
 │   ├── ssg.nix                  # sigmashake CLI
-│   ├── voxtype-plainify.nix     # transcript filter (a sed program, not a package)
 │   ├── xerj.nix                 # local AI search engine, agent memory, and MCP server
 │   └── xerj-model-bundle.nix    # XERJ Query-1 neurosymbolic facts model bundle
 ├── wallpapers/                  # Stylix wallpaper and the OLED rotation pool
@@ -162,8 +160,7 @@ The parent flake exposes the same set (`packages.<system>.<name>` and
 `overlays.default`), so `nix run github:codebam/nixos#ripwire` works too — it
 just evaluates the whole input graph. Unfree names are allowed through
 `pkgs/unfree.nix`, shared with the hosts, so `ssg`, `sigmashake-desktop` and
-`polariumcode` resolve without extra config. `voxtype-plainify` is not here: it
-is a sed program, not a derivation.
+`polariumcode` resolve without extra config.
 
 ## Flake Inputs
 
@@ -182,7 +179,6 @@ is a sed program, not a derivation.
 | `preservation` | nix-community/preservation |
 | `nix-index-database` | nix-community/nix-index-database |
 | `lsfg-vk-flake` | pabloaul/lsfg-vk-flake (Steam Deck) |
-| `voxtype` | peteonrails/voxtype v1.3.2 |
 | `sops-pass` | codebam/sops-pass |
 | `viewport` | codebam/viewport (compositor; default `servoshell` backend) |
 

@@ -304,7 +304,6 @@ _: {
               mode = "0700";
             }
             ".local/share/uv"
-            ".local/share/voxtype"
             # systemd stores Persistent=true user timer stamps under $XDG_DATA_HOME/systemd/timers.
             ".local/share/systemd/timers"
             ".local/bin"

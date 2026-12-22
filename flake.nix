@@ -89,15 +89,6 @@
         flake-utils.inputs.systems.follows = "stylix/systems";
       };
     };
-    # Pinned to v1.3.2 (update deliberately: whisper model behavior
-    # and CLI flags shift between releases; bump + re-test dictation).
-    voxtype = {
-      url = "github:peteonrails/voxtype/v1.3.2";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        flake-utils.follows = "viewport/flake-utils";
-      };
-    };
     # Discord Phoenix + Sunbird, configured through the Home Manager module.
     nixcord = {
       url = "github:4evy/nixcord";
@@ -211,7 +202,6 @@
                 };
                 sharedModules = [
                   inputs.sops-nix.homeManagerModules.sops
-                  inputs.voxtype.homeManagerModules.default
                   inputs.nixcord.homeModules.nixcord
                 ];
               };
@@ -226,8 +216,6 @@
       # adopting a host:
       #   nix run   github:codebam/nixos#ripwire
       #   nix profile install github:codebam/nixos#xerj
-      # `voxtype-plainify` is not here: it is a sed program, not a package
-      # (see pkgs/default.nix).
       packages = forAllSystemsUnfree (pkgs: import ./pkgs { inherit pkgs; } // { });
 
       # For a NixOS config or another flake that wants the same definitions as
@@ -363,7 +351,7 @@
         # Minimal headless ephemeral compute host for Vultr KVM, spun up on the
         # fly with nixos-anywhere (no snapshot). Composed directly rather than
         # via mkNixosSystem so lanzaboote, preservation, stylix, chaotic,
-        # voxtype, and the desktop ./home tree stay out of the closure while
+        # and the desktop ./home tree stay out of the closure while
         # home/agents.nix and home/rewrite.nix stay single-sourced.
         #
         # disko is imported (its devices are defined in
@@ -467,11 +455,6 @@
                 extraSpecialArgs = { inherit inputs; };
                 users.codebam.imports = [
                   ./usb/home.nix
-                ];
-                sharedModules = [
-                  # Imported (default disabled) so home/viewport.nix can read
-                  # config.programs.voxtype.enable without pulling voxtype.
-                  inputs.voxtype.homeManagerModules.default
                 ];
               };
             }

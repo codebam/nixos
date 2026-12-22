@@ -1,5 +1,4 @@
 {
-  config,
   pkgs,
   lib,
   osConfig,
@@ -450,13 +449,11 @@ in
         # Toggle game mode: strip shell animations, hide the bar and pause the
         # wallpaper drift while gaming; press again to restore them.
         "Mod4+g" = "game-mode";
+        # Push-to-talk dictation (standalone ember-dictate, VoxType's old
+        # chord): press to start recording, again to stop, transcribe and
+        # type. Mod4+c is otherwise unused by the built-in keymap.
+        "Mod4+c" = "exec ember-dictate toggle";
         # "Mod4+Shift+p" = "shell power";
-      }
-      # Press to start dictating, press again to stop and transcribe the whole
-      # take. Both keys sit under the left hand, and `Mod4+c` is otherwise unused
-      # by the built-in keymap.
-      // lib.optionalAttrs config.programs.voxtype.enable {
-        "Mod4+c" = "exec ${lib.getExe config.programs.voxtype.package} record toggle";
       }
       # Same chord as in home/sway.nix. Throttles builds.slice down to a tenth of
       # the machine (and off the reserved cores) so a rebuild cannot stutter an

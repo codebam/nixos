@@ -99,11 +99,9 @@ in
     # a time, 2 eval workers x 8 GiB = 16 GiB worst case (headroom for the
     # daemon's own builds). Tighten here, never widen past nix.nix.
     buildConcurrency = 4;
-    # voxtype's checkPhase (cargo test compile, -j2 release) legitimately
-    # goes silent >20min under full-host parallel load and was killed by
-    # the default 1200s cap in build #6 (2026-12-21) after a flawless
-    # 21m buildPhase. 3600s silent keeps a real hang bounded without
-    # killing slow-but-alive Rust test compiles.
+    # Long Rust compiles legitimately go
+    # silent >20min under full-host parallel load; 3600s silent keeps a
+    # real hang bounded without killing slow-but-alive builds.
     buildMaxSilentTime = 3600;
     # The steamdeck check builds Jovian's custom valve kernel from scratch
     # (no substitute exists): build #9 (2026-12-21) died at the upstream

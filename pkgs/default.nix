@@ -8,8 +8,6 @@
 #   import ./pkgs { pkgs = final; }        # inside an overlay
 #   import ./pkgs { pkgs = ...; }          # from flake.nix
 #
-# `voxtype-plainify.nix` is deliberately absent: it is not a derivation, it
-# returns the sed program string that home/voxtype.nix wraps itself.
 # `prev` is the pre-overlay nixpkgs set. It is only needed by wrappers that
 # re-export a nixpkgs package under the same attribute name, so they can name
 # the original instead of recursing into the wrapper being defined.
