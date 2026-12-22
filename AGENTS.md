@@ -18,28 +18,33 @@ broader file is dropped before a more specific one when the budget is hit.
   prompt). Switch only that host's configuration, never another host's. If
   the build or lint fails, do not switch: fix it or report it. `boot` and
   `test` are not part of finishing a change; run them only when the user
-  explicitly names them. Sandboxed dsh sessions are excepted (no Nix daemon
-  socket — see below); they stay build-and-report.
+  explicitly names them. Sandboxed sessions (the Hermes `sandbox` profile and
+  the `archiver`/`watcher` profile wrappers, which run with bubblewrap and no
+  host credentials) are excepted; they stay build-and-report.
 - **Verify with a build before claiming success.** Evaluate and build a host
   before switching it:
   `nixos-rebuild build --flake .#nixos-desktop` (also `.#nixos-laptop`,
   `.#nixos-steamdeck`, `.#nixos-server` on the server). `nix flake check` is
-  the full gate — it builds `lint` and every host — but it is slow; use it
-  when the change is broad.
+  the full gate — it builds `lint`, `lock-sync`, `packages` and every host — but
+  it is slow; use it when the change is broad.
 - **Format and lint what you touch.** `nix fmt` runs nixfmt-tree. The `lint`
-  check runs `deadnix --fail .` and `statix check .`; leave both clean.
+  check runs `deadnix --fail .`, `statix check .`, and `nixfmt --check` over all
+  `*.nix`; leave all three clean.
 - **Secrets never go into the store or into git.** Values live in the
   SOPS-encrypted `secrets/secrets.yaml`, keys in `.sops.yaml`. Read or edit with
   `sops secrets/secrets.yaml`; never decrypt into a tracked file.
 - **`mutableUsers = false`.** Users, groups, and passwords are declarative. A
   manual `useradd`/`passwd` does not survive and is the wrong fix.
-- **Default dsh sessions are sandboxed.** Plain `dsh` runs its shell in the
-  bundled bwrap/Landlock world rooted at the process cwd, and carries no host
-  credentials or Nix daemon socket. Work that needs those is a human decision,
-  not something an agent grants itself mid-session.
-- **opencode is a trusted host harness, not a sandbox.** Their shell
-  and MCP tools run as the host user. dsh's sandbox is the only agent-side
-  boundary; do not describe the other harnesses as sandboxed.
+- **Default Hermes sessions and Antigravity CLI are not sandboxed.** The
+  Hermes main profile runs with `terminal.backend = "local"` and `agy` runs on
+  the host shell as `codebam`; work that needs host secrets or the Nix daemon
+  is a human decision, not something an agent grants itself mid-session.
+- **Only the explicit bubblewrap paths are sandboxed.** Hermes's `sandbox`
+  profile (official `bubblewrap` terminal backend) and the `archiver`/`watcher`
+  specialist profiles (`sandbox = true`, bwrap wrappers) confine commands and
+  strip host credentials. Do not describe the default Hermes profile,
+  `scout`/`steward`/`fixer`, or `agy` as sandboxed. (OpenCode and dsh are no
+  longer installed or configured in this flake.)
 - **Treat agent-modified repo content as untrusted host input.** Do not run
   `nix develop`, `nix build`, git hooks, or an autoloaded `.envrc` on a tree an
   agent changed until the diff is reviewed.
@@ -49,22 +54,32 @@ broader file is dropped before a more specific one when the budget is hit.
 ## Layout
 
 - `flake.nix` — inputs, devShell, formatter, `checks` (per-host toplevel +
-  `lint` + `lock-sync`), the six `nixosConfigurations`, and one standalone
-  `homeConfigurations."droid@debian"` (the phone VM). Hosts share `./modules`.
+  `lint` + `lock-sync`; `nix flake check` also builds `packages`), the six
+  `nixosConfigurations`, and one standalone
+  `homeConfigurations."droid@debian"` (the phone VM). Desktop/laptop/Steam Deck
+  import `./modules` wholesale; servers/USB select module files (USB's
+  `usb/home.nix` imports three `home/` files).
 - `modules/{hardware,programs,security,services,stylix,system,users}` — system
-  modules shared by every host. `modules/system/nixpkgs.nix` holds the host
-  overlays and imports `pkgs/default.nix` (the single definition of every
-  local derivation).
+  modules used per-host (desktop/laptop/steamdeck via `modules/default.nix`;
+  servers/USB import individual files). `modules/programs/gaming.nix` is excluded
+  there and imported only by desktop and Steam Deck. `modules/system/nixpkgs.nix`
+  holds the host overlays and imports `pkgs/default.nix` (the single definition
+  of every local derivation).
 - `<host>/configuration/` — per-host system config (`desktop`, `laptop`,
   `steamdeck`, `server`, `persistent-server`, `usb`). Bare-metal hosts keep
-  `disko.nix` and `hardware-configuration.nix` next to it; servers/USB use
-  `disko.nix`/`disks.nix` or `hardware.nix`. `desktop-laptop/` is shared between
-  desktop and laptop only, and is imported by both.
+  `disko.nix` and `hardware-configuration.nix` next to it; servers keep
+  `disko.nix` (+ `disks.nix` on persistent-server) inside `configuration/`; USB
+  has `hardware.nix` + manual LUKS2/btrfs fileSystems in `boot.nix`.
+  `desktop-laptop/` is shared by desktop and laptop only (Podman, IVPN,
+  Viewport, OBS, streaming mode, Shure MV6 sync).
 - `droid/` — standalone home-manager profile for the Android Linux Terminal
   VM (aarch64 Debian; the NixOS module tree does not apply to it).
 - `home/` — one shared home-manager tree for `codebam` (imported in `flake.nix`).
-  `home.nix` owns packages and user files; `agents.nix` owns the coding agents
-  (opencode, dsh, hermes), their MCP servers, and their instruction files.
+  `home.nix` owns packages and user files; `hermes.nix` + `hermes-profiles.nix`
+  own Hermes Agent, profiles, MCP servers, and instruction files; `agents.nix`
+  owns Antigravity CLI (`agy`) config/daemon, XERJ daemon/autoindex, and the
+  shared Hermes provider catalogs. (OpenCode, dsh, pi, Qwen Code, Claude Code,
+  and Codex were removed on 2026-12-19.)
 - `pkgs/` — local derivations, defined once in `pkgs/default.nix` and exposed
   two ways: the parent flake's `packages` / `overlays.default` outputs, and a
   standalone `pkgs/flake.nix` (`github:codebam/nixos?dir=pkgs`) whose only
@@ -77,18 +92,21 @@ A package or service belongs in the narrowest place that fits: host-specific in
 
 ## Host quirks that change decisions
 
-- **Root is wiped at boot** on bare metal via `cleanup-root` (btrfs/bcachefs):
-  anything written outside declared/preserved state is gone after reboot. The
-  `preservation` module lists what survives — check
+- **Root is wiped at boot** on the three bare-metal hosts via `cleanupRoot`
+  (`cleanup-root.service` in the stage-1 initrd; supports btrfs and bcachefs,
+  all three currently btrfs): anything written outside declared/preserved state
+  is gone after reboot. The `preservation` module lists what survives — check
   `modules/system/preservation.nix` before adding persistent state under `$HOME`.
-- **Desktop** is the primary host and the tailnet binary cache (`nix-serve-ng`);
+- **Desktop** is the primary host; `nixos-server` is the primary tailnet binary
+  cache (`nix-serve-ng`, priority 25) and desktop the secondary (default 30).
   Viewport (Smithay) is the primary compositor, Sway the UWSM fallback. Services
-  live in `desktop/configuration/` (nginx/ACME, SearXNG on `127.0.0.1:8081`,
-  FlareSolverr, `llama-server`, media stack).
+  live in `desktop/configuration/` (loopback nginx with Tailscale Serve HTTPS,
+  SearXNG on `127.0.0.1:8081`, FlareSolverr, `llama-server`, media stack).
 - **Laptop** is btrfs on LUKS, no discrete GPU, power-management oriented.
-- **Steam Deck** runs the vendored Jovian module; keep gaming-specific modules
-  (lsfg-vk, extest, Gamescope) out of other hosts. Builds are distributed to the
-  desktop.
+- **Steam Deck** runs the vendored Jovian module; keep Deck-only bits
+  (lsfg-vk, `gaming.extest = true`, Jovian) out of other hosts — `gaming.nix`
+  (Steam, Gamescope, Proton CachyOS) is also imported by desktop with
+  `extest = false`. Builds are distributed to the desktop.
 - **No `sudo`** on this system: root access is via the declarative user model and
   polkit, not shell escalation.
 
@@ -111,6 +129,6 @@ A package or service belongs in the narrowest place that fits: host-specific in
 This file is loaded from the project root down to the working directory, so
 per-subsystem guidance belongs in a nested `AGENTS.md` (for example
 `home/AGENTS.md`) rather than appended here. Harnesses that support a local
-overlay — dsh reads `AGENTS.local.md` after this file — can use one for
-machine-local notes (paths, temporary state, hostnames) it is fine to leave
-uncommitted; add it to `.gitignore` if you start one.
+overlay can use `AGENTS.local.md` for machine-local notes (paths, temporary
+state, hostnames) it is fine to leave uncommitted; add it to `.gitignore` if
+you start one.
