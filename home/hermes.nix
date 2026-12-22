@@ -126,9 +126,17 @@ let
   # with a `requires_hermes` gate refuses to install (the official `google`
   # provider plugin needs >= 0.23.6). Pass the release tag from the flake.lock
   # pin back in so the stamp names the release the pin points at.
-  hermesPinVersion = lib.removePrefix "v" (
-    (builtins.fromJSON (builtins.readFile ../flake.lock)).nodes.hermes-agent.original.ref or "0.0.0"
-  );
+  # Upstream `main` has no release ref to stamp (ref = "main" gives the
+  # plugin `requires_hermes` gate nothing parseable). Stamp upstream's
+  # pyproject version from the locked input tree instead — the same base
+  # the canary pin passed via its v1.0.8 tag suffix. Bump deliberately
+  # when upstream releases (pyproject `version = "1.0.6"` at d0cb1e9f).
+  hermesPinVersion =
+    let
+      pyproject = builtins.readFile "${inputs.hermes-agent}/pyproject.toml";
+      m = builtins.match ".*\nversion = \"([^\"]+)\".*" pyproject;
+    in
+    if m != null then builtins.head m else "0.0.0";
   hermesPkg = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
   };

@@ -41,6 +41,7 @@
     ./sops.nix
     ./cloudflared.nix
     ./nixbot.nix
+    ./hermes-main-build.nix
     ./users.nix
     ./couchdb.nix
     ./obsidian-backup.nix

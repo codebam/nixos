@@ -43,12 +43,15 @@
     # the patch only applies to the patchelf its own lock resolves (0.19.2). Our
     # pin resolves 0.15.2, where the hunk offsets do not match and the build fails
     # outright.
-    # Hermes's `canary` channel: dated prerelease tags cut from main
-    # (upstream has no stable git branch; `v1.0.8` was the last stable pin).
-    # Pin the Nix-built package to the latest canary tag; bump the tag
-    # deliberately (canary tracks main closely and can break the module).
+    # Hermes tracks upstream `main` directly (canary tags were dated
+    # prerelease snapshots of it). The lock rev is rolled four times a day
+    # by the hermes-main-build timer on nixos-server, which builds the
+    # package first and only then commits the lock bump — a main that does
+    # not build never reaches the lock. Version stamping no longer reads
+    # the URL ref (see hermesPinVersion in home/hermes.nix): upstream's
+    # pyproject version is the only parseable base the plugin gates accept.
     hermes-agent = {
-      url = "github:NousResearch/hermes-agent/canary.20261221T065238Z-v1.0.8";
+      url = "github:NousResearch/hermes-agent/main";
       # Keep nixpkgs separate (upstream patches patchelf 0.19.2; root has 0.15.2).
       inputs = {
         flake-parts.follows = "stylix/flake-parts";
