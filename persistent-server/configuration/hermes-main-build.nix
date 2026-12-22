@@ -36,7 +36,7 @@ in
       User = "codebam";
       Group = "users";
       WorkingDirectory = "/home/codebam/nixos";
-      ExecStart = "${buildScript}";
+      ExecStart = "${buildScript}/bin/hermes-main-build";
       # Fetch-only update + one fetch/push: seconds of work, tiny envelope.
       Nice = 10;
       IOSchedulingClass = "idle";
