@@ -34,6 +34,25 @@ writeShellApplication {
       exec pinentry-tty "$@"
     }
 
+    # Agents run as systemd user services with a minimal environment: no
+    # WAYLAND_DISPLAY even inside the graphical session. Derive it from the
+    # runtime dir (wayland-0, wayland-1, ...; skip the .lock files) so the
+    # window path is reachable from yubikey-agent/gpg-agent too. Without
+    # this the fallback pinentry-tty has no tty at all under an agent and
+    # every prompt is cancelled ("agent refused operation" from ssh).
+    if [ -z "''${WAYLAND_DISPLAY:-}" ] && [ -n "''${XDG_RUNTIME_DIR:-}" ]; then
+      for sock in "$XDG_RUNTIME_DIR"/wayland-*; do
+        case "$sock" in
+          *.lock) continue ;;
+        esac
+        if [ -S "$sock" ]; then
+          WAYLAND_DISPLAY=$(basename "$sock")
+          export WAYLAND_DISPLAY
+          break
+        fi
+      done
+    fi
+
     # No graphical session -- a real tty, an ssh login, early boot. There is no
     # window to open, and the tty the caller is on is the only one there is.
     if [ -z "''${WAYLAND_DISPLAY:-}" ] && [ -z "''${DISPLAY:-}" ]; then
@@ -56,11 +75,15 @@ writeShellApplication {
     term_pid=$!
 
     # Wall clock, not a handshake: the window reports its pty by writing the
-    # file. If it dies or never gets there, the prompt still has to happen, so
-    # drop back to the calling tty rather than leaving gpg-agent hanging.
+    # file. If it never gets there, the prompt still has to happen, so drop
+    # back to the calling tty rather than leaving gpg-agent hanging. The
+    # launcher's own liveness is NOT proof: single-instance terminals
+    # (ghostty) hand the window to the running instance and exit at once,
+    # while the window is perfectly alive -- treating that as death made
+    # every prompt fall back (and under an agent, fall back to nothing).
     waited=0
     while [ ! -s "$tmp/tty" ]; do
-      if ! kill -0 "$term_pid" 2>/dev/null || [ "$waited" -ge 100 ]; then
+      if [ "$waited" -ge 100 ]; then
         cleanup
         trap - EXIT
         fallback "$@"
