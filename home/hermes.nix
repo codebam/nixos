@@ -963,12 +963,18 @@ in
         # (expires 2026-12-23) and Google AI Ultra expires 2026-12-27. Manager
         # + specialists default to `meta/muse-ember-1.1` on OpenRouter.
         # Fallback chain spans three independent providers plus local so no
-        # single outage/balance/model failure is fatal: OpenRouter -> NanoGPT
-        # -> direct DeepSeek ($20) -> local Qwen (last resort, $0).
+        # single outage/balance/model failure is fatal. Direct DeepSeek comes
+        # first (cheapest dedicated flat balance, independent of OpenRouter/
+        # NanoGPT outages), then OpenRouter DeepSeek, NanoGPT DeepSeek, and
+        # local Qwen last (last resort, $0).
         default = "meta/muse-ember-1.1";
         provider = "openrouter";
       };
       fallback_providers = [
+        {
+          provider = "deepseek";
+          model = "deepseek-flash";
+        }
         {
           provider = "openrouter";
           model = "deepseek/deepseek-v4.1-flash-1214";
@@ -976,10 +982,6 @@ in
         {
           provider = "nano-gpt";
           model = "deepseek/deepseek-v4-flash-latest";
-        }
-        {
-          provider = "deepseek";
-          model = "deepseek-flash";
         }
         {
           provider = "llama-cpp";
@@ -1154,10 +1156,14 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: Muse Ember 1.1 via OpenRouter (`meta/muse-ember-1.1`); fallbacks: OpenRouter DeepSeek, NanoGPT, direct DeepSeek, local Qwen.";
+            description = "Fast everyday worker: Muse Ember 1.1 via OpenRouter (`meta/muse-ember-1.1`); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Qwen.";
             provider = "openrouter";
             model = "meta/muse-ember-1.1";
             fallback_providers = [
+              {
+                provider = "deepseek";
+                model = "deepseek-flash";
+              }
               {
                 provider = "openrouter";
                 model = "deepseek/deepseek-v4.1-flash-1214";
@@ -1165,10 +1171,6 @@ in
               {
                 provider = "nano-gpt";
                 model = "deepseek/deepseek-v4-flash-latest";
-              }
-              {
-                provider = "deepseek";
-                model = "deepseek-flash";
               }
               {
                 provider = "llama-cpp";
