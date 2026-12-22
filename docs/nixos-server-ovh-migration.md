@@ -8,6 +8,13 @@
 > double-poll / tunnel-connector / LiveSync-salt lessons) should an OVH move
 > be revisited; the sizing tables remain valid for a future VPS-3/VPS-4.
 
+> **Playbook caveats (as of 2026-12-22):** This plan predates several changes to `nixos-server`; verify each against current code before reusing it:
+> 1. **Telegram is webhook, not long polling.** `nixos-server` sets `services.hermes.telegramGateway = true` (`persistent-server/configuration/default.nix:62`) and runs Telegram in **webhook** mode: `TELEGRAM_WEBHOOK_URL=https://webhook.codebam.ca/telegram`, `TELEGRAM_WEBHOOK_HOST=127.0.0.1`, `TELEGRAM_WEBHOOK_PORT=8443` (`home/hermes.nix:699-718`), with `webhook.codebam.ca -> http://127.0.0.1:8443` direct in cloudflared (`persistent-server/configuration/cloudflared.nix:21`). There is no `getUpdates` poller and no long-poll conflict; the double-run guard is still **one gateway + one tunnel connector**: stop the new host's `hermes-gateway` user unit and its `cloudflared-tunnel-hermes-telegram-server` connector (and `nixbot`, see 3) until cutover, because Cloudflare balances requests for `webhook.codebam.ca` across all connectors of tunnel `hermes-telegram-server` (updates would otherwise split across both hosts).
+> 2. **`hermes.codebam.ca` is retired/forbidden.** Tunnel `hermes-telegram-server` ingress is only `obsidian.codebam.ca` (:80), `webhook.codebam.ca` (:8443), `ci.codebam.ca` (:8010) (`cloudflared.nix:20-22`); `modules/system/hermes-role.nix:52-56` fails evaluation if `hermes.codebam.ca` appears in any cloudflared ingress. The Hermes webapp is tailnet-only via Tailscale Serve (`https://nixos-server.tail7d7a2.ts.net/hermes`, `home/hermes.nix:958`; nginx `/hermes/` -> `127.0.0.1:9119` in `server/configuration/services.nix:115-131`; Hermes API `https://nixos-server.tail7d7a2.ts.net:8643`, `server/configuration/services.nix:59-75`, `home/hermes.nix:1387`). Do not expect the old `hermes.codebam.ca` 302/200 check.
+> 3. **Tunnel also carries nixbot CI (`ci.codebam.ca`).** `services.nixbot.enable = true` (`persistent-server/configuration/nixbot.nix:77`), listening on `127.0.0.1:8010` behind the same tunnel (`cloudflared.nix:22`). On a cutover target, stop `nixbot` (and the connector) until cutover; otherwise `ci.codebam.ca` webhooks/UI split across hosts. Add nixbot to any "keep dark" list and to verification (`https://ci.codebam.ca/health` -> 200).
+> 4. **Home Manager paths are not `/srv/hermes`.** `~/.hermes` is a real directory on `/home/codebam/.hermes`; only `~/Documents/git -> /srv/git` and `~/.hermes/kanban/workspaces -> /srv/hermes/workspaces` are symlinks (`home/hermes.nix:2185-2208`, live verified). `/srv/hermes/` otherwise holds only `workspaces`; copy `/home/codebam/.hermes` explicitly (and do not assume `/srv/hermes` holds the Hermes home). The archiver cron is now `every 1m` (live `e265cf1557c9`, Changed `2026-12-21T19:27:50`, not the 15m in the plan text). SOPS age target is `/var/lib/sops-nix/key.txt` (`persistent-server/configuration/sops.nix:36`); the operator-side private key path `~/.config/sops/age/nixos-server-persistent.txt` is a docs convention (not stored in repo). Restic paths are `/srv/git`, `/srv/hermes`, `/srv/backups/obsidian-couchdb`, sqlite staging under `/run/restic-backups-nixos-server/sqlite` (`restic-backup.nix:57-62`); it does not copy `/srv/couchdb`, `/srv/obsidian`, or `~/Documents/notes`.
+> 5. **Pricing and IPs are 2026-12-20 snapshots.** OVH VPS-3/VPS-4 prices, `192.99.152.134`, and `vps-91d8ac77.vps.ovh.ca` were checked 2026-12-20 and the OVH service was cancelled; re-check current OVH pricing/IPs rather than reusing the table. Current host storage is single-disk `/dev/sda` (bios_grub 1M + ESP 512M + ext4 `nixos`), no block volume.
+
 
 Move the persistent `nixos-server` (Hermes gateway + Telegram, CouchDB /
 Obsidian LiveSync, `obsidian-vault-sync`, archiver intake cron, Cloudflare
@@ -25,8 +32,10 @@ that move baked in. **Cancelled before execution — see status note above.**
   `/srv` (layout: `persistent-server/configuration/{disko,boot,data-layout}.nix`).
 - Tailscale `100.72.128.18` (`nixos-server.tail7d7a2.ts.net`), public IPv4
   `167.233.239.24`. Desktop + USB images pin that IP in
-  `desktop/configuration/networking.nix:61` and
-  `usb/configuration/networking.nix:12` — both must be updated at cutover.
+  `desktop/configuration/networking.nix:73-76` and
+  `usb/configuration/networking.nix:12-15` — both must be updated at cutover.
+  (Separate cleanup candidate, not fixed here: `usb/configuration/networking.nix:70-92`
+  `knownHosts` still carries legacy `100.122.147.18` / `100.122.189.88` entries.)
 - Services live: `couchdb` (`obsidiannotes`, **951 docs** at plan time),
   `obsidian-vault-sync`, `cloudflared-tunnel-hermes-telegram-server`
   (tunnel `hermes-telegram-server`, id
@@ -104,8 +113,9 @@ that move baked in. **Cancelled before execution — see status note above.**
    `secrets/secrets.yaml`). Key-based installs need none, but the fallback
    "reinstall to Debian first" path (below) needs CA-region API keys
    (`https://api.ca.ovhcloud.com/createToken/`, rights `GET /vps*`,
-   `POST|PUT /vps/*` only) stored via `sops set` — per
-   `references/ovh-vps-provisioning.md` in the nixos-flake-maintenance skill.
+   `POST|PUT /vps/*` only) stored via `sops set` in `secrets/secrets.yaml`
+   (see the `nixos-flake` skill's `references/sops-secrets.md` for SOPS
+   editing conventions; there is no OVH provisioning reference).
 5. **Ubuntu 26.04 kexec.** `nixos-anywhere` can kexec from a stock Ubuntu
    userspace when kexec is permitted. If blocked, the fallback is a
    destructive OVH reinstall to Debian 12/13 minimal first — explicit
