@@ -56,7 +56,7 @@
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJzLbcPx56ylMDP9XT9J25kw4kDPxu/zBzI9G4lL9Bxs droid@debian" # droid@debian
           # yubikey-agent v0.2.0 keys (OpenSSH 10.6p2 supports P-384; swap to the
           # ssh-mldsa87-p384 halves from ~/keys/ once OpenSSH 10.7+ lands).
-          "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBDprhqYk3VSaAsHatfSRXqVUAlHSvYRE/Cs2WjqwsutqBEGcgWDB2F9w0/oniJbcMGaj1wPO2gcwOReVrLiMSC2dL8NsSYGfvNWUJA/2V2RBLwmuJxIq9zp3g2IAKl+7yA== yubikey-5c" # yubikey-5c (#9082676)
+          "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBEM9qPM5fp7mreWJaJ6hkyYZsxlHxzRYyF5a1AX8WT5M6maTCAPL4VsbFDKnracCA6Wl2aYDUhUBBdgDsGZo98JikHWSTTkPadimuvbdadnLiXlW7HvXwZZjg2I7JaqQYQ== yubikey-5c" # yubikey-5c (#9082676)
           "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBDF5ndicATz6x4jk7zNOrH2y0/+0U6FaEB0RUeLGm8On4MV1O5z34qZeVK/CcC8s/4+BtMLUG7MgAGiWMpfESfTMlC4AK8zAUmR72yXx+34n28yfO2zDSZpM4/1VzuMy/g== yubikey-5c-nfc" # yubikey-5c-nfc
           # Post-quantum halves ready to swap in once OpenSSH 10.7+ lands (replace the
           # ecdsa-sha2-nistp384 lines above rather than enabling both per key):
