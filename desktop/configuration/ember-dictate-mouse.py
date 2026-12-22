@@ -541,7 +541,7 @@ def self_test():
     # (including root's user/group/extra_groups kwargs when run as root).
     import sys as _sys
     runner_children = []
-    runner = make_action_runner("codebam", _sys.executable, runner_children)
+    runner = make_action_runner(pwd.getpwuid(os.geteuid()).pw_name, _sys.executable, runner_children)
     res = runner("--version", True)
     assert res is not None and res.returncode == 0, f"blocking runner failed: {res}"
 
