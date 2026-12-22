@@ -7,6 +7,7 @@ pkgs.writeShellApplication {
   runtimeInputs = with pkgs; [
     ffmpeg
     libnotify
+    python3
     wl-clipboard
     wtype
     ydotool
@@ -40,7 +41,12 @@ pkgs.writeShellApplication {
     }
     start_recording() {
       rm -f "$wavfile"
-      ${pkgs.ffmpeg}/bin/ffmpeg -y -v error -f pulse -i default -ac 1 -ar 16000 -c:a pcm_s16le "$wavfile" &
+      # viewport spawns keybind children with SIGINT and SIGTERM blocked
+      # (SigBlk: 0x4002). Unblock them before exec'ing ffmpeg so stop_recording
+      # can flush and finalize the WAV instead of falling through to SIGKILL
+      # and leaving a 0-byte capture.
+      ${pkgs.python3}/bin/python3 -c 'import os,signal,sys; signal.pthread_sigmask(signal.SIG_UNBLOCK,{signal.SIGINT,signal.SIGTERM}); os.execv(sys.argv[1],sys.argv[1:])' \
+        ${pkgs.ffmpeg}/bin/ffmpeg -y -v error -f pulse -i default -ac 1 -ar 16000 -c:a pcm_s16le "$wavfile" </dev/null 2>>"$logfile" &
       echo $! > "$pidfile"
       notify "Dictation" "Recording... run ember-dictate again to stop"
     }
