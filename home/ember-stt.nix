@@ -1,4 +1,7 @@
-{ pkgs }:
+{
+  pkgs,
+  openrouterKeyFile ? null,
+}:
 # One-step voice engine: audio in, cleaned text out, in a single
 # OpenRouter Responses call to Muse Ember 1.1 (it accepts audio input;
 # verified live against this account). Thinking effort is pinned to
@@ -10,8 +13,8 @@
 # shape. Audio is transcoded to 16 kHz mono WAV and encoded with
 # coreutils base64 (jq --rawfile mangles binary bytes >= 0x80).
 # Failure is loud (nonzero exit), never a fake transcript.
-# The API key is required in the environment as OPENROUTER_API_KEY
-# (exported by the gateway unit / binary wrapper where needed);
+# The API key is read from OPENROUTER_API_KEY when set, or from
+# openrouterKeyFile (e.g. /run/secrets/openrouter-api-key) when unset;
 # it is never spliced into argv or stored in the store.
 pkgs.writeShellApplication {
   name = "ember-stt";
@@ -27,6 +30,12 @@ pkgs.writeShellApplication {
         input_path="$1"
         output_path="$2"
         model="''${3:-meta/muse-ember-1.1}"
+        ${pkgs.lib.optionalString (openrouterKeyFile != null) ''
+          if [ -z "''${OPENROUTER_API_KEY:-}" ] && [ -r "${openrouterKeyFile}" ]; then
+            OPENROUTER_API_KEY=$(cat "${openrouterKeyFile}")
+            export OPENROUTER_API_KEY
+          fi
+        ''}
         stream="''${EMBER_STT_STREAM:-0}"
         if [ "$stream" = "1" ]; then
           stream_json=true

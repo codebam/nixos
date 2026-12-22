@@ -159,7 +159,10 @@ let
           (builtins.elemAt nums 2) >= 8;
     in
     if geFloor then parsed else "1.0.8";
-  emberStt = import ./ember-stt.nix { inherit pkgs; };
+  emberStt = import ./ember-stt.nix {
+    inherit pkgs;
+    openrouterKeyFile = osConfig.sops.secrets.openrouter-api-key.path or null;
+  };
   hermesPkgBase = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
   };
