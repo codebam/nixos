@@ -1180,10 +1180,14 @@ in
           }
           {
             name = "workhorse";
-            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: OpenRouter DeepSeek, NanoGPT DeepSeek, direct DeepSeek, local Qwen.";
+            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Qwen.";
             provider = "nous";
             model = "deepseek/deepseek-v4.1-flash-1214";
             fallback_providers = [
+              {
+                provider = "deepseek";
+                model = "deepseek-flash";
+              }
               {
                 provider = "openrouter";
                 model = "deepseek/deepseek-v4.1-flash-1214";
@@ -1193,10 +1197,6 @@ in
                 model = "deepseek/deepseek-v4-flash-latest";
               }
               {
-                provider = "deepseek";
-                model = "deepseek-flash";
-              }
-              {
                 provider = "llama-cpp";
                 model = "qwen4-35b-a3b-gsq-rco-iq2s";
               }
@@ -1204,10 +1204,14 @@ in
           }
           {
             name = "intelligent";
-            description = "USER-APPROVAL-ONLY mid-tier escalation: Gemini Helium via Nous (flat 1M context) for hard reasoning, long-context synthesis, and decks; fallbacks degrade to DeepSeek (never to Neon).";
+            description = "USER-APPROVAL-ONLY mid-tier escalation: Gemini Helium via Nous (flat 1M context) for hard reasoning, long-context synthesis, and decks; fallbacks: Google Prepaid Helium, then OpenRouter, then DeepSeek chain (never to Neon).";
             provider = "nous";
             model = "google/gemini-helium";
             fallback_providers = [
+              {
+                provider = "gemini-prepaid";
+                model = "gemini-helium";
+              }
               {
                 provider = "openrouter";
                 model = "google/gemini-helium";
@@ -1228,13 +1232,21 @@ in
           }
           {
             name = "frontier";
-            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via Nous (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: Gemini Helium, then DeepSeek chain.";
+            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via Nous (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: Google Prepaid Neon, OpenRouter Neon, Google Prepaid Helium, OpenRouter Helium, then DeepSeek chain.";
             provider = "nous";
             model = "google/gemini-4-neon";
             fallback_providers = [
               {
+                provider = "gemini-prepaid";
+                model = "gemini-4-neon";
+              }
+              {
                 provider = "openrouter";
                 model = "google/gemini-4-neon";
+              }
+              {
+                provider = "gemini-prepaid";
+                model = "gemini-helium";
               }
               {
                 provider = "openrouter";
