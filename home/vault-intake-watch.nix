@@ -11,6 +11,8 @@ let
   # intakes from (obsidian-vault-sync). Other hosts never watch Intake/.
   isServer = osConfig.networking.hostName == "nixos-server";
 
+  settleSeconds = 61;
+
   vaultDir = "${config.home.homeDirectory}/Documents/notes";
   intakeDir = "${vaultDir}/Intake";
 
@@ -35,11 +37,12 @@ let
     '';
   };
 
-  # Daemon: watch Intake/ recursively-ish (direct children only — Processed/
-  # is a subdirectory and is excluded by the monitor) and fire the trigger on
-  # any create/close-write/move event. inotifywait is event-driven, so an
-  # idle vault costs nothing and a save lands in milliseconds; the 60s settle
-  # gate in the monitor decides when archiver actually wakes.
+  # Daemon: watch Intake/ (direct children only — Processed/ is excluded by
+  # the monitor) and fire the trigger only after the directory has been
+  # quiet for a full settle window. inotifywait is event-driven, so an idle
+  # vault costs nothing; edits keep resetting the timer, so a file saved at
+  # T is handed to archiver at ~T+61s and never while still being typed in.
+  # The monitor's own 60s mtime gate is the second lock on the same rule.
   daemon = pkgs.writeShellApplication {
     name = "vault-intake-watch";
     runtimeInputs = [
@@ -49,8 +52,16 @@ let
     text = ''
       intake_dir=${lib.escapeShellArg intakeDir}
       mkdir -p "$intake_dir"
+      # Drain events; every event re-arms the quiet timer. `read -t` times
+      # out after ${toString settleSeconds}s of silence, which is the single
+      # "settled" signal that fires archiver. The inner loop therefore emits
+      # at most one trigger per burst of edits.
+      settle_seconds=${toString settleSeconds}
       inotifywait -q -m -e create,close_write,moved_to,modify --format '%e %f' "$intake_dir" |
-        while read -r _events _file; do
+        while true; do
+          while read -r -t "$settle_seconds" _events _file; do
+            :
+          done
           ${lib.getExe trigger} >/dev/null 2>&1 || true
         done
     '';

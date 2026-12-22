@@ -1620,7 +1620,7 @@ in
           5. Reply exactly one line: `Archived: <title> -> Intake/<filename> [#tag1 #tag2]`.
 
           Scheduled intake (prompt asks to process the Intake queue):
-          - Follow the prompt's instructions. Pending files are direct children of `${notesDir}/Intake/`; skip `README.md`, hidden files, and subdirectories such as `Processed/`.
+          - Follow the prompt's instructions. Pending files are direct children of `${notesDir}/Intake/`; skip `README.md`, hidden files, and subdirectories such as `Processed/`. Process ONLY files the monitor reports as settled (untouched >=60s); a file that arrived seconds ago is still being edited — leave it for the next trigger.
           - Curate each pending capture into `Notes/`, `Projects/`, or `Journal/` using the `obsidian` MCP tools (`obsidian_create_note`, `obsidian_edit_note`, `obsidian_add_tags`).
           - Move the raw capture into `Intake/Processed/` with `obsidian_move_note`. If the move fails, leave the raw capture in place and report FAILED in the reply.
           - If items need user input (missing info, blank placeholders, ambiguity, or "do not start"), keep them in the curated note under `## Needs input from Sean` as specific numbered questions and include a `NEEDS_INPUT for Sean: ...` line in the reply so the Bot Chat can ask Sean. When his answers arrive as `Intake/<slug>-answers.md`, fold them into the curated note on a later run. Never invent answers or start blocked items.
