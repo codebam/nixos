@@ -1,6 +1,6 @@
 # Portable graphical home-manager profile for `nixos-usb`. Reuses Viewport and
 # Waybar configs from ../home while staying lean enough for a 32 GiB flash
-# drive (single ungoogled-chromium engine, stock Sway, no gaming/AI/desktop bloat).
+# drive (single Chromium engine, stock Sway, no gaming/AI/desktop bloat).
 {
   config,
   lib,
@@ -235,7 +235,7 @@ in
   programs = {
     chromium = {
       enable = true;
-      package = pkgs.ungoogled-chromium;
+      package = pkgs.chromium;
     };
 
     ghostty = {

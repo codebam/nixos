@@ -203,7 +203,7 @@ in
     # runs); Playwright MCP ships its own Chromium farm alongside this.
     chromium = {
       enable = true;
-      package = pkgs.ungoogled-chromium;
+      package = pkgs.chromium;
     };
 
     bash.enable = true;

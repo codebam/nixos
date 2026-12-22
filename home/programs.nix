@@ -13,7 +13,7 @@
     };
     chromium = {
       enable = true;
-      package = pkgs.ungoogled-chromium;
+      package = pkgs.chromium;
     };
     ghostty = {
       enable = true;

@@ -6,9 +6,9 @@
     viewport = {
       enable = true;
       userConfig = true;
-      # Share one FOSS Blink binary between Viewport's shell and the browser so
+      # Share one Blink binary between Viewport's shell and the browser so
       # the 32 GiB USB does not carry two separate Chromium closures.
-      chromiumBinary = "${pkgs.ungoogled-chromium}/bin/chromium";
+      chromiumBinary = "${pkgs.chromium}/bin/chromium";
     };
     sway = {
       enable = true;

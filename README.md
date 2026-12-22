@@ -235,7 +235,7 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
 ### Home Manager
 - **Shells**: nushell (default login shell), fish, bash, tmux, starship, zoxide, direnv
 - **Editors**: Helix (git, nixd LSP), vim → hx alias
-- **Browsers**: Firefox, Google Chrome, Ungoogled Chromium
+- **Browsers**: Firefox, Google Chrome, Chromium
 - **Terminals**: Ghostty, Rio
 - **Agents**: Hermes Agent, OpenCode, OpenCode Desktop, and dsh.
   OpenCode and Hermes's main profile run as trusted host harnesses; dsh's web

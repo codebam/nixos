@@ -554,7 +554,7 @@ let
 
   # Native Chromium wrapper for Hermes `browser_exec` and Bot Desktop's dock:
   # Hermes's PM-downloaded Chrome-for-Testing binary is unpatched for NixOS
-  # (fails with missing libglib-2.0.so.0), while nixpkgs' ungoogled-chromium
+  # (fails with missing libglib-2.0.so.0), while nixpkgs' chromium
   # carries its full runtime closure. Placing product_logo_48.png beside the
   # wrapper lets bots/desktop/launcher.sh render a real dock icon instead of
   # falling back to an absent `internet-web-browser` icon name.
@@ -562,10 +562,10 @@ let
     mkdir -p $out/bin
     cat > $out/bin/hermes-chromium <<'EOF'
     #!${pkgs.runtimeShell}
-    exec ${lib.getExe pkgs.ungoogled-chromium} "$@"
+    exec ${lib.getExe pkgs.chromium} "$@"
     EOF
     chmod +x $out/bin/hermes-chromium
-    ln -s ${pkgs.ungoogled-chromium}/share/icons/hicolor/48x48/apps/chromium.png $out/bin/product_logo_48.png
+    ln -s ${pkgs.chromium}/share/icons/hicolor/48x48/apps/chromium.png $out/bin/product_logo_48.png
   '';
 
   # Convenience CLI wrapper for the default ("Hermes") delegator profile so
