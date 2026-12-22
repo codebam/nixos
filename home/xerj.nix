@@ -1,21 +1,36 @@
 # Shared values for XERJ: local AI-native search engine, shared agent memory
 # (`/_memory/{ns}`), second-brain graph (`/_graph`), and Query-1 neurosymbolic
-# facts engine (`/_facts`). One `xerj` systemd user service owns the data
-# directory on loopback port 9200, and every harness connects via the `xerj mcp`
-# stdio wrapper below.
+# facts engine (`/_facts`).
+#
+# `nixos-server` is the single canonical hub: its `xerj` systemd user service
+# owns the data directory on loopback port 9200. `nixos-desktop` runs no local
+# writer; it reaches the hub through an SSH local forward (`xerj-tunnel.service`
+# in home/agents.nix) on loopback port 9210, so its `XERJ_URL`, CLI `--url`, and
+# MCP launcher all target the hub's `/_memory/default` and `/_facts`. Every
+# host connects via the `xerj mcp` stdio wrapper below; hosts other than
+# `nixos-desktop`/`nixos-server` keep their original local-only daemon on 9200.
 #
 # Replaces both `zvec-grep` (workspace hybrid search) and `agent-memory`
-# (`mcp-server-memory` behind `mcp-proxy`). Imported by `home/agents.nix` so
-# the daemon unit, migration unit, per-harness MCP registrations, and standing
-# guidance cannot drift.
+# (`mcp-server-memory` behind `mcp-proxy`). Imported by `home/agents.nix` and
+# `home/hermes.nix` so the daemon unit, migration unit, per-harness MCP
+# registrations, and standing guidance cannot drift.
 {
   lib,
   pkgs,
+  osConfig,
 }:
 let
+  hostName = osConfig.networking.hostName;
+  hubHost = "nixos-server";
+  isHub = hostName == hubHost;
+  useTunnel = hostName == "nixos-desktop";
   name = "xerj";
+  # `port` is the hub/local daemon's own listen port; `url` is where this
+  # host's clients connect.
   port = 9200;
-  url = "http://127.0.0.1:${toString port}";
+  tunnelPort = 9210;
+  hubUrl = "http://127.0.0.1:${toString port}";
+  url = if useTunnel then "http://127.0.0.1:${toString tunnelPort}" else hubUrl;
   dataDirSpec = "%h/.local/share/xerj/data";
   timeoutMs = 120000;
 
@@ -108,14 +123,47 @@ let
     '';
   };
 
+  # Describes the deployment shape in standing guidance; the hub is
+  # authoritative for `/_memory/default` and `/_facts` across the fleet.
+  deploymentGuidance =
+    if useTunnel then
+      ''
+        XERJ is not run locally on this host. The single canonical XERJ hub runs
+        on `${hubHost}` at `${hubUrl}` (loopback only); this machine reaches it
+        through a local SSH forward at `${url}` (`xerj-tunnel.service`), and the
+        `xerj` MCP server (plus the `xerj` CLI on PATH) is shared by every
+        harness on this machine. Memory and facts live on the hub and are shared
+        fleet-wide.
+      ''
+    else if isHub then
+      ''
+        A local `xerj` daemon runs on `${url}` with XERJ Query-1 enabled, and the
+        `xerj` MCP server (plus the `xerj` CLI on PATH) is shared by every
+        harness on this machine. This host is the canonical XERJ hub: desktop
+        harnesses reach this daemon through a loopback SSH tunnel, so
+        `/_memory/default` and `/_facts` are shared fleet-wide.
+      ''
+    else
+      ''
+        A local `xerj` daemon runs on `${url}` with XERJ Query-1 enabled, and the
+        `xerj` MCP server (plus the `xerj` CLI on PATH) is shared by every
+        harness on this machine.
+      '';
+
+  memorySharingGuidance =
+    if useTunnel then
+      "XERJ's `default` memory namespace is *the* shared durable memory across every harness on this machine and on the `${hubHost}` hub (writes go through the tunnel to the hub), so a fact worth keeping belongs here rather than in a harness-local file."
+    else if isHub then
+      "XERJ's `default` memory namespace on this hub is *the* shared durable memory across every harness on the fleet — harnesses on `${hubHost}` and desktop harnesses over the tunnel — so a fact worth keeping belongs here rather than in a harness-local file."
+    else
+      "On this machine XERJ's `default` memory namespace is *the* shared durable memory across every harness, so a fact worth keeping belongs here rather than in a harness-local file.";
+
   # Rendered into each harness's standing instructions. opencode names MCP
   # tools `<server>_<tool>`; dsh and Qwen Code name them `mcp__<server>__<tool>`.
   guidance = ''
     ## XERJ (search, shared agent memory, and facts)
 
-    A local `xerj` daemon runs on `${url}` with XERJ Query-1 enabled, and the
-    `xerj` MCP server (plus the `xerj` CLI on PATH) is shared by every harness
-    on this machine.
+    ${deploymentGuidance}
 
     ### Workspace search and reference coding
     - Use native Grep / `rg` when an exact literal, regex, path, or exhaustive occurrence list is sufficient.
@@ -128,7 +176,7 @@ let
     - `${name}_xerj_memory_store { namespace: "default", text, metadata? }` — store durable, user-relevant facts (not transient chatter). Recall before writing to avoid duplicates.
     - `${name}_xerj_brain_overview` / `${name}_xerj_brain_ego` / `${name}_xerj_brain_link` / `${name}_xerj_brain_unlink` — evidence-backed links between indexed documents.
     - `${name}_xerj_facts_ask { namespace, question }` — query structured facts stored under `/_facts/<namespace>` via XERJ Query-1.
-    - On this machine XERJ's `default` memory namespace is *the* shared durable memory across every harness, so a fact worth keeping belongs here rather than in a harness-local file.
+    - ${memorySharingGuidance}
 
     ### Memory layers (split by audience)
     - **Canonical / human-facing memory — Obsidian vault (`~/Documents/notes`, XERJ prefix `notes`)**: autoindexed and watched into XERJ. Holds architecture docs, project specs, runbooks, decisions, and curated summaries as Markdown. Query it with `${name}_xerj_search` using `prefix: "notes"`, or `${name}_xerj_hybrid_search` using `index: "notes-*"` (CLI: `xerj search --prefix notes "<query>"`) for semantic/hybrid hits and exact `path:line` passages without loading whole files.
@@ -141,6 +189,11 @@ in
     name
     port
     url
+    hubHost
+    hubUrl
+    tunnelPort
+    isHub
+    useTunnel
     dataDirSpec
     timeoutMs
     launcher
