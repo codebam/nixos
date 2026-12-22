@@ -7,13 +7,13 @@
 
 stdenv.mkDerivation {
   pname = "ripwire";
-  version = "0.7.0-unstable-2026-12-02";
+  version = "0.7.3";
 
   src = fetchFromGitHub {
     owner = "redhat-et";
     repo = "ripwire";
-    rev = "f75c4b4b713def71bf693c360f4288401319c08d";
-    hash = "sha256-EmP1GhPVtf0k/bZiEc9ZpQUSB6+VkOkYMcrxE4BkZbE=";
+    rev = "b9ee0580714e0645477d9a9c389dfd5e1c6c5d76";
+    hash = "sha256-8NhJKEk7UMhgT3JrqpAyrR9nozTrXVz7qOMIReqst7M=";
   };
 
   nativeBuildInputs = [ cmake ];
