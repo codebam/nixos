@@ -16,6 +16,12 @@
       enable = true;
       tunnels.hermes-telegram-server = {
         credentialsFile = config.sops.secrets.cloudflared-tunnel-credentials-server.path;
+        # QUIC to the Cloudflare edge (UDP 7844) is blocked on this host's
+        # egress, so the default `auto` protocol spends its time retrying
+        # QUIC handshakes that never complete (stale connections then hang
+        # every tunneled hostname, ci.codebam.ca included). HTTP/2 over TCP
+        # 7844 passes the precheck; pin it instead of relying on fallback.
+        protocol = "http2";
         ingress = {
           "obsidian.codebam.ca" = "http://127.0.0.1:80";
           "webhook.codebam.ca" = "http://127.0.0.1:8443";

@@ -20,15 +20,16 @@ let
   };
 in
 {
-  # Rolls the hermes-agent flake input to upstream `main` every four
-  # hours (00:17 / 04:17 / 08:17 / 12:17 / 16:17 / 20:17 local, jittered):
-  # updates the lock and commits+pushes only when it changed. Lock-only
-  # by design — no builds (fetch-only update; verification happens on
-  # deliberate switches and in nixbot CI). The running gateway is NEVER
+  # Rolls every flake input in flake.lock (plus the pkgs/ subflake lock)
+  # to its upstream ref every four hours (00:17 / 04:17 / 08:17 / 12:17 /
+  # 16:17 / 20:17 local, jittered): updates the locks and commits+pushes
+  # only when they changed. Rev-pinned inputs stay pinned. Lock-only by
+  # design — no builds (fetch-only update; verification happens on
+  # deliberate switches and in nixbot CI). The running system is NEVER
   # switched by this unit; deployment stays a deliberate
   # `nixos-rebuild switch`.
   systemd.services.hermes-main-build = {
-    description = "Roll hermes-agent lock to upstream main every 4 hours (lock-only, no switch)";
+    description = "Roll all flake.lock inputs every 4 hours (lock-only, no switch)";
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
     unitConfig.RequiresMountsFor = [ "/srv" ];
@@ -46,7 +47,7 @@ in
   };
 
   systemd.timers.hermes-main-build = {
-    description = "Hermes-agent lock roll every 4 hours";
+    description = "Flake lock roll every 4 hours";
     wantedBy = [ "timers.target" ];
     timerConfig = {
       OnCalendar = "*-*-* 00,04,08,12,16,20:17:00";
