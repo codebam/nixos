@@ -79,6 +79,15 @@ in
         owner = "codebam";
         mode = "0400";
       };
+      # Direct DeepSeek API key for Hermes' `deepseek` provider
+      # (DEEPSEEK_API_KEY). The VoxType cleanup dropped this wiring even
+      # though Hermes still routes through the provider; without the live env
+      # var the direct-DeepSeek fallback 401s and the fallback picker filters
+      # the built-in `deepseek` row out (explicit_only).
+      deepseek-api-key = {
+        owner = "codebam";
+        mode = "0400";
+      };
       # Gemini Platform (formerly Vertex AI) API key, used instead of ADC.
       # home/agents.nix's secretVars exports it under both names the harnesses
       # resolve: GOOGLE_CLOUD_API_KEY for pi-ai (dsh, pi) and
@@ -285,6 +294,7 @@ in
       "hermes-env" = {
         content = ''
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
@@ -316,6 +326,7 @@ in
       # succeeds immediately with the existing opencode-go / tavily keys.
       "hermes-profile-archiver-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -328,6 +339,7 @@ in
 
       "hermes-profile-scout-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -342,6 +354,7 @@ in
 
       "hermes-profile-steward-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -358,6 +371,7 @@ in
       # else. Separate file so rotating this profile cannot disturb steward's.
       "hermes-profile-fixer-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
@@ -369,6 +383,7 @@ in
 
       "hermes-profile-watcher-env" = {
         content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
