@@ -4,7 +4,19 @@ let
   # is broken — it keeps the flake lock fresh independent of the gateway.
   # A user timer would die with the gateway's user-manager state; a system
   # timer does not.
-  buildScript = pkgs.writeShellScript "hermes-main-build" (builtins.readFile ./hermes-main-build.sh);
+  # writeShellApplication (not writeShellScript): the script calls flock,
+  # git, gh and python3 by name, and a system unit's PATH is only the
+  # minimal coreutils/findutils/grep/sed/systemd set — bare names fail.
+  buildScript = pkgs.writeShellApplication {
+    name = "hermes-main-build";
+    runtimeInputs = with pkgs; [
+      util-linux
+      git
+      gh
+      python3
+    ];
+    text = builtins.readFile ./hermes-main-build.sh;
+  };
 in
 {
   # Rolls the hermes-agent flake input to upstream `main` every four
