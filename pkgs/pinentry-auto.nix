@@ -71,7 +71,20 @@ writeShellApplication {
 
     # Absolute paths so terminals launched from a minimal systemd user unit
     # PATH (e.g. yubikey-agent.service, which omits sh/bash) still exec cleanly.
-    "$term" -e ${lib.getExe' bash "sh"} -c "${lib.getExe' coreutils "tty"} > $tmp/tty; exec ${lib.getExe' coreutils "sleep"} 2147483647" &
+    # The command goes in a script file, as ONE -e argument: ghostty's
+    # single-instance path forwards the command line to the running instance
+    # by joining argv with spaces and re-parsing, which mangles a -c script
+    # containing redirects/semicolons (the window's sh then tries to execute
+    # the redirect target: "/tmp/.../tty: Permission denied"). A script file
+    # has no spaces or metacharacters to mangle, on either path.
+    holder=$tmp/holder.sh
+    {
+      printf '#!%s\n' '${lib.getExe' bash "sh"}'
+      printf '%s > %s\n' '${lib.getExe' coreutils "tty"}' "$tmp/tty"
+      printf 'exec %s 2147483647\n' '${lib.getExe' coreutils "sleep"}'
+    } > "$holder"
+    chmod 0755 "$holder"
+    "$term" -e "$holder" &
     term_pid=$!
 
     # Wall clock, not a handshake: the window reports its pty by writing the
