@@ -1903,7 +1903,7 @@ in
       # is the same model policy with edit rights confined to its own worktree.
       fixer = {
         enable = true;
-        provider = "openrouter";
+        provider = "nous";
         model = "deepseek/deepseek-v4.1-flash-1214";
         sandbox = false;
         plugins = [
@@ -1929,16 +1929,20 @@ in
           # direct), Ember on OpenRouter last. Never local -- see base above.
           fallback_providers = [
             {
-              provider = "nano-gpt";
-              model = "deepseek/deepseek-v4-flash-latest";
-            }
-            {
               provider = "deepseek";
               model = "deepseek-flash";
             }
             {
               provider = "openrouter";
+              model = "deepseek/deepseek-v4.1-flash-1214";
+            }
+            {
+              provider = "openrouter";
               model = "meta/muse-ember-1.1";
+            }
+            {
+              provider = "nano-gpt";
+              model = "deepseek/deepseek-v4-flash-latest";
             }
           ];
           platform_toolsets = {
