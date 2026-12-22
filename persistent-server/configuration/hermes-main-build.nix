@@ -5,7 +5,7 @@ let
   # A user timer would die with the gateway's user-manager state; a system
   # timer does not.
   # writeShellApplication (not writeShellScript): the script calls flock,
-  # git, gh and python3 by name, and a system unit's PATH is only the
+  # git, gh, python3 and nix by name, and a system unit's PATH is only the
   # minimal coreutils/findutils/grep/sed/systemd set — bare names fail.
   buildScript = pkgs.writeShellApplication {
     name = "hermes-main-build";
@@ -14,6 +14,7 @@ let
       git
       gh
       python3
+      nix
     ];
     text = builtins.readFile ./hermes-main-build.sh;
   };
