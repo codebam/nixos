@@ -71,9 +71,12 @@ in
       # `systemctl --user reload gpg-agent` -- switching alone changes nothing.
       defaultCacheTtl = 28800;
       maxCacheTtl = 28800;
-      # pinentry-tty in a terminal window of its own under a graphical
-      # session, on the calling tty when there is none. See pkgs/pinentry-auto.nix.
-      pinentry.package = pkgs.pinentry-auto.override { terminal = config.defaultTerminal; };
+      # pinentry-gnome3: native GUI prompt. The custom pinentry-auto
+      # (pinentry-tty in a spawned ghostty window, pkgs/pinentry-auto.nix)
+      # proved too fragile under agent contexts (yubikey-agent/gpg-agent
+      # spawn pinentry with no tty; ghostty single-instance forwarding
+      # mangles -e argv, window/pty timing races the holder handshake).
+      pinentry.package = pkgs.pinentry-gnome3;
     };
   };
 

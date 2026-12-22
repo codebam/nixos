@@ -94,10 +94,20 @@ writeShellApplication {
     # (ghostty) hand the window to the running instance and exit at once,
     # while the window is perfectly alive -- treating that as death made
     # every prompt fall back (and under an agent, fall back to nothing).
+    # 60s, not 10s: under an agent (systemd service) the window can take
+    # well over 10s to appear and exec the holder (fresh ghostty instance
+    # GTK/font init, or a busy single-instance host). Timing out deleted
+    # $tmp under the not-yet-started holder and fell back to a tty-less
+    # pinentry-tty, which the agent sees as EOF. On timeout, kill the
+    # launcher but leave $tmp: if the holder does start late, its redirect
+    # still lands and the window survives as a harmless stray instead of
+    # erroring; systemd-tmpfiles reaps the empty dir later.
     waited=0
     while [ ! -s "$tmp/tty" ]; do
-      if [ "$waited" -ge 100 ]; then
-        cleanup
+      if [ "$waited" -ge 600 ]; then
+        if [ -n "$term_pid" ]; then
+          kill "$term_pid" 2>/dev/null || true
+        fi
         trap - EXIT
         fallback "$@"
       fi

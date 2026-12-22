@@ -46,7 +46,7 @@
     gnupg.agent = {
       enable = true;
       enableSSHSupport = true;
-      pinentryPackage = pkgs.pinentry-auto;
+      pinentryPackage = pkgs.pinentry-gnome3;
     };
     sway = {
       enable = true;
