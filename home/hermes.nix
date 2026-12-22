@@ -307,11 +307,11 @@ let
   '';
 
   delegationPolicy = ''
-    Delegation routes: `quick` (OpenRouter `meta/muse-ember-1.1`, with
-    multi-provider fallbacks) and `workhorse` (OpenRouter
+    Delegation routes: `quick` (Nous `meta/muse-ember-1.1`, with
+    multi-provider fallbacks) and `workhorse` (Nous
     `deepseek/deepseek-v4.1-flash-1214`, flat 1M context) are the defaults
-    for subagents. `intelligent` (OpenRouter `google/gemini-helium`),
-    `frontier` (OpenRouter `google/gemini-4-neon`), and `local` (Qwen4 RCO
+    for subagents. `intelligent` (Nous `google/gemini-helium`),
+    `frontier` (Nous `google/gemini-4-neon`), and `local` (Qwen4 RCO
     IQ2s on nixos-desktop) must NEVER be selected autonomously - use them
     only when the user explicitly asks for that route in the current
     conversation, or has approved that specific task for that route. If a
@@ -959,16 +959,16 @@ in
       };
       model = {
         base_url = "";
-        # OpenRouter-first policy (2026-12-20): OpenCode Go is not renewing
-        # (expires 2026-12-23) and Google AI Ultra expires 2026-12-27. Manager
-        # + specialists default to `meta/muse-ember-1.1` on OpenRouter.
-        # Fallback chain spans three independent providers plus local so no
-        # single outage/balance/model failure is fatal. Direct DeepSeek comes
-        # first (cheapest dedicated flat balance, independent of OpenRouter/
-        # NanoGPT outages), then OpenRouter DeepSeek, NanoGPT DeepSeek, and
-        # local Qwen last (last resort, $0).
+        # Nous-first policy (2026-12-22): the built-in OAuth `nous` provider
+        # bills the subscription route first for `meta/muse-ember-1.1`
+        # (inference-api.nousresearch.com). All pay-as-you-go options stay
+        # behind it: the fallback chain spans three independent providers plus
+        # local so no single outage/balance/model failure is fatal. Direct
+        # DeepSeek comes first among the fallbacks (cheapest dedicated flat
+        # balance, independent of OpenRouter/NanoGPT outages), then OpenRouter
+        # DeepSeek, NanoGPT DeepSeek, and local Qwen last (last resort, $0).
         default = "meta/muse-ember-1.1";
-        provider = "openrouter";
+        provider = "nous";
       };
       fallback_providers = [
         {
@@ -1156,8 +1156,8 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: Muse Ember 1.1 via OpenRouter (`meta/muse-ember-1.1`); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Qwen.";
-            provider = "openrouter";
+            description = "Fast everyday worker: Muse Ember 1.1 via Nous (`meta/muse-ember-1.1`); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Qwen.";
+            provider = "nous";
             model = "meta/muse-ember-1.1";
             fallback_providers = [
               {
@@ -1180,10 +1180,14 @@ in
           }
           {
             name = "workhorse";
-            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: NanoGPT DeepSeek, direct DeepSeek, local Qwen.";
-            provider = "openrouter";
+            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: OpenRouter DeepSeek, NanoGPT DeepSeek, direct DeepSeek, local Qwen.";
+            provider = "nous";
             model = "deepseek/deepseek-v4.1-flash-1214";
             fallback_providers = [
+              {
+                provider = "openrouter";
+                model = "deepseek/deepseek-v4.1-flash-1214";
+              }
               {
                 provider = "nano-gpt";
                 model = "deepseek/deepseek-v4-flash-latest";
@@ -1200,10 +1204,14 @@ in
           }
           {
             name = "intelligent";
-            description = "USER-APPROVAL-ONLY mid-tier escalation: Gemini Helium via OpenRouter (flat 1M context) for hard reasoning, long-context synthesis, and decks; fallbacks degrade to DeepSeek (never to Neon).";
-            provider = "openrouter";
+            description = "USER-APPROVAL-ONLY mid-tier escalation: Gemini Helium via Nous (flat 1M context) for hard reasoning, long-context synthesis, and decks; fallbacks degrade to DeepSeek (never to Neon).";
+            provider = "nous";
             model = "google/gemini-helium";
             fallback_providers = [
+              {
+                provider = "openrouter";
+                model = "google/gemini-helium";
+              }
               {
                 provider = "openrouter";
                 model = "deepseek/deepseek-v4.1-flash-1214";
@@ -1220,10 +1228,14 @@ in
           }
           {
             name = "frontier";
-            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via OpenRouter (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: Gemini Helium, then DeepSeek chain.";
-            provider = "openrouter";
+            description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via Nous (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: Gemini Helium, then DeepSeek chain.";
+            provider = "nous";
             model = "google/gemini-4-neon";
             fallback_providers = [
+              {
+                provider = "openrouter";
+                model = "google/gemini-4-neon";
+              }
               {
                 provider = "openrouter";
                 model = "google/gemini-helium";
