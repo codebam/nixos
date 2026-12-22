@@ -120,8 +120,24 @@ in
     extraWants = [ "dev-mapper-crypted.device" ];
   };
 
+  security.tpm2.enable = true;
+
   boot = {
     lanzaboote.package = lzbtWithCachyosEac;
+    initrd = {
+      systemd.tpm2.enable = true;
+      luks.devices.crypted = {
+        # Disko writes keyFile = "/tmp/secret.key" into stage-1 crypttab, but that
+        # file is not in the initrd; systemd-cryptsetup then fails TPM2 unlock
+        # (ENOENT) instead of using it. Use "-" so crypttab tries the TPM2 token
+        # first and falls back to prompting for the existing LUKS password.
+        keyFile = lib.mkForce null;
+        # Sealed against PCR 7 (Secure Boot policy / PK / KEK / db / dbx): survives
+        # kernel/initrd/UKI rebuilds from auto-upgrade and works for both the
+        # Lanzaboote UKI and CachyOS EAC entries. Slots 0/1 keep password unlock.
+        crypttabExtraOpts = [ "tpm2-device=auto" ];
+      };
+    };
     supportedFilesystems = [ "btrfs" ];
     # CachyOS rc kernel from chaotic-nyx (its NixOS module, imported in
     # flake.nix, supplies the overlay): desktop/gaming tuning and sched_ext
