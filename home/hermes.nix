@@ -1316,7 +1316,7 @@ in
       # that fought the unit and died inside worker cgroups.
       # Cross-machine group chats need the member gateway to expose its API
       # server (room links dispatch peer turns over it, with approvals
-      # relayed back). Desktop declares the platform explicitly so the
+      # relayed back). Desktop and server declare the platform explicitly so the
       # gateway starts the adapter from config, not merely because a key
       # happens to be present in .env; the loopback bind keeps it local-only
       # and the sops-backed API_SERVER_KEY in hermes-env supplies auth.
@@ -1325,14 +1325,15 @@ in
       gateway = {
         unmanaged_idle_exit_seconds = 0;
       }
-      // lib.optionalAttrs isDesktop {
+      // lib.optionalAttrs (isDesktop || isServer) {
         # Advertised RoomLink endpoint for gateway-owned cross-machine
         # group chats: peer turns dispatch to this HTTPS URL (Tailscale
-        # Serve :8643 -> loopback api_server, see
-        # desktop/configuration/systemd.nix). Without it the catalog
-        # reports endpoint not_configured and group creation refuses
-        # desktop agents even with the API server running.
-        room_link_url = "https://nixos-desktop.tail7d7a2.ts.net:8643";
+        # Serve :8643 -> loopback api_server). Without it the catalog
+        # reports endpoint not_configured and group creation refuses this
+        # host's agents even with the API server running. Desktop Serve
+        # unit: desktop/configuration/systemd.nix; server Serve unit:
+        # server/configuration/services.nix.
+        room_link_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net:8643";
         platforms = {
           api_server = {
             enabled = true;

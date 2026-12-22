@@ -75,6 +75,9 @@ in
       # tunnel at all (server/configuration/cloudflared.nix is gone). A batch
       # host cannot receive chat messages; it is steered by card comments only.
       tavily-api-key = agentSecret;
+      # Bearer key for the Hermes API server (RoomLink member endpoint);
+      # same sops key the desktop/persistent server export.
+      api-server-key = agentSecret;
       # Mounted from secrets/secrets.yaml (not passwords.enc.yaml, which
       # excludes ephemeral hosts) so the tailnet Webapp listener
       # (https://nixos-server.tail7d7a2.ts.net/hermes) satisfies Hermes's auth
@@ -130,6 +133,8 @@ in
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+          API_SERVER_ENABLED=true
+          API_SERVER_KEY=${config.sops.placeholder.api-server-key}
           # No TELEGRAM_BOT_TOKEN here by design (see secrets above):
           # Telegram polling is desktop-only, so this gateway can never
           # take webhook/polling delivery.

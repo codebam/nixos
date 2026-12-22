@@ -48,6 +48,32 @@
     };
   };
 
+  # Dedicated tailnet HTTPS endpoint on :8643 for the Hermes API server
+  # (loopback 127.0.0.1:8642) so gateway-owned cross-machine group chats
+  # can dispatch peer turns to this host's default agent (RoomLink). The
+  # advertised endpoint (gateway.room_link_url in home/hermes.nix) is
+  # https://<hostname>.tail7d7a2.ts.net:8643; API_SERVER_KEY auth still
+  # applies behind the Serve TLS termination. Mirrors
+  # tailscale-serve-hermes-api on nixos-desktop. The gateway is a user
+  # unit, so ordering is via tailscaled + Serve retry only.
+  systemd.services.tailscale-serve-hermes-api = {
+    description = "Expose Hermes API server over Tailscale Serve HTTPS on :8643";
+    after = [ "tailscaled.service" ];
+    requires = [ "tailscaled.service" ];
+    wantedBy = [ "multi-user.target" ];
+    unitConfig = {
+      StartLimitIntervalSec = 300;
+      StartLimitBurst = 10;
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = 5;
+      ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=8643 http://127.0.0.1:8642";
+    };
+  };
+
   services = {
     # Loopback-only nginx behind tailscale-serve-dsh-web so /dsh -> /dsh/
     # redirects cleanly without binding any public interface on the VPS.

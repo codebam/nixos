@@ -95,6 +95,11 @@ in
       # in webhook mode without it. Rendered into hermes-env below.
       telegram-webhook-secret = agentSecret;
 
+      # Bearer key for the Hermes API server on this host (RoomLink member
+      # endpoint for cross-machine group chats). Same sops key the desktop
+      # exports; declared so hermes-env below can reference its placeholder.
+      api-server-key = agentSecret;
+
       # Repo-scoped GitHub deploy key reused from the ephemeral server's own
       # file (nixos-server-persistent-pq is enrolled in .sops.yaml).
       viewport-deploy-key = agentSecret // {
@@ -147,6 +152,8 @@ in
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
+          API_SERVER_ENABLED=true
+          API_SERVER_KEY=${config.sops.placeholder.api-server-key}
           ${lib.optionalString config.services.hermes.telegramGateway "TELEGRAM_BOT_TOKEN=${config.sops.placeholder.qwen-bot-telegram-key}\nTELEGRAM_WEBHOOK_SECRET=${config.sops.placeholder.telegram-webhook-secret}\n"}HERMES_DASHBOARD_BASIC_AUTH_USERNAME=codebam
           HERMES_DASHBOARD_BASIC_AUTH_PASSWORD=${config.sops.placeholder.hermes-webapp-password}
           HERMES_DASHBOARD_BASIC_AUTH_SECRET=${config.sops.placeholder.hermes-webapp-secret}
