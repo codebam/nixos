@@ -26,7 +26,9 @@ in
   # while BTN_SIDE and BTN_EXTRA are held, stops and transcribes on the first
   # release. Individual side buttons still click normally (Back/Forward on
   # release); clicks are only suppressed for a two-button PTT chord. All other
-  # mouse events pass through a uinput virtual mouse.
+  # mouse events pass through a uinput virtual mouse. Hotplug uses inotify on
+  # /dev/input (never periodic full-directory scans, which stalled 1000 Hz
+  # pointer forwarding for ~200ms every second).
   #
   # Runs as a root system service because /dev/input/event* is root:input 0660
   # without user ACLs on mice. Each spawned ember-dictate drops to codebam in

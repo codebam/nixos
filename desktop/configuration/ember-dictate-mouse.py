@@ -14,6 +14,7 @@ through one persistent uinput virtual mouse using chord-overload semantics:
 Run --self-test for pure-userspace state-machine tests (no uinput, no evdev
 grabs, no ember-dictate calls).
 """
+import ctypes
 import errno
 import fcntl
 import glob
@@ -30,6 +31,7 @@ UINPUT_NAME = "ember-dictate side-button mouse"
 
 EV_SYN = 0x00
 SYN_REPORT = 0x00
+SYN_DROPPED = 0x03
 EV_KEY = 0x01
 EV_REL = 0x02
 EV_MSC = 0x04
@@ -55,6 +57,7 @@ def _ioc(direction, type_char, nr, size):
 
 
 EVIOCGRAB = _ioc(1, "E", 0x90, 4)
+EVIOCGKEY = lambda length: _ioc(2, "E", 0x18, length)
 EVIOCGID = _ioc(2, "E", 0x02, 8)
 EVIOCGNAME = lambda length: _ioc(2, "E", 0x06, length)
 EVIOCGBIT = lambda ev, length: _ioc(2, "E", 0x20 + ev, length)
@@ -69,6 +72,51 @@ UI_DEV_DESTROY = (ord("U") << 8) | 2
 
 def log(msg):
     print(f"[ember-dictate-mouse] {msg}", flush=True)
+
+
+IN_CREATE = 0x00000100
+IN_MOVED_TO = 0x00000080
+IN_Q_OVERFLOW = 0x00004000
+_INOTIFY_HDR = struct.Struct("iIII")
+
+
+def open_inotify_watch(directory="/dev/input"):
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.inotify_init1.restype = ctypes.c_int
+    libc.inotify_init1.argtypes = [ctypes.c_int]
+    libc.inotify_add_watch.restype = ctypes.c_int
+    libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+    fd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+    if fd < 0:
+        raise OSError(ctypes.get_errno(), "inotify_init1 failed")
+    wd = libc.inotify_add_watch(fd, directory.encode(), IN_CREATE | IN_MOVED_TO)
+    if wd < 0:
+        os.close(fd)
+        raise OSError(ctypes.get_errno(), f"inotify_add_watch({directory}) failed")
+    return fd
+
+
+def parse_event_node_names(data):
+    """Extract newly created /dev/input/event<N> basenames from inotify bytes.
+
+    Returns (names, overflowed) where overflowed is True on IN_Q_OVERFLOW.
+    """
+    names = []
+    overflowed = False
+    off = 0
+    hdr_size = _INOTIFY_HDR.size
+    while off + hdr_size <= len(data):
+        _wd, mask, _cookie, length = _INOTIFY_HDR.unpack_from(data, off)
+        end = off + hdr_size + length
+        if end > len(data):
+            break
+        raw_name = data[off + hdr_size : end].split(b"\0")[0].decode(errors="replace")
+        if mask & IN_Q_OVERFLOW:
+            overflowed = True
+        if (mask & (IN_CREATE | IN_MOVED_TO)) and raw_name.startswith("event") and raw_name[5:].isdigit():
+            names.append(raw_name)
+        off = end
+    return sorted(set(names)), overflowed
 
 
 def bitset(buf, bit):
@@ -154,7 +202,42 @@ class SideButtonChordDaemon:
         if off:
             del dev.pending[:off]
 
+    def _read_held_side_buttons(self, fd):
+        kb = bytearray(64)
+        fcntl.ioctl(fd, EVIOCGKEY(64), kb, True)
+        return {c for c in SIDE_BUTTONS if bitset(kb, c)}
+
+    def _resync_after_dropped(self, dev):
+        # Kernel overflowed the evdev ring: drop buffered partial output and
+        # re-read true button state from the kernel instead of forwarding
+        # SYN_DROPPED (which would confuse libinput on the virtual mouse).
+        dev.out_chunks = []
+        dev.frame_has_swallowed = False
+        try:
+            kernel_held = self._read_held_side_buttons(dev.fd)
+        except OSError:
+            kernel_held = set()
+        for c in SIDE_BUTTONS:
+            now_k = c in kernel_held
+            was_dev = c in dev.held
+            if now_k and not was_dev:
+                was_agg = self._phys_held(c)
+                dev.held.add(c)
+                if not was_agg:
+                    self._on_press_edge(dev, c)
+            elif not now_k and was_dev:
+                dev.held.discard(c)
+                if not self._phys_held(c):
+                    self._on_release_edge(dev, c)
+        if dev.out_chunks:
+            self.emit_bytes(b"".join(dev.out_chunks))
+            dev.out_chunks = []
+        self._assert_invariants()
+
     def _handle_event(self, dev, etype, code, value, raw):
+        if etype == EV_SYN and code == SYN_DROPPED:
+            self._resync_after_dropped(dev)
+            return
         if etype == EV_KEY and code in SIDE_BUTTONS:
             if value == 1:
                 was_held = self._phys_held(code)
@@ -168,7 +251,6 @@ class SideButtonChordDaemon:
                 if not self._phys_held(code):
                     self._on_release_edge(dev, code)
             else:
-                # Autorepeat (value == 2) never produces clicks.
                 dev.frame_has_swallowed = True
             self._flush_frame_if_syn(dev, etype, code)
             self._assert_invariants()
@@ -408,7 +490,6 @@ def run_daemon(user_name, ember_bin):
     selector = selectors.DefaultSelector()
     open_rdevs = set()
     open_names = {}  # fd -> path for logging
-    scan_interval = 1.0
 
     def drop_fd(fd):
         try:
@@ -430,34 +511,46 @@ def run_daemon(user_name, ember_bin):
             pass
         open_names.pop(fd, None)
 
-    def scan_devices():
+    def try_open_candidate(path):
+        # Never block the loop on ungrabbable devices beyond a single open.
+        try:
+            st = os.stat(path)
+        except OSError:
+            return False
+        if st.st_rdev in open_rdevs:
+            return False
+        fd = None
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC | os.O_NOFOLLOW)
+            st = os.fstat(fd)
+            if st.st_rdev in open_rdevs:
+                os.close(fd)
+                return False
+            ok, name = is_candidate_mouse(fd)
+            if not ok:
+                os.close(fd)
+                return False
+            fcntl.ioctl(fd, EVIOCGRAB, 1)
+            selector.register(fd, selectors.EVENT_READ, ("dev", fd))
+            open_rdevs.add(st.st_rdev)
+            open_names[fd] = path
+            daemon.add_device_fd(fd, name, st.st_rdev)
+            log(f"grabbed {path} ({name})")
+            fd = None  # ownership transferred to selector/daemon
+            return True
+        except OSError as exc:
+            log(f"skipping {path}: {exc.strerror or exc}")
+            return False
+        finally:
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+
+    def scan_all_once():
         for path in sorted(glob.glob("/dev/input/event*")):
-            fd = None
-            try:
-                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
-                st = os.fstat(fd)
-                if st.st_rdev in open_rdevs:
-                    os.close(fd)
-                    continue
-                ok, name = is_candidate_mouse(fd)
-                if not ok:
-                    os.close(fd)
-                    continue
-                fcntl.ioctl(fd, EVIOCGRAB, 1)
-                selector.register(fd, selectors.EVENT_READ, fd)
-                open_rdevs.add(st.st_rdev)
-                open_names[fd] = path
-                daemon.add_device_fd(fd, name, st.st_rdev)
-                log(f"grabbed {path} ({name})")
-                fd = None  # ownership transferred to the selector/daemon
-            except OSError as exc:
-                log(f"skipping {path}: {exc.strerror or exc}")
-            finally:
-                if fd is not None:
-                    try:
-                        os.close(fd)
-                    except OSError:
-                        pass
+            try_open_candidate(path)
 
     def on_signal(_signum, _frame):
         raise SystemExit(0)
@@ -465,19 +558,47 @@ def run_daemon(user_name, ember_bin):
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
 
-    next_scan = 0.0
+    inotify_fd = None
     try:
-        scan_devices()
-        next_scan = time.monotonic() + scan_interval
+        # Full probe runs ONCE before entering the forwarding loop. After
+        # that, hotplug is driven by inotify on /dev/input, so probing never
+        # blocks event delivery on a timer.
+        scan_all_once()
+        try:
+            inotify_fd = open_inotify_watch("/dev/input")
+            selector.register(inotify_fd, selectors.EVENT_READ, ("inotify", inotify_fd))
+        except OSError as exc:
+            log(f"WARNING: inotify unavailable ({exc}); hotplug limited to already-open devices")
+
         while True:
-            timeout = max(0.0, min(scan_interval, next_scan - time.monotonic()))
+            # No periodic device scanning here: wake promptly only when a
+            # child needs reaping, otherwise sleep until evdev/inotify events.
+            timeout = 0.2 if children else 5.0
             events = selector.select(timeout)
-            now = time.monotonic()
-            if now >= next_scan:
-                scan_devices()
-                next_scan = now + scan_interval
+            iter_start = time.monotonic()
             for key, _mask in events:
-                fd = key.data
+                kind, fd = key.data
+                if kind == "inotify":
+                    pending_bytes = b""
+                    while True:
+                        try:
+                            chunk = os.read(fd, 65536)
+                        except BlockingIOError:
+                            break
+                        except InterruptedError:
+                            continue
+                        except OSError:
+                            break
+                        if not chunk:
+                            break
+                        pending_bytes += chunk
+                    new_names, overflowed = parse_event_node_names(pending_bytes)
+                    for name in new_names:
+                        try_open_candidate(f"/dev/input/{name}")
+                    if overflowed:
+                        scan_all_once()
+                    continue
+
                 disconnected = False
                 while True:
                     try:
@@ -498,6 +619,9 @@ def run_daemon(user_name, ember_bin):
                 if disconnected:
                     drop_fd(fd)
             children[:] = [p for p in children if p.poll() is None]
+            iter_ms = (time.monotonic() - iter_start) * 1000.0
+            if iter_ms > 50.0:
+                log(f"WARNING: input loop iteration took {iter_ms:.1f}ms")
     finally:
         log("shutting down; cancelling active recording (if any) and releasing grabs")
         if daemon.chord_active:
@@ -505,11 +629,15 @@ def run_daemon(user_name, ember_bin):
                 run_action("cancel", True)
             except Exception as exc:
                 log(f"cancel on shutdown failed: {exc}")
-        # Teardown must never fire fresh stop actions from state cleanup.
         daemon.run_action = lambda *_args: None
         daemon.chord_active = False
         for fd in list(open_names.keys()):
             drop_fd(fd)
+        if inotify_fd is not None:
+            try:
+                os.close(inotify_fd)
+            except OSError:
+                pass
         try:
             fcntl.ioctl(uinput_fd, UI_DEV_DESTROY)
         except OSError:
@@ -649,14 +777,44 @@ def self_test():
     d.remove_device_fd(3001)
     assert actions == [] and key_events(emitted) == []
 
-    # 9. Real action runner construction + spawning (incl. root's privilege drop).
+    # 9. Inotify parser filters only /dev/input/event<N> names and flags overflow.
+    def ino(mask, name):
+        raw = name.encode() + b"\0"
+        pad = (4 - (len(raw) % 4)) % 4
+        body = raw + b"\0" * pad
+        return struct.pack("iIII", 1, mask, 0, len(body)) + body
+    blob = ino(IN_CREATE, "event7") + ino(IN_CREATE, "mouse0") + ino(IN_MOVED_TO, "event12") + ino(IN_CREATE, "by-id") + ino(IN_CREATE, "eventx")
+    names, ovf = parse_event_node_names(blob)
+    assert names == ["event12", "event7"] and ovf is False, f"inotify parse wrong: {names} {ovf}"
+    names, ovf = parse_event_node_names(ino(IN_Q_OVERFLOW, ""))
+    assert names == [] and ovf is True
+
+    # 10. SYN_DROPPED resyncs from kernel state and never forwards SYN_DROPPED.
+    d, actions, emitted = harness()
+    d.add_device_fd(fd, "mouse-a")
+    d.feed_bytes(fd, frame(SIDE_PRESS) + frame(EXTRA_PRESS))  # chord active
+    assert actions == [("start", False)]
+    # Simulate overflow while kernel says BTN_SIDE is still held and EXTRA released:
+    d._read_held_side_buttons = lambda _fd: {BTN_SIDE}
+    emitted.clear()
+    d.feed_bytes(fd, frame((EV_SYN, SYN_DROPPED, 0)) + frame((EV_REL, 0x00, 3)))
+    assert actions == [("start", False), ("stop", False)], f"SYN_DROPPED did not sync release: {actions}"
+    assert all(t != EV_SYN or c != SYN_DROPPED for (t, c, _v) in parse_events(bytes(emitted))), "SYN_DROPPED forwarded"
+    assert (EV_REL, 0x00, 3) in parse_events(bytes(emitted)), "motion after SYN_DROPPED lost"
+    # Extra's release after resync must stay silent (no stray click), SIDE single press sync must not duplicate.
+    d._read_held_side_buttons = lambda _fd: {BTN_SIDE}
+    emitted.clear()
+    d.feed_bytes(fd, frame((EV_SYN, SYN_DROPPED, 0)))
+    assert key_events(emitted) == [] and actions == [("start", False), ("stop", False)]
+
+    # 11. Real action runner construction + spawning (incl. root's privilege drop).
     import sys as _sys
     runner_children = []
     runner = make_action_runner(pwd.getpwuid(os.geteuid()).pw_name, _sys.executable, runner_children)
     res = runner("--version", True)
     assert res is not None and res.returncode == 0, f"blocking runner failed: {res}"
 
-    print("self-test passed: individual taps, chord PTT (no click leak, first-release stop, silent release), cross-device, disconnect, runner")
+    print("self-test passed: individual taps, chord PTT, inotify parse, SYN_DROPPED resync, cross-device, disconnect, runner")
     return 0
 
 
