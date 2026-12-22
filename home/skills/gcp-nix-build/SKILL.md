@@ -35,11 +35,13 @@ nix-cloud-build --machine-type default <flake-ref>#<attr>
 
 # Submit asynchronously without holding the terminal open
 nix-cloud-build --async <flake-ref>#<attr>
+
+# Other supported flags: --timeout DUR, --extra-args STR, --config PATH
 ```
 
 ## Pulling Results Locally
 
-All SOPS-enabled NixOS hosts (`nixos-desktop`, `nixos-laptop`, `nixos-steamdeck`, `nixos-server`) already configure `nix-daemon` with the private GCS substituter (`priority=41`), `gcp-nix-cache-1` public key, and SOPS-rendered read-only HMAC credentials (`/run/secrets/rendered/gcs-nix-cache-aws-credentials`).
+All SOPS-enabled NixOS hosts (`nixos-desktop`, `nixos-laptop`, `nixos-steamdeck`, `nixos-server`, `nixos-server-ephemeral`) already configure `nix-daemon` with the private GCS substituter (`priority=41`), `gcp-nix-cache-1` public key, and SOPS-rendered read-only HMAC credentials (`/run/secrets/rendered/gcs-nix-cache-aws-credentials`).
 
 After `nix-cloud-build` finishes, simply run `nix build <target>` (or `nixos-rebuild`) locally: Nix substitutes the signed binary closure from GCS automatically without recompiling.
 
