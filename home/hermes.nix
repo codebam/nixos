@@ -1231,9 +1231,11 @@ in
           }
         ];
       };
-      # Skip interactive command-approval prompts on both hosts (matches
-      # desktop's live setting instead of Hermes's default "smart" guardian).
-      approvals.mode = "off";
+      # Smart guardian is the shipped default: it resolves command-approval
+      # prompts without blocking interactive work, and cross-machine group
+      # chats refuse member gateways whose approvals.mode is "off" because
+      # a remote turn must never run without an approval path.
+      approvals.mode = "smart";
       # Allowlist above is the whole access policy: drop unknown DMs silently.
       unauthorized_dm_behavior = "ignore";
       # Primary profile stays unconfined (`local`); sandboxed work uses the
@@ -1317,7 +1319,28 @@ in
       # the systemd unit is the sole owner (see the unit block below), and a
       # 600s idle-exit + ensure-respawn is what produced the detached owner
       # that fought the unit and died inside worker cgroups.
-      gateway.unmanaged_idle_exit_seconds = 0;
+      # Cross-machine group chats need the member gateway to expose its API
+      # server (room links dispatch peer turns over it, with approvals
+      # relayed back). Desktop declares the platform explicitly so the
+      # gateway starts the adapter from config, not merely because a key
+      # happens to be present in .env; the loopback bind keeps it local-only
+      # and the sops-backed API_SERVER_KEY in hermes-env supplies auth.
+      # The merge keeps non-desktop hosts free of an empty platforms table
+      # (the custom deepConfigType merge has no mkIf handling).
+      gateway = {
+        unmanaged_idle_exit_seconds = 0;
+      }
+      // lib.optionalAttrs isDesktop {
+        platforms = {
+          api_server = {
+            enabled = true;
+            extra = {
+              host = "127.0.0.1";
+              port = 8642;
+            };
+          };
+        };
+      };
       # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
       # tab /kanban): the gateway webapp only surfaces enabled dashboard
       # plugins. Enabled additively by the hermesPluginsEnable activation
@@ -1384,6 +1407,7 @@ in
   # - No ExecStartPre: `verify_systemd` rejects units with ExecStartPre.
   # - MemoryMax/TasksMax bound the gateway cgroup; TimeoutStopSec=90s gives
   #   in-flight turns room to drain cleanly.
+
   xdg.configFile."systemd/user/hermes-gateway.service.d/90-nix.conf" = lib.mkIf hasHermes {
     text = ''
       [Unit]
@@ -1593,7 +1617,7 @@ in
           memory_enabled = false;
           user_profile_enabled = false;
         };
-        approvals.mode = "off";
+        approvals.mode = "smart";
         credential_pool_strategies.openrouter = "fill_first";
         providers = {
           openrouter = {
