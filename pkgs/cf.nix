@@ -21,17 +21,13 @@ let
       const fs = require("node:fs");
       const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
       delete manifest.devDependencies;
-      // miniflare 5.20261127.1-beta pins ws@8.21.0 (GHSA-37g9-w4hg-h9qr /
-      // CVE-2026-140009, fixed in >=8.23.0). Drop once cf bumps miniflare to
-      // >=5.20261201.0-beta.
-      manifest.overrides = { ...manifest.overrides, ws: ">=8.23.0" };
       fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n");
     '
   '';
 in
 buildNpmPackage (finalAttrs: {
   pname = "cf";
-  version = "1.0.0-rc.7";
+  version = "1.3.0";
 
   # cf is pre-1.0 and publishes often. When bumping: regenerate
   # pkgs/cf/package-lock.json from the new tarball (drop devDependencies as
@@ -40,7 +36,7 @@ buildNpmPackage (finalAttrs: {
   # hash-mismatch message for the npm-deps one).
   src = fetchzip {
     url = "https://registry.npmjs.org/cf/-/cf-${finalAttrs.version}.tgz";
-    hash = "sha256-OdgBDGEVjpgNZsIQmspaUO+zGTtqPS1cG3vZxlj4JfA=";
+    hash = "sha256-/fNNkgpBpDF2zQtAxoqxAKFAkinB24Arn80mZtaXuHo=";
   };
 
   # buildNpmPackage forwards postPatch to fetchNpmDeps but not nativeBuildInputs,
@@ -51,7 +47,7 @@ buildNpmPackage (finalAttrs: {
     inherit (finalAttrs) src;
     nativeBuildInputs = [ nodejs ];
     postPatch = patchManifest;
-    hash = "sha256-/s15VFMmzjfgy6sCOZiF4/KT0juKiLrmGkbmdl0WXZw=";
+    hash = "sha256-p5OlWOlU3fx/s6QYoIW4yfWpKZkFm2y9rO4CL6YtGyw=";
   };
 
   postPatch = patchManifest;
