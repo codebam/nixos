@@ -2085,6 +2085,11 @@ in
           mcp_servers = {
             ${xerj.name} = {
               command = "${xerj.launcher}";
+              # Memory is handled by the hermes-memory-xerj provider plugin.
+              tools.exclude = [
+                "xerj_memory_store"
+                "xerj_memory_recall"
+              ];
             };
           };
           # Fixer-primary fallback chain: DeepSeek-family first (NanoGPT, then
