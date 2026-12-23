@@ -98,8 +98,7 @@ the Android Linux Terminal VM (aarch64 Debian).
 │   ├── makano-home.nix          # Desktop-only makano HM profile
 │   └── configuration/           # auto-upgrade (daily switch: preStart nix flake update + pkgs/flake.lock resync;
 │                                  postStart reboot-required marker + commit/push both lockfiles), boot (CachyOS rc,
-│                                  cleanupRoot, TPM2), cloudflared (llm.codebam.ca), default, ember-dictate (+mouse.py
-│                                  PTT), environment, flaresolverr, hardware (amdgpu overdrive), networking (tailnet
+│                                  cleanupRoot, TPM2), cloudflared (llm.codebam.ca), default, environment, flaresolverr, hardware (amdgpu overdrive), networking (tailnet
 │                                  firewall, vpn-bypass), nix, nix-serve, plasma (startplasma-tty), preservation,
 │                                  programs, searx (127.0.0.1:8081), services (media/nginx/llama-cpp/audio/OpenRGB/
 │                                  mprisence), sops, system, systemd (tailscale-serve-*, applyGpuSettings),

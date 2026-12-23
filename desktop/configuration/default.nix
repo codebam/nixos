@@ -4,7 +4,6 @@
     ./sops.nix
     ./boot.nix
     ./cloudflared.nix
-    ./ember-dictate.nix
     ./environment.nix
     ./flaresolverr.nix
     ./hardware.nix
