@@ -337,16 +337,20 @@ let
   # that are no longer wanted. Removed via home.activation because older store
   # copies kept read-only (0555) permissions that block in-app deletion.
   legacySkillsToDelete = [
+    "autonomous-ai-agents/hermes-terminal-backend-plugins"
     "autonomous-ai-agents/merge-reconciler"
     "autonomous-ai-agents/opencode"
+    "autonomous-ai-agents/opencode-to-hermes-import"
     "autonomous-ai-agents/subagent-driven-plan-execution"
     "creative/ascii-art"
+    "creative/blender-rendering"
     "creative/comfyui"
     "creative/design-md"
     "creative/excalidraw"
     "creative/pretext"
     "creative/sketch"
     "creative/touchdesigner-mcp"
+    "github/codebase-inspection"
     "github/github-auth"
     "github/github-code-review"
     "github/github-issue-to-pr"
@@ -372,13 +376,20 @@ let
     "research/blogwatcher"
     "research/llm-wiki"
     "research/research-paper-writing"
+    "security/bug-bounty-program-selection"
     "smart-home/openhue"
+    "software-development/amdgpu-hang-capture"
+    "software-development/android-linux-terminal-vm"
+    "software-development/bluetooth-ble-recon"
+    "software-development/expo-standalone-apk"
+    "software-development/godot-mcp-project"
     "software-development/hermes-agent-skill-authoring"
     "software-development/inspecting-hermes-desktop-dom"
     "software-development/node-inspect-debugger"
     "software-development/plan"
     "software-development/python-debugpy"
     "software-development/terminal-skills-daily"
+    "web/blocked-page-recovery"
   ];
 
   # ── Backing up what the agent wrote ──────────────────────────────────────
@@ -925,27 +936,9 @@ in
   # so keep at most two top-level entries whose first component is `services`.
   services.hermes = {
     settings = lib.mkIf hasHermes {
-      mcp_servers = {
-        ${emailMcp.name} = {
-          command = emailMcp.runner;
-          args = [
-            emailMcp.bridge
-            "--url"
-            emailMcp.url
-          ];
-        };
-        ${calendarMcp.name} = {
-          command = "${calendarMcp.launcher}";
-        };
-        ${xerj.name} = {
-          command = "${xerj.launcher}";
-        };
-      }
-      // lib.optionalAttrs isDesktop {
-        ${obsidianMcp.name} = {
-          command = builtins.head obsidianMcp.argv;
-          args = builtins.tail obsidianMcp.argv;
-        };
+      # email-mcp, google-calendar, and obsidian live in the `assistant` profile;
+      # xerj lives in `fixer` only. Keep default lean with viewport on desktop.
+      mcp_servers = lib.optionalAttrs isDesktop {
         ${viewportMcp.name} = {
           command = builtins.head viewportMcp.argv;
           args = builtins.tail viewportMcp.argv;
@@ -1741,6 +1734,43 @@ in
       notesDir = "${config.home.homeDirectory}/Documents/notes";
     in
     {
+      # Personal assistant profile: owns email, calendar, and obsidian MCPs so
+      # the default profile does not carry those 64+ deferred tool schemas.
+      assistant = {
+        enable = true;
+        provider = "nous";
+        model = "meta/muse-ember-1.1";
+        sandbox = false;
+        plugins = [
+          kanbanAssigneeGuardPlugin
+        ];
+        config = specialistBaseConfig // {
+          mcp_servers = {
+            ${emailMcp.name} = {
+              command = emailMcp.runner;
+              args = [
+                emailMcp.bridge
+                "--url"
+                emailMcp.url
+              ];
+            };
+            ${calendarMcp.name} = {
+              command = "${calendarMcp.launcher}";
+            };
+          }
+          // lib.optionalAttrs isDesktop {
+            ${obsidianMcp.name} = {
+              command = builtins.head obsidianMcp.argv;
+              args = builtins.tail obsidianMcp.argv;
+            };
+          };
+        };
+        soul = ''
+          You are `assistant`, the personal assistant specialist for email,
+          calendar, and Obsidian vault management.
+        '';
+      };
+
       archiver = {
         enable = true;
         provider = "openrouter";
@@ -1937,6 +1967,11 @@ in
         ];
         envFile = osConfig.sops.templates."hermes-profile-fixer-env".path;
         config = specialistBaseConfig // {
+          mcp_servers = {
+            ${xerj.name} = {
+              command = "${xerj.launcher}";
+            };
+          };
           # Fixer-primary fallback chain: DeepSeek-family first (NanoGPT, then
           # direct), Ember on OpenRouter last. Never local -- see base above.
           fallback_providers = [
@@ -2149,6 +2184,7 @@ in
                 | if any_c(. == "bubblewrap") then . else . + ["bubblewrap"] end
                 | if any_c(. == "advanced-delegation") then . else . + ["advanced-delegation"] end
                 | map(select(. != "muse-ember-fix"))
+                | map(select(. != "hermes-genui"))
                 | if any_c(. == "kanban-assignee-guard") then . else . + ["kanban-assignee-guard"] end
                 | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
@@ -2156,8 +2192,13 @@ in
               | del(.plugins.entries.ember-stt.settings.key_file)
               | del(.memory.provider)
               | del(.mcp_servers.memory)
+              | del(.mcp_servers."email-mcp")
+              | del(.mcp_servers."google-calendar")
+              | del(.mcp_servers.obsidian)
+              | del(.mcp_servers.xerj)
             ' "$cfg"
           fi
+          rm -rf "$HOME/.hermes/plugins/hermes-genui"
         ''
       );
 
