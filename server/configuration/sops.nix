@@ -155,6 +155,18 @@ in
       # in home/hermes.nix (`services.hermes.profiles.<name>`). Symlinked at
       # ~/.hermes/profiles/<name>/.env and loaded via systemd EnvironmentFile so
       # secrets never enter /nix/store.
+      "hermes-profile-assistant-env" = {
+        content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
       "hermes-profile-archiver-env" = {
         content = ''
           DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}

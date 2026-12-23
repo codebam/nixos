@@ -325,6 +325,18 @@ in
       # secrets never enter /nix/store. Optional profile-specific keys are
       # documented as comments until added to secrets/secrets.yaml so activation
       # succeeds immediately with the existing opencode-go / tavily keys.
+      "hermes-profile-assistant-env" = {
+        content = ''
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
+          OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
       "hermes-profile-archiver-env" = {
         content = ''
           DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}

@@ -1737,6 +1737,7 @@ in
         provider = "nous";
         model = "meta/muse-ember-1.1";
         sandbox = false;
+        envFile = osConfig.sops.templates."hermes-profile-assistant-env".path;
         plugins = [
           kanbanAssigneeGuardPlugin
         ];
