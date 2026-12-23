@@ -983,9 +983,36 @@ in
           extra_body = {
             reasoning_effort = "high";
           };
+          # Every model id served on this coding-plan endpoint (from its live
+          # /models catalog), so the model picker offers all of them even before
+          # live discovery finishes rather than only k3.2-flash.
           models = {
             "k3.2-flash" = {
               context_length = 1048576;
+              supports_vision = true;
+            };
+            "k3.1-pro" = {
+              context_length = 1048576;
+              supports_vision = true;
+            };
+            "k3.1-pro-highspeed" = {
+              context_length = 1048576;
+              supports_vision = true;
+            };
+            "k3" = {
+              context_length = 1048576;
+              supports_vision = true;
+            };
+            "k3-256k" = {
+              context_length = 262144;
+              supports_vision = true;
+            };
+            "kimi-for-coding" = {
+              context_length = 1048576;
+              supports_vision = true;
+            };
+            "kimi-for-coding-highspeed" = {
+              context_length = 262144;
               supports_vision = true;
             };
           };
@@ -1801,6 +1828,22 @@ in
           kanbanAssigneeGuardPlugin
         ];
         config = specialistBaseConfig // {
+          # Assistant is an interactive profile, not just a worker: give it the
+          # manager's full provider/model catalog and custom endpoints so /model
+          # can switch to every plan the operator has. Keys for these providers
+          # are wired in hermes-profile-assistant-env.
+          custom_providers = config.services.hermes.settings.custom_providers;
+          providers =
+            specialistBaseConfig.providers
+            // {
+              qwen-token-plan = config.services.hermes.settings.providers.qwen-token-plan;
+              llama-cpp = config.services.hermes.settings.providers.llama-cpp;
+              gemini-prepaid = config.services.hermes.settings.providers.gemini-prepaid;
+            }
+            // lib.optionalAttrs (isDesktop || isServer) {
+              gemini-postpaid = config.services.hermes.settings.providers.gemini-postpaid;
+            };
+          plugins.enabled = specialistBaseConfig.plugins.enabled ++ [ "google" ];
           mcp_servers = {
             ${emailMcp.name} = {
               command = emailMcp.runner;
@@ -2265,6 +2308,30 @@ in
           fi
           rm -rf "$HOME/.hermes/plugins/hermes-genui"
         ''
+      );
+
+      # The official `google` model-provider plugin (provides the
+      # `google-ai-ultra` OAuth picker row) lives as a Hermes-managed writable
+      # copy under the default profile's plugins dir. Expose that directory to
+      # the assistant profile via a symlink to the live path (never a read-only
+      # Nix store symlink, which breaks Hermes's provider-plugin copytree
+      # staging). The plugin's account store inherits the root login on its own.
+      hermesAssistantGooglePlugin = lib.mkIf hasHermes (
+        lib.hm.dag.entryAfter
+          [
+            "writeBoundary"
+            "hermesAgentSetup"
+            "hermesProfile-assistant"
+          ]
+          ''
+            src="$HOME/.hermes/plugins/google"
+            dst_dir="$HOME/.hermes/profiles/assistant/plugins"
+            if [ -d "$src" ] && [ -d "$dst_dir" ]; then
+              if [ -L "$dst_dir/google" ] || [ ! -e "$dst_dir/google" ]; then
+                run ${pkgs.coreutils}/bin/ln -sfn "$src" "$dst_dir/google"
+              fi
+            fi
+          ''
       );
 
       hermesSandboxProfile = lib.mkIf hasHermes (

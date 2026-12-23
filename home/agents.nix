@@ -1641,20 +1641,28 @@ in
       );
 
       # Patch Hermes's `gemini-postpaid` provider URL with the sops-managed
-      # Gemini Platform project ID after hermesAgentSetup merges config.yaml.
+      # Gemini Platform project ID after hermesAgentSetup (and the assistant
+      # profile sync, which also declares gemini-postpaid) writes config.yaml.
       hermesGeminiPostpaid = lib.mkIf (isDesktop || isServer) (
-        lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
-          cfg="$HOME/.hermes/config.yaml"
-          vp_project=/run/secrets/gemini-platform-project
-          if [ -f "$cfg" ]; then
-            if [ -r "$vp_project" ]; then
-              vp_base="https://aiplatform.googleapis.com/v1beta1/projects/$(cat "$vp_project")/locations/${geminiPlatformLocation}/endpoints/openapi"
-              VP_BASE="$vp_base" run ${pkgs.yq-go}/bin/yq -i                 '.providers."gemini-postpaid".api = strenv(VP_BASE)' "$cfg"
-            else
-              run ${pkgs.yq-go}/bin/yq -i 'del(.providers."gemini-postpaid")' "$cfg"
-            fi
-          fi
-        ''
+        lib.hm.dag.entryAfter
+          [
+            "writeBoundary"
+            "hermesAgentSetup"
+            "hermesProfile-assistant"
+          ]
+          ''
+            vp_project=/run/secrets/gemini-platform-project
+            for cfg in "$HOME/.hermes/config.yaml" "$HOME/.hermes/profiles/assistant/config.yaml"; do
+              if [ -f "$cfg" ] && run ${pkgs.yq-go}/bin/yq -e '.providers | has("gemini-postpaid")' "$cfg" >/dev/null 2>&1; then
+                if [ -r "$vp_project" ]; then
+                  vp_base="https://aiplatform.googleapis.com/v1beta1/projects/$(cat "$vp_project")/locations/${geminiPlatformLocation}/endpoints/openapi"
+                  VP_BASE="$vp_base" run ${pkgs.yq-go}/bin/yq -i '.providers."gemini-postpaid".api = strenv(VP_BASE)' "$cfg"
+                else
+                  run ${pkgs.yq-go}/bin/yq -i 'del(.providers."gemini-postpaid")' "$cfg"
+                fi
+              fi
+            done
+          ''
       );
     };
 
