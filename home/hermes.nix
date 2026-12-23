@@ -2049,6 +2049,12 @@ in
   );
 
   home = {
+    # Declarative custom Hermes skills (repo-tracked alongside other home/skills/).
+    file = lib.mkIf hasHermes {
+      ".hermes/skills/devops/agy-single-dispatch/SKILL.md".source =
+        ./skills/agy-single-dispatch/SKILL.md;
+    };
+
     sessionVariables = lib.mkIf hasHermes {
       HERMES_HOME = hermesHome;
       SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
