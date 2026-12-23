@@ -992,10 +992,9 @@ in
         }
       ];
       model = {
-        provider = "custom:kimi-coding-plan";
-        default = "k3.2-flash";
-        context_length = 1048576;
-        supports_vision = true;
+        base_url = "";
+        default = "google/gemini-helium";
+        provider = "nous";
       };
       fallback_providers = [
         {
@@ -1102,13 +1101,6 @@ in
         background_review = {
           provider = "openrouter";
           model = "meta/muse-ember-1.1";
-        };
-        vision = {
-          provider = "main";
-          model = "k3.2-flash";
-          extra_body = {
-            reasoning_effort = "high";
-          };
         };
       };
       platform_toolsets = {
