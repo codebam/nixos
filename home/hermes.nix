@@ -936,14 +936,10 @@ in
   # so keep at most two top-level entries whose first component is `services`.
   services.hermes = {
     settings = lib.mkIf hasHermes {
-      # email-mcp, google-calendar, and obsidian live in the `assistant` profile;
-      # xerj lives in `fixer` only. Keep default lean with viewport on desktop.
-      mcp_servers = lib.optionalAttrs isDesktop {
-        ${viewportMcp.name} = {
-          command = builtins.head viewportMcp.argv;
-          args = builtins.tail viewportMcp.argv;
-        };
-      };
+      # All MCP servers are scoped to specialist profiles:
+      # email-mcp, google-calendar, obsidian, and viewport -> `assistant`
+      # xerj -> `fixer`
+      mcp_servers = { };
       webapp = {
         enabled = true;
         host = "127.0.0.1";
@@ -1763,6 +1759,10 @@ in
               command = builtins.head obsidianMcp.argv;
               args = builtins.tail obsidianMcp.argv;
             };
+            ${viewportMcp.name} = {
+              command = builtins.head viewportMcp.argv;
+              args = builtins.tail viewportMcp.argv;
+            };
           };
         };
         soul = ''
@@ -2196,6 +2196,7 @@ in
               | del(.mcp_servers."google-calendar")
               | del(.mcp_servers.obsidian)
               | del(.mcp_servers.xerj)
+              | del(.mcp_servers.viewport)
             ' "$cfg"
           fi
           rm -rf "$HOME/.hermes/plugins/hermes-genui"
