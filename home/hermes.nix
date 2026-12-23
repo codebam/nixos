@@ -995,7 +995,7 @@ in
         }
         {
           provider = "llama-cpp";
-          model = "qwen4-35b-a3b-gsq-rco-iq2s";
+          model = "muse-glimmer-1.5-30b";
         }
       ];
       # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
@@ -1167,7 +1167,7 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: Muse Ember 1.1 via Nous (`meta/muse-ember-1.1`); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Qwen.";
+            description = "Fast everyday worker: Muse Ember 1.1 via Nous (`meta/muse-ember-1.1`); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Muse Glimmer 1.5.";
             provider = "nous";
             model = "meta/muse-ember-1.1";
             fallback_providers = [
@@ -1185,13 +1185,13 @@ in
               }
               {
                 provider = "llama-cpp";
-                model = "qwen4-35b-a3b-gsq-rco-iq2s";
+                model = "muse-glimmer-1.5-30b";
               }
             ];
           }
           {
             name = "workhorse";
-            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Qwen.";
+            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Muse Glimmer 1.5.";
             provider = "nous";
             model = "deepseek/deepseek-v4.1-flash-1214";
             fallback_providers = [
@@ -1209,7 +1209,7 @@ in
               }
               {
                 provider = "llama-cpp";
-                model = "qwen4-35b-a3b-gsq-rco-iq2s";
+                model = "muse-glimmer-1.5-30b";
               }
             ];
           }
