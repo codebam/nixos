@@ -340,6 +340,22 @@
         "type": "github"
       }
     },
+    "hermes-memory-xerj": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798062486,
+        "narHash": "sha256-QzzuO7B91CSZKQXn1ZrI5aELR3LvOZ4vA+2QLbmlFbM=",
+        "owner": "codebam",
+        "repo": "hermes-memory-xerj",
+        "rev": "bd82849d8016abee338efeeb45d4a9ec0f7b95f7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "codebam",
+        "repo": "hermes-memory-xerj",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -664,6 +680,7 @@
         "ember-stt": "ember-stt",
         "hermes-agent": "hermes-agent",
         "hermes-ember-stt": "hermes-ember-stt",
+        "hermes-memory-xerj": "hermes-memory-xerj",
         "home-manager": "home-manager",
         "lanzaboote": "lanzaboote",
         "lsfg-vk-flake": "lsfg-vk-flake",

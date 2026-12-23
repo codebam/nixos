@@ -86,6 +86,10 @@
       url = "github:codebam/hermes-ember-stt";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    hermes-memory-xerj = {
+      url = "github:codebam/hermes-memory-xerj";
+      flake = false;
+    };
     viewport = {
       url = "github:codebam/viewport";
       inputs = {

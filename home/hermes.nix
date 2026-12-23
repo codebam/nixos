@@ -158,6 +158,14 @@ let
     in
     if geFloor then parsed else "1.0.8";
   emberSttPlugin = inputs.hermes-ember-stt.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  xerjMemoryPlugin = pkgs.python314Packages.buildPythonPackage {
+    pname = "hermes-memory-xerj";
+    version = "0.1.0";
+    pyproject = true;
+    src = inputs.hermes-memory-xerj;
+    build-system = [ pkgs.python314Packages.setuptools ];
+    doCheck = false;
+  };
   hermesPkgBase = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     version = hermesPinVersion;
   };
@@ -177,6 +185,7 @@ let
         if [ -e "$bin" ]; then
           wrapProgram "$bin" \
             --suffix PYTHONPATH : "${sounddevicePatched}" \
+            --suffix PYTHONPATH : "${xerjMemoryPlugin}/${pkgs.python314.sitePackages}" \
             --suffix LD_LIBRARY_PATH : "${lib.getLib pkgs.portaudio}/lib"
         fi
       done
@@ -1183,6 +1192,7 @@ in
       # learn automatically again. XERJ shared memory remains available via
       # tools for facts worth keeping across harnesses.
       memory = {
+        provider = "xerj";
         memory_enabled = false;
         user_profile_enabled = false;
       };
@@ -2297,7 +2307,6 @@ in
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
               | del(.stt.providers.ember-audio)
               | del(.plugins.entries.ember-stt.settings.key_file)
-              | del(.memory.provider)
               | del(.mcp_servers.memory)
               | del(.mcp_servers."email-mcp")
               | del(.mcp_servers."google-calendar")
