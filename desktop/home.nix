@@ -348,6 +348,7 @@ in
     # nothing else in this closure wants, for a tool used a few times a year.
     # `nix shell nixpkgs#android-studio` when it is actually needed.
     packages = with pkgs; [
+      kimi-code
       # SigmaShake's desktop app and CLI stay packaged
       # Hetzner Cloud CLI wrapper (persistent nixos-server management).
       hcloudWithToken

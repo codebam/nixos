@@ -29,6 +29,9 @@ rec {
   # directly rather than a nixpkgs pin. See pkgs/antigravity-cli.nix.
   antigravity-cli = pkgs.callPackage ./antigravity-cli.nix { };
 
+  # Moonshot AI's Kimi Code CLI (`kimi`), packaged from npm.
+  kimi-code = pkgs.callPackage ./kimi-code.nix { };
+
   # Local AI source-code security scanner (github:openhackai/OpenHack):
   # official standalone release binary, desktop-only. See pkgs/openhack.nix.
   openhack = pkgs.callPackage ./openhack.nix { };

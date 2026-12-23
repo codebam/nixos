@@ -12,6 +12,7 @@
   "discord-unwrapped"
   "epic-games-launcher"
   "google-chrome"
+  "kimi-code"
   "libretro-fbneo"
   "libretro-genesis-plus-gx"
   "libretro-snes9x"
