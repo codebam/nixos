@@ -590,6 +590,7 @@ let
       ln -sfn ${lib.escapeShellArg "${bubblewrapPlugin}"} "$pdir/plugins/nix-managed-bubblewrap"
       ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
       ln -sfn ${lib.escapeShellArg "${kanbanAssigneeGuardPlugin}"} "$pdir/plugins/nix-managed-kanban-assignee-guard"
+      ln -sfn ${lib.escapeShellArg "${psychoscriptPlugin}"} "$pdir/plugins/nix-managed-psychoscript"
       ln -sfn ${lib.escapeShellArg "${emberSttPlugin}"} "$pdir/plugins/nix-managed-ember-stt"
 
       if [ -f "$base_env" ]; then
@@ -1859,6 +1860,7 @@ in
         ];
         plugins.enabled = [
           "kanban-assignee-guard"
+          "psychoscript"
         ];
         webapp.enabled = false;
       };
@@ -1879,6 +1881,7 @@ in
         envFile = osConfig.sops.templates."hermes-profile-assistant-env".path;
         plugins = [
           kanbanAssigneeGuardPlugin
+          psychoscriptPlugin
         ];
         config = specialistBaseConfig // {
           # Assistant is an interactive profile, not just a worker: give it the
@@ -1935,6 +1938,7 @@ in
         sandboxWritablePaths = [ notesDir ];
         plugins = [
           kanbanAssigneeGuardPlugin
+          psychoscriptPlugin
         ];
         skills = [
           "web/blocked-page-recovery"
@@ -2006,6 +2010,7 @@ in
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
+          psychoscriptPlugin
         ];
         skills = [
           "software-development/github"
@@ -2056,6 +2061,7 @@ in
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
+          psychoscriptPlugin
         ];
         skills = [
           "software-development/systematic-debugging"
@@ -2107,6 +2113,7 @@ in
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
+          psychoscriptPlugin
         ];
         skills = [
           "software-development/systematic-debugging"
@@ -2209,6 +2216,7 @@ in
         sandboxAllowDisplay = true;
         plugins = [
           kanbanAssigneeGuardPlugin
+          psychoscriptPlugin
         ];
         skills = [
           "autonomous-ai-agents/computer-use"
