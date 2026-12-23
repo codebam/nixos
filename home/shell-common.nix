@@ -138,13 +138,7 @@
         set -g monitor-bell on
         set -g activity-action other
         set -g visual-activity off
-
-        # Three agent panes look identical without titles. pane_title is set by
-        # whatever runs in the pane (printf '\033]2;name\033\\'); fall back to
-        # the command name when nothing set one.
-        set -g pane-border-status top
-        set -g pane-border-format ' #{pane_index} #{?pane_title,#{pane_title},#{pane_current_command}} '
-        bind T command-prompt -p title 'select-pane -T "%%"'
+        set -g pane-border-status off
 
         # Popups: reach another repo, git, or a throwaway shell without
         # disturbing the layout the agents are running in. Store paths rather

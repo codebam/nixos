@@ -338,10 +338,7 @@ in
         set -g monitor-bell on
         set -g activity-action other
         set -g visual-activity off
-
-        set -g pane-border-status top
-        set -g pane-border-format ' #{pane_index} #{?pane_title,#{pane_title},#{pane_current_command}} '
-        bind T command-prompt -p title 'select-pane -T "%%"'
+        set -g pane-border-status off
 
         bind g display-popup -E -w 90% -h 90% "${pkgs.lazygit}/bin/lazygit"
         bind - display-popup -E -w 80% -h 70% "${config.programs.tmux.shell}"
