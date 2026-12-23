@@ -125,23 +125,21 @@ let
 
   # Describes the deployment shape in standing guidance; the hub is
   # authoritative for `/_memory/default` and `/_facts` across the fleet.
-  deploymentGuidance =
+  deploymentGuidanceBase =
     if useTunnel then
       ''
         XERJ is not run locally on this host. The single canonical XERJ hub runs
         on `${hubHost}` at `${hubUrl}` (loopback only); this machine reaches it
         through a local SSH forward at `${url}` (`xerj-tunnel.service`), and the
         `xerj` MCP server (plus the `xerj` CLI on PATH) is shared by every
-        harness on this machine. Memory and facts live on the hub and are shared
-        fleet-wide.
+        harness on this machine.
       ''
     else if isHub then
       ''
         A local `xerj` daemon runs on `${url}` with XERJ Query-1 enabled, and the
         `xerj` MCP server (plus the `xerj` CLI on PATH) is shared by every
         harness on this machine. This host is the canonical XERJ hub: desktop
-        harnesses reach this daemon through a loopback SSH tunnel, so
-        `/_memory/default` and `/_facts` are shared fleet-wide.
+        harnesses reach this daemon through a loopback SSH tunnel.
       ''
     else
       ''
@@ -149,6 +147,14 @@ let
         `xerj` MCP server (plus the `xerj` CLI on PATH) is shared by every
         harness on this machine.
       '';
+
+  deploymentGuidance =
+    if useTunnel then
+      deploymentGuidanceBase + " Memory and facts live on the hub and are shared fleet-wide.\n"
+    else if isHub then
+      deploymentGuidanceBase + " `/_memory/default` and `/_facts` are shared fleet-wide.\n"
+    else
+      deploymentGuidanceBase;
 
   memorySharingGuidance =
     if useTunnel then
@@ -158,6 +164,14 @@ let
     else
       "On this machine XERJ's `default` memory namespace is *the* shared durable memory across every harness, so a fact worth keeping belongs here rather than in a harness-local file.";
 
+  searchSection = ''
+    ### Workspace search and reference coding
+    - Use native Grep / `rg` when an exact literal, regex, path, or exhaustive occurrence list is sufficient.
+    - Use `${name}_xerj_search` (plain string `query` ranks definitions first), `${name}_xerj_def` (symbol definitions), `${name}_xerj_semantic_search` / `${name}_xerj_hybrid_search`, `${name}_xerj_batch_search`, and `${name}_xerj_map` for conceptual/hybrid search, cross-file discovery, or exploring autoindexed corpora.
+    - To index a project folder for search, run `xerj autoindex <folder> --prefix <name>` via shell (keep `--prefix` distinct per project). Check `${name}_xerj_status` if unsure what is indexed.
+    - Never delete an index you did not create in the current session.
+  '';
+
   # Rendered into each harness's standing instructions. opencode names MCP
   # tools `<server>_<tool>`; dsh and Qwen Code name them `mcp__<server>__<tool>`.
   guidance = ''
@@ -165,11 +179,7 @@ let
 
     ${deploymentGuidance}
 
-    ### Workspace search and reference coding
-    - Use native Grep / `rg` when an exact literal, regex, path, or exhaustive occurrence list is sufficient.
-    - Use `${name}_xerj_search` (plain string `query` ranks definitions first), `${name}_xerj_def` (symbol definitions), `${name}_xerj_semantic_search` / `${name}_xerj_hybrid_search`, `${name}_xerj_batch_search`, and `${name}_xerj_map` for conceptual/hybrid search, cross-file discovery, or exploring autoindexed corpora.
-    - To index a project folder for search, run `xerj autoindex <folder> --prefix <name>` via shell (keep `--prefix` distinct per project). Check `${name}_xerj_status` if unsure what is indexed.
-    - Never delete an index you did not create in the current session.
+    ${searchSection}
 
     ### Shared agent memory (`/_memory/default`)
     - `${name}_xerj_memory_recall { namespace: "default", query, hybrid: true }` — recall durable facts, preferences, decisions, and conventions.
@@ -183,26 +193,19 @@ let
     - **Working / agent-facing memory — XERJ `/_memory/{namespace}` and `/_facts/{namespace}`**: `${name}_xerj_memory_store` / `${name}_xerj_memory_recall` for high-frequency episodic learnings and per-agent/per-task notes (shared namespace `default`); `${name}_xerj_facts_ask` for structured facts. Agents read/write it automatically; humans rarely hand-edit it.
     - Rule of thumb: if a human would want to read or edit it, write a Markdown note in the vault; if an agent recalls or overwrites it mechanically, use XERJ memory/facts. Do not duplicate content across layers.
   '';
-in
-{
-  inherit
-    name
-    port
-    url
-    hubHost
-    hubUrl
-    tunnelPort
-    isHub
-    useTunnel
-    dataDirSpec
-    timeoutMs
-    launcher
-    migrateScript
-    guidance
-    ;
+  # Hermes memory is handled by its memory-provider plugin (hermes-memory-xerj),
+  # so Hermes standing guidance advertises XERJ search only and never tells the
+  # agent to call XERJ memory tools directly.
+  guidanceSearchOnly = ''
+    ## XERJ (search)
+
+    ${deploymentGuidanceBase}
+
+    ${searchSection}
+  '';
 
   # The `mcp__<server>__<tool>` rendering (dsh, Qwen Code, pi-mcp-adapter).
-  guidanceMcp =
+  renderMcp =
     builtins.replaceStrings
       [
         "${name}_xerj_search"
@@ -235,6 +238,27 @@ in
         "mcp__${name}__xerj_brain_link"
         "mcp__${name}__xerj_brain_unlink"
         "mcp__${name}__xerj_facts_ask"
-      ]
-      guidance;
+      ];
+
+in
+{
+  inherit
+    name
+    port
+    url
+    hubHost
+    hubUrl
+    tunnelPort
+    isHub
+    useTunnel
+    dataDirSpec
+    timeoutMs
+    launcher
+    migrateScript
+    guidance
+    guidanceSearchOnly
+    ;
+
+  guidanceMcp = renderMcp guidance;
+  guidanceMcpSearchOnly = renderMcp guidanceSearchOnly;
 }

@@ -292,7 +292,7 @@ let
   commitTrailer = import ./commit-trailer.nix;
   followThrough = import ./follow-through.nix;
 
-  xerjGuidance = "\n\n" + xerj.guidanceMcp;
+  xerjGuidance = "\n\n" + xerj.guidanceMcpSearchOnly;
   obsidianGuidance = lib.optionalString isDesktop ("\n\n" + obsidianMcp.guidance);
   viewportGuidance = lib.optionalString isDesktop ("\n\n" + viewportMcp.guidance);
 
