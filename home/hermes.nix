@@ -973,18 +973,29 @@ in
         # /hermes/ -> 127.0.0.1:9119. There is deliberately no public hostname.
         public_url = "https://${osConfig.networking.hostName}.tail7d7a2.ts.net/hermes";
       };
+      custom_providers = [
+        {
+          name = "kimi-coding-plan";
+          base_url = "https://api.kimi.ai/coding/v1";
+          key_env = "KIMI_API_KEY";
+          api_mode = "chat_completions";
+          model = "k3.2-flash";
+          extra_body = {
+            reasoning_effort = "high";
+          };
+          models = {
+            "k3.2-flash" = {
+              context_length = 1048576;
+              supports_vision = true;
+            };
+          };
+        }
+      ];
       model = {
-        base_url = "";
-        # Nous-first policy (2026-12-22): the built-in OAuth `nous` provider
-        # bills the subscription route first for `meta/muse-ember-1.1`
-        # (inference-api.nousresearch.com). All pay-as-you-go options stay
-        # behind it: the fallback chain spans three independent providers plus
-        # local so no single outage/balance/model failure is fatal. Direct
-        # DeepSeek comes first among the fallbacks (cheapest dedicated flat
-        # balance, independent of OpenRouter/NanoGPT outages), then OpenRouter
-        # DeepSeek, NanoGPT DeepSeek, and local Qwen last (last resort, $0).
-        default = "google/gemini-helium";
-        provider = "nous";
+        provider = "custom:kimi-coding-plan";
+        default = "k3.2-flash";
+        context_length = 1048576;
+        supports_vision = true;
       };
       fallback_providers = [
         {
@@ -1091,6 +1102,13 @@ in
         background_review = {
           provider = "openrouter";
           model = "meta/muse-ember-1.1";
+        };
+        vision = {
+          provider = "main";
+          model = "k3.2-flash";
+          extra_body = {
+            reasoning_effort = "high";
+          };
         };
       };
       platform_toolsets = {
