@@ -1111,6 +1111,10 @@ in
       display = {
         # Pin the CLI/TUI skin declaratively so activation preserves it.
         skin = "slate";
+        pet = {
+          enabled = true;
+          slug = "tuxterm";
+        };
       };
       skills = {
         creation_nudge_interval = 5;
