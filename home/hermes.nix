@@ -114,6 +114,16 @@ let
     cp ${./hermes-plugins/kanban-assignee-guard/plugin.yaml} $out/plugin.yaml
     cp ${./hermes-plugins/kanban-assignee-guard/__init__.py} $out/__init__.py
   '';
+  # Local `psychoscript` plugin: confined, resumable JavaScript bytecode VM
+  # for Hermes Agent Code Mode. Source: home/hermes-plugins/psychoscript/.
+  psychoscriptPlugin = pkgs.runCommand "psychoscript" { } ''
+    mkdir -p $out
+    cp ${./hermes-plugins/psychoscript/plugin.yaml} $out/plugin.yaml
+    cp ${./hermes-plugins/psychoscript/__init__.py} $out/__init__.py
+    cp ${./hermes-plugins/psychoscript/vm.py} $out/vm.py
+    cp ${./hermes-plugins/psychoscript/search.py} $out/search.py
+    cp ${./hermes-plugins/psychoscript/README.md} $out/README.md
+  '';
   # Upstream Hermes Agent as a real store path, pinned to the upstream main
   # lock rev in flake.nix (rolled every 4h by hermes-main-build on nixos-server).
   # Every fleet host runs this package; there is no writable
@@ -259,6 +269,7 @@ let
     advancedDelegationPlugin
     kanbanAssigneeGuardPlugin
     emberSttPlugin
+    psychoscriptPlugin
   ];
   # Viewport cron fleet scripts: declarative copies in home/hermes-scripts/,
   # copied into ~/.hermes/scripts by hermesAgentSetup below (rm -f then
@@ -2340,6 +2351,7 @@ in
                 | map(select(. != "muse-ember-fix"))
                 | map(select(. != "hermes-genui"))
                 | if any_c(. == "kanban-assignee-guard") then . else . + ["kanban-assignee-guard"] end
+                | if any_c(. == "psychoscript") then . else . + ["psychoscript"] end
                 | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
               | del(.stt.providers.ember-audio)
