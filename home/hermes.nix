@@ -1094,18 +1094,11 @@ in
         # `skills` toolset is enabled via the platform_toolsets allowlist below
         # (cli/gui/telegram) -- `disabled_toolsets` alone cannot enable it,
         # because a set allowlist excludes every unlisted toolset, skill_manage
-        # included. Built-in MEMORY.md stays OFF (XERJ-only); `skills_hub`
-        # (the remote hub) stays disabled too.
+        # included. `skills_hub` (the remote hub) remains disabled; everything
+        # else (file, browser, vision, image_gen, tts, memory, session_search,
+        # tool_search) is enabled via disabled_toolsets + the allowlist.
         disabled_toolsets = [
-          "file"
-          "browser"
-          "vision"
-          "image_gen"
-          "tts"
-          "memory"
-          "session_search"
           "skills_hub"
-          "tool_search"
         ];
       };
       display = {
@@ -1151,6 +1144,14 @@ in
           "skills"
           "delegation"
           "computer_use"
+          "memory"
+          "file"
+          "browser"
+          "vision"
+          "image_gen"
+          "tts"
+          "session_search"
+          "tool_search"
         ];
         gui = [
           "web"
@@ -1159,6 +1160,14 @@ in
           "skills"
           "delegation"
           "computer_use"
+          "memory"
+          "file"
+          "browser"
+          "vision"
+          "image_gen"
+          "tts"
+          "session_search"
+          "tool_search"
         ];
         telegram = [
           "web"
@@ -1192,13 +1201,13 @@ in
       browser = {
         executable_path = "${botScreenBrowser}/bin/hermes-chromium";
       };
-      # Learning re-enabled (2026-12-13): built-in MEMORY.md/USER.md stores
-      # learn automatically again. XERJ shared memory remains available via
-      # tools for facts worth keeping across harnesses.
+      # Built-in MEMORY.md/USER.md stores are enabled (injection + profile +
+      # memory tool); XERJ shared memory remains available via tools for facts
+      # worth keeping across harnesses.
       memory = {
         provider = "xerj";
-        memory_enabled = false;
-        user_profile_enabled = false;
+        memory_enabled = true;
+        user_profile_enabled = true;
       };
       openrouter.min_coding_score = 0.65;
       # Named per-task model routes via the advanced-delegation plugin.
