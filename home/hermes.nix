@@ -1282,9 +1282,9 @@ in
           # silently leak the task. If llama.cpp is down, fail cleanly.
           {
             name = "local";
-            description = "USER-APPROVAL-ONLY private local worker: Qwen4 35B GSQ-RCO-IQ2S via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
+            description = "USER-APPROVAL-ONLY private local worker: Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 288k) via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
             provider = "llama-cpp";
-            model = "qwen4-35b-a3b-gsq-rco-iq2s";
+            model = "muse-glimmer-1.5-30b";
           }
         ];
       };
