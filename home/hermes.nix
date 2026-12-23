@@ -1048,6 +1048,10 @@ in
           "tool_search"
         ];
       };
+      display = {
+        # Pin the CLI/TUI skin declaratively so activation preserves it.
+        skin = "slate";
+      };
       skills = {
         creation_nudge_interval = 5;
       };
