@@ -1161,6 +1161,73 @@ let
   # agent-memory.
   xerjMcp = import ./xerj.nix { inherit lib pkgs osConfig; };
 
+  # Desktop-only XERJ autoindex watchers for the 17 main working repositories.
+  # Each prefix was seeded once against the canonical hub before these units
+  # existed; a watcher only refreshes its existing prefix and owns the shared
+  # per-prefix state dir under ~/.local/share/xerj/autoindex/<prefix>. The CLI
+  # ignores XERJ_URL, so `--url` is passed explicitly, and `--watch` keeps the
+  # index current over the xerj-tunnel forward. ConditionPathExists makes a
+  # missing checkout a clean no-op instead of a crash-loop. Upstream clones
+  # (nixpkgs, llama.cpp, obs-studio, ...) are deliberately absent.
+  xerjAutoindexRepos = {
+    nixos = "/persistent/etc/nixos";
+    viewport = "${config.home.homeDirectory}/Documents/git/Viewport";
+    viewport-vulkan = "${config.home.homeDirectory}/Documents/git/viewport-vulkan";
+    sops-pass = "${config.home.homeDirectory}/Documents/git/sops-pass";
+    sops-pass-mobile = "${config.home.homeDirectory}/Documents/git/sops-pass-mobile";
+    ember-stt = "${config.home.homeDirectory}/Documents/git/ember-stt";
+    hermes-ember-stt = "${config.home.homeDirectory}/Documents/git/hermes-ember-stt";
+    hermes-skills = "${config.home.homeDirectory}/Documents/git/hermes-skills";
+    mailflare = "${config.home.homeDirectory}/Documents/git/mailflare";
+    agentic-inbox = "${config.home.homeDirectory}/Documents/git/agentic-inbox";
+    agentic-inbox-mobile = "${config.home.homeDirectory}/Documents/git/agentic-inbox-codebam-mobile";
+    matrix-workers = "${config.home.homeDirectory}/Documents/git/matrix-workers";
+    cf-workers-telegram-bot = "${config.home.homeDirectory}/Documents/git/cf-workers-telegram-bot";
+    seanbehan-ca = "${config.home.homeDirectory}/Documents/git/seanbehan.ca";
+    sigma-bugbounty-mono = "${config.home.homeDirectory}/Documents/sigma-bugbounty-mono";
+    codedash = "${config.home.homeDirectory}/Documents/git/codedash";
+    nyx = "${config.home.homeDirectory}/Documents/git/nyx";
+  };
+
+  xerjAutoindexUnits = lib.mapAttrs' (
+    prefix: repoPath:
+    lib.nameValuePair "xerj-autoindex-${prefix}" {
+      Unit = {
+        Description = "XERJ autoindex watcher for ${prefix}";
+        After = [ "xerj-tunnel.service" ];
+        Wants = [ "xerj-tunnel.service" ];
+        ConditionPathExists = [ repoPath ];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        Type = "simple";
+        ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.home.homeDirectory}/.local/share/xerj/autoindex/${prefix}";
+        ExecStart = lib.concatStringsSep " " [
+          (lib.getExe pkgs.xerj)
+          "autoindex"
+          repoPath
+          "--url"
+          xerjMcp.url
+          "--prefix"
+          prefix
+          "--plan"
+          "code-and-docs"
+          "--watch"
+          "--no-graph"
+          "--yes"
+          "--disable-feedback"
+          "--state-dir"
+          "${config.home.homeDirectory}/.local/share/xerj/autoindex/${prefix}"
+        ];
+        Restart = "always";
+        RestartSec = 5;
+        StandardOutput = "journal";
+        StandardError = "journal";
+      };
+      Install.WantedBy = [ "default.target" ];
+    }
+  ) xerjAutoindexRepos;
+
   # Obsidian vault MCP (home/obsidian-mcp.nix): filesystem-native server over
   # ~/Documents/notes (vault id `notes`), mounted only where the vault exists
   # (nixos-desktop via Antigravity CLI `agyMcpConfig`; the default Hermes
@@ -1742,7 +1809,8 @@ in
       };
       Install.WantedBy = [ "default.target" ];
     };
-  };
+  }
+  // lib.optionalAttrs isDesktop xerjAutoindexUnits;
 }
 // lib.optionalAttrs (isDesktop || isServer) {
   services.hermes.settings.providers = hermesProviders;
