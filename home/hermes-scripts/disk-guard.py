@@ -2,9 +2,9 @@
 """Disk guard (every 10m): keep root from refilling to 100%.
 
 Silent (empty stdout) while usage <= 92%. Above 92%:
-  1. reclaim disposable build state (per-worktree targets, then shared
-     target/debug incremental + deps rlibs older than 1d, then nix GC
-     older than 3d),
+  1. reclaim disposable build state (per-worktree targets for idle tasks,
+     then shared target/debug incremental + deps rlibs older than 1d, then
+     nix GC older than 3d),
   2. stop only if still >95% after reclaim (pause kanban dispatch via
      drop-in is left to a human - this script never bounces gateways),
   3. print one Telegram line (cron deliver=telegram) with before/after.
@@ -35,12 +35,39 @@ def size_g(p):
     except Exception:
         return "?"
 
+def live_worktrees():
+    """Worktree ids with a live cargo/rustc/clippy process cwd inside them, or None."""
+    try:
+        out = run(["ps", "-eo", "pid=,comm="], timeout=30).stdout or ""
+    except Exception:
+        return None
+    live = set()
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or not any(c in parts[1] for c in ("rustc", "cargo", "clippy")):
+            continue
+        try:
+            cwd = os.path.realpath(f"/proc/{parts[0]}/cwd")
+        except Exception:
+            continue
+        if "/.worktrees/" in cwd:
+            live.add(cwd.split("/.worktrees/", 1)[1].split("/")[0])
+    return live
+
+
 def reclaim():
     freed = []
-    # 1. per-worktree targets (shared CARGO_TARGET_DIR makes these redundant)
+    # 1. per-worktree targets (each checkout builds its own target/; every
+    # worktree target is rebuildable, but skip one with a live cargo/rustc
+    # build so this reclaim never deletes an in-flight build's directory).
+    live = live_worktrees()
     wt = os.path.join(REPO, ".worktrees")
-    if os.path.isdir(wt):
+    if live is None:
+        freed.append("worktree-targets-skipped(ps-failed)")
+    elif os.path.isdir(wt):
         for name in os.listdir(wt):
+            if name in live:
+                continue
             t = os.path.join(wt, name, "target")
             if os.path.isdir(t):
                 shutil.rmtree(t, ignore_errors=True)

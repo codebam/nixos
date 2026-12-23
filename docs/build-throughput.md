@@ -1,64 +1,86 @@
-# Shared cargo target dir: measured throughput ceiling
+# Worker cargo builds: per-worktree target dirs
 
-**Decision (user, 2026-12-14):** one shared `CARGO_TARGET_DIR` for every worker on
-every host. Per-worktree target dirs are **not** an option — they refilled the
-server disk to 98 % on 2026-12-13.
+**Decision (revised 2026-12-23):** every checkout — the main checkout and
+every `.worktrees/t_*` — builds into its own `target/`, cargo's default.
+`CARGO_TARGET_DIR` is not set in the Hermes gateway environment. The
+2026-12-14 shared-target policy serialised writes but not correctness: cargo
+hashes a workspace member's path relative to the workspace root, so every
+checkout produced the same artifact name, and mtime freshness then reused one
+tree's rlib in another.
 
-The price is that cargo serialises concurrent builds on one file lock in
-`$CARGO_TARGET_DIR/.cargo-lock`. This page records what that costs so the batch
-planner can size waves from wall-clock instead of vCPU count.
+That backstop failed on 2026-12-23. `.worktrees/t_47fba980` built an
+uncommitted `viewport-ipc` `Request::SessionLockQuery` variant into the shared
+`libviewport_ipc-9f3fc345aae9d1e1`; the merge-train gate in the main checkout
+then linked it against a clean `apply.rs` and failed with `E0004
+non-exhaustive patterns: viewport_ipc::Request::SessionLockQuery not covered`
+at `apply.rs:339`. A clean `.worktrees/t_d4f7618c` reproduced the same failure
+because its build judged the artifact fresh from the other tree. The merge
+train re-gates from its own sources, so it cannot be the backstop while it
+shares the artifact cache it is supposed to validate.
 
-## Measurements
+## Cross-worktree reuse: sccache with per-checkout base dirs
 
-Dated measurement (2026-12-14 ~05:40 EST, `nixos-desktop`, the merge host,
-repo `~/Documents/git/Viewport`, `CARGO_TARGET_DIR=~/Documents/git/Viewport/target`,
-via the repo dev shell `nix develop --command cargo …`):
+The gateway sets `RUSTC_WRAPPER` to `viewport-sccache-rustc`, which derives
+the current git top level and exports
+`SCCACHE_BASEDIRS="$root:${CARGO_HOME:-$HOME/.cargo}:$HOME"` before running
+`sccache`. Cargo compiles with its cwd at the workspace root, so stripping that
+root makes the same crate hash identically in the main checkout and in every
+worktree. sccache reads `SCCACHE_BASEDIRS` from the client environment per
+request, so a static value in the unit cannot cover each
+`.worktrees/t_<id>` root.
+
+Measured 2026-12-23 with sccache 0.21.0 on a scratch crate built in two
+checkouts (`cargo build`, `--emit=link`):
+
+| wrapper | second checkout |
+| --- | --- |
+| `RUSTC_WRAPPER=sccache` | cache miss (2 misses total) |
+| `viewport-sccache-rustc` + `CARGO_INCREMENTAL=0` | cache hit (1 hit / 1 miss) |
+
+`CARGO_INCREMENTAL=0` matters twice: sccache classifies incremental rustc calls
+as non-cacheable, and incremental directories were the bulk of the old shared
+target (`target/debug/incremental` was 89 GiB of 162 GiB). One-shot worker
+gates do not benefit from incremental caches; the merge train's own unit keeps
+incremental builds in the main `target/`.
+
+## Disk and concurrency guardrails
+
+- Stale worktree targets are reclaimed by `hermes-sweep-targets` (daily, only
+  when the task is not running and the target is idle for >2 days).
+- `disk-guard.py` reclaims per-worktree targets above 92% and skips any
+  worktree with a live cargo/rustc/clippy process, so reclaim never deletes an
+  in-flight build's directory.
+- The merge train (`home/merge-train.nix`) builds in the main checkout into
+  the main `target/`; workers no longer touch that directory.
+- Builds across worktrees no longer serialise on one `.cargo-lock`. The
+  concurrency ceiling is memory/provider, sized in `home/hermes.nix`
+  (`kanbanMaxInProgress` / `kanbanMaxInProgressPerProfile`); `CARGO_BUILD_JOBS`
+  still controls how wide one build fans out per host.
+
+## Historical measurement: shared target serialisation (2026-12-14)
+
+Retained because the lock contention is real when a single target dir is
+shared. Dated measurement ~05:40 EST on `nixos-desktop`, main checkout, via
+the repo dev shell:
 
 | Case | Result |
-|---|---|
+| --- | --- |
 | Warm `cargo check -p viewport`, nothing else building | **379 s** (~6.3 min) |
 | Second `cargo check -p viewport` started while the first holds the lock | prints `Blocking waiting for file lock on build directory`, runs after it |
 
-The lock is not a warning: the second invoker makes **no progress at all** until
-the first finishes. `sccache` sits in front of rustc and makes repeat compiles
-of unchanged crates cheap, but it does not parallelise two cargo invocations
-against the same target dir.
-
-## What this means for batching
-
-- Sizing a wave by core count is wrong. **A wave's floor is roughly one full
-  build** (~6 min warm here, longer cold or after a dependency bump), because
-  the extra workers queue behind the same lock.
-- Useful parallelism comes from work that does *not* build: analysis, docs,
-  reading, review, `nix eval`. Code cards that each need `cargo check` should be
-  batched in number-of-builds, not number-of-workers.
-- `CARGO_BUILD_JOBS` controls how wide **one** build fans out; it does not let
-  two builds run at once. Current per-host values from `home/hermes.nix:51-57`
-  (`CARGO_BUILD_JOBS = cargoBuildJobs` at `home/hermes.nix:697,1475`):
-  `nixos-desktop` (`2`), `nixos-server` persistent (`8`),
-  `nixos-server-ephemeral` compute host (`12`). The 2026-12-14 run above was on
-  `nixos-desktop`, so it measured the `2` setting; `12` is the ephemeral compute
-  host only. `CARGO_TARGET_DIR` is declared for Hermes on desktop + both server
-  hosts as `${HOME}/Documents/git/Viewport/target` (`home/hermes.nix:1484`).
-- A cold target dir is far slower and cannot be measured on the shared dir
-  without destroying it (`cargo clean` is forbidden). Treat ~6 min as a warm
-  lower bound and add the dependency rebuild time for a first build after a
-  flake bump.
+The second invoker makes no progress until the first finishes. That is the
+cost a shared target pays for serialisation; correctness, not wall-clock, is
+why the shared dir was retired.
 
 ## Relationship to `workerPolicy` and the merge train
 
-`home/hermes.nix:270-307` encodes the same rules as prompt policy for every
-Hermes turn: always use the shared `CARGO_TARGET_DIR` in the environment, never
-run `scripts/cargo-worktree`, never unset it, never create per-worktree
-`target/`, never `cargo clean` or touch source mtimes (293-304); run only the
-narrow tests covering the change (`cargo test -p <crate> <module>` or
-`node tests/<file>.test.js <module>`, never `cargo test --workspace` / `npm test`
-/ `cargo clippy --all-targets`, 289-292); commit with `git commit --no-verify`
-(305-306). The declarative merge train runs only on `nixos-desktop`
-(`home/merge-train.nix:58-67`) and re-gates on `main` (`home/merge-train.sh:68,208,483`):
-`cargo fmt --all --check`, `cargo test -p viewport --no-run` + per-module
-`cargo test -p viewport <module>`, `cargo check -p <crate>` for other crates,
-and the 5-module `node tests/shell.test.js data/shell` suite for `data/shell/`
-or `tests/` changes (`home/merge-train.sh:298-377`), re-running the union gate
-per batch and bisecting failures (`home/merge-train.sh:416-467`). A worker's
-shared-target gate is therefore advisory; `main` is the real gate.
+`workerPolicy` in `home/hermes.nix` tells every Hermes worker to build into
+its own checkout's `target/`, never share or point `CARGO_TARGET_DIR` at
+another checkout, ignore stale repo docs that still mandate a shared dir, run
+only narrow tests covering the change, commit with `git commit --no-verify`,
+and never touch source mtimes or `cargo clean` the main target. The
+declarative merge train runs only on `nixos-desktop`
+(`home/merge-train.nix`) and gates on `main` in the main checkout: `cargo fmt
+--all --check`, `cargo test -p viewport --no-run` + per-module tests, `cargo
+check -p <crate>`, and the 5-module shell test suite for `data/shell/` or
+`tests/` changes, re-running the union gate per batch and bisecting failures.

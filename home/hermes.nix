@@ -197,6 +197,26 @@ let
     grep -q "dlopen('/nix/store" $out/sounddevice.py \
       || { echo "nixpkgs sounddevice loader is no longer store-patched; revisit hermes-sounddevice-patched" >&2; exit 1; }
   '';
+  # RUSTC_WRAPPER for worker cargo builds. Every checkout now builds into its
+  # own target/ (see the gateway unit), so a static SCCACHE_BASEDIRS in the
+  # unit cannot normalize each dynamic .worktrees/t_<id> root: sccache hashes
+  # absolute compilation paths, and a second checkout misses on the same
+  # source unless the checkout root is stripped from the key. sccache reads
+  # SCCACHE_BASEDIRS from the client environment per request, so derive the
+  # checkout root from git here. The ~/.cargo and $HOME entries normalize
+  # registry/dependency paths shared by every worktree.
+  sccacheRustcWrapper = pkgs.writeShellApplication {
+    name = "viewport-sccache-rustc";
+    runtimeInputs = [
+      pkgs.sccache
+      pkgs.git
+    ];
+    text = ''
+      root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+      export SCCACHE_BASEDIRS="$root:''${CARGO_HOME:-$HOME/.cargo}:$HOME"
+      exec sccache "$@"
+    '';
+  };
   # Native Hermes Desktop (Electron) app from the same upstream pin. Only
   # installed on the desktop host (see the isDesktop package list below);
   # it talks to that host's local gateway service, declared in this file.
@@ -292,18 +312,23 @@ let
     `cargo test -p <crate> <module>` or `node tests/<file>.test.js <module>`.
     Never run whole-suite sweeps (`cargo test --workspace`, `npm test`,
     `cargo clippy --all-targets`) and never loop over every shell module.
-    Cargo target dir: ALWAYS use the shared CARGO_TARGET_DIR already in
-    your environment. NEVER run scripts/cargo-worktree, NEVER unset
-    CARGO_TARGET_DIR, NEVER create per-worktree target/ directories -
-    even if the repo AGENTS.md/docs recommend the wrapper, and even
-    when cargo waits on the shared build-dir lock. On lock contention
-    wait and retry the same shared-target command. Per-worktree
-    targets refilled the disk to 98% once already; the merge train
-    re-gates on main anyway, so a shared-target worker gate is
-    advisory only.
-    NEVER run `cargo clean` (full or -p) against the shared target
-    and never touch source mtimes to force rebuilds: that nukes the
-    shared artifacts every other gate is waiting on.
+    Cargo target dir: every checkout builds into its own `target/`
+    (cargo's default). NEVER share one target directory between the
+    main checkout and a worktree, or between two worktrees: cargo's
+    unit hash for workspace crates is checkout-independent, so a shared
+    directory lets mtime freshness link one tree's rlib into another
+    (that poisoned the merge-train gate with E0004 at apply.rs:339 when
+    a worker had an uncommitted Request variant). If CARGO_TARGET_DIR
+    is set in your environment pointing outside the checkout you are
+    in, unset it for that command; never pass `--target-dir` to another
+    checkout. Repo AGENTS.md/docs that still mandate a shared dir are
+    stale -- ignore them. On `Blocking waiting for file lock on build
+    directory`, wait and retry. Stale worktree targets are reclaimed by
+    the daily sweep-targets timer; sccache reuses unchanged compiles
+    across worktrees (CARGO_INCREMENTAL=0 keeps worker compiles
+    cacheable). NEVER run `cargo clean` against the main checkout's
+    target and never touch source mtimes to force rebuilds: that nukes
+    the artifacts the merge train is waiting on and defeats the cache.
     Commit gates: commit with `git commit --no-verify`. Do not run the repo's
     pre-commit hook, whole-repo formatters, or repo-wide linters.
   '';
@@ -1341,14 +1366,16 @@ in
       #   - provider: one credential sustains roughly 16 concurrent streams
       #     before 429s, which worker-fallback absorbs by stepping a stuck card
       #     down and tripping the exhaustion flag at 3 hits / 30 min;
-      #   - cargo: the shared CARGO_TARGET_DIR file lock serialises builds, so
-      #     past ~24 the extra workers mostly queue behind one rustc.
+      #   - cargo: each checkout now has its own target/ (a shared dir
+      #     cross-linked stale rlibs across worktrees), so builds no longer
+      #     serialise on one file lock; disk growth is capped by sccache +
+      #     CARGO_INCREMENTAL=0 and the daily sweep-targets timer.
       # 24 is the lowest of those. Raising it means a bigger box first.
       kanban = {
         max_in_progress = kanbanMaxInProgress;
         # Cap concurrent workers per specialist profile so parallel `fixer`
-        # cards do not pile onto the shared CARGO_TARGET_DIR lock or GPU at
-        # once while read-only roles can still make progress.
+        # cards do not pile onto the host's CPU/RAM/GPU at once while
+        # read-only roles can still make progress.
         max_in_progress_per_profile = kanbanMaxInProgressPerProfile;
         # Pinned true: the dispatcher gate is read once at boot, so a transient
         # false would leave the embedded dispatcher dormant for the whole
@@ -1477,19 +1504,24 @@ in
       Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
       Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${terminalLocalMemoryMaxMb}
       Environment=CARGO_BUILD_JOBS=${cargoBuildJobs}
-      # Shared cargo target dir across all worktrees: one dep cache instead
-      # of a copy per worktree (which filled the server disk on 2026-12-13).
-      # Cargo serializes concurrent builds on $CARGO_TARGET_DIR/.cargo-lock:
-      # a second invoker prints "Blocking waiting for file lock on build
-      # directory" and makes no progress until the first finishes. Measured
-      # warm `cargo check -p viewport`: ~379 s, so a wave's floor is one build
-      # and extra workers queue -- size waves by builds, not vCPU. Numbers and
-      # method: docs/build-throughput.md. Path is host-local.
-      Environment=CARGO_TARGET_DIR=${config.home.homeDirectory}/Documents/git/Viewport/target
-      # sccache: cross-worktree compile cache (unchanged deps hit across
-      # worktrees/hosts instead of recompiling). Cache dir is per-user,
-      # shared by every worker cargo invocation on this host.
-      Environment=RUSTC_WRAPPER=sccache
+      # No CARGO_TARGET_DIR on purpose: every checkout (the main checkout
+      # and each .worktrees/t_*) must build into its own target/. Cargo
+      # hashes a workspace member's path relative to the workspace root, so
+      # a shared directory gives every checkout the same artifact name and
+      # mtime freshness then links another tree's rlib into this one
+      # (2026-12-23: a worker's uncommitted `Request::SessionLockQuery`
+      # poisoned the merge-train gate in the main checkout with E0004 at
+      # apply.rs:339). The merge train's own unit still builds into the
+      # main checkout's target/. Stale worktree targets are reclaimed by
+      # hermes-sweep-targets.
+      # sccache: cross-worktree compile cache. Environment=SCCACHE_BASEDIRS
+      # is set per invocation by sccacheRustcWrapper (the checkout root is
+      # dynamic per worktree); CARGO_INCREMENTAL=0 keeps one-shot worker
+      # compiles cacheable (sccache refuses incremental rustc calls) and
+      # avoids multi-GB incremental dirs in every worktree. The merge
+      # train (own unit) keeps incremental builds on the main target.
+      Environment=RUSTC_WRAPPER=${lib.getExe sccacheRustcWrapper}
+      Environment=CARGO_INCREMENTAL=0
       Environment=SCCACHE_DIR=${config.home.homeDirectory}/.cache/sccache
       Environment=PATH=${gatewayPath}
       # cua-driver lives in ~/.hermes/tools (PM-pinned, not on PATH here).
@@ -1640,6 +1672,17 @@ in
         trailer the commit already carries and do not duplicate an existing
         Assisted-by line for the same model.
       '';
+      # The worker contract requires `git push --force-with-lease origin wt/<id>`
+      # after a rebase. The approval detector flags any `--forc*` push as a force
+      # push, and a kanban worker is a single-query session where flagged commands
+      # are denied (approvals.single_query_mode: deny); without a permanent
+      # allowlist entry a rebase-resolution card cannot publish from the compute
+      # host. Scope it to the contract spelling against wt/* branches only: bare
+      # `--force`, `--force-with-lease` to main, and other refs stay gated.
+      branchPublishAllowlist = [
+        "git push --force-with-lease origin wt/*"
+        "git -C * push --force-with-lease origin wt/*"
+      ];
       specialistBaseConfig = {
         # `high` (not `max`) avoids HTTP 404 when a card is pinned to
         # google-ai-ultra / gemini-4-neon (which rejects `max`) and trims
@@ -1912,6 +1955,7 @@ in
         ];
         envFile = osConfig.sops.templates."hermes-profile-steward-env".path;
         config = specialistBaseConfig // {
+          command_allowlist = branchPublishAllowlist;
           platform_toolsets = {
             cli = [
               "terminal"
@@ -1968,6 +2012,7 @@ in
         ];
         envFile = osConfig.sops.templates."hermes-profile-fixer-env".path;
         config = specialistBaseConfig // {
+          command_allowlist = branchPublishAllowlist;
           mcp_servers = {
             ${xerj.name} = {
               command = "${xerj.launcher}";
@@ -2019,8 +2064,10 @@ in
           - You MAY and SHOULD edit source files, run the narrow test gate for what you changed, and commit.
           - Read the card body before editing; it names the files, the finding and the acceptance test.
           - Run only narrow gates that cover your change (`cargo test -p <crate> <module>`,
-            `node tests/<suite>.test.js <module>`). Never whole-suite sweeps, never `cargo clean`,
-            never a per-worktree target/ -- use the shared CARGO_TARGET_DIR.
+            `node tests/<suite>.test.js <module>`). Never whole-suite sweeps, never `cargo clean`
+            against the main target, never touch source mtimes. Each checkout builds into its
+            own `target/` (cargo's default) -- never point `CARGO_TARGET_DIR` at the main
+            checkout or another worktree.
           - Commit with `git commit --no-verify`, one coherent commit per card, with the
             Assisted-by trailer required by your instructions.
           - Push only your own `wt/<task-id>` branch. Never push `main`.
