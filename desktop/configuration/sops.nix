@@ -252,6 +252,7 @@ in
         owner = "codebam";
         mode = "0400";
       };
+      github-token = { };
     }
     # Tailscale OAuth client, mounted on the desktop (the provisioning host)
     # so tailscale-prune-nixos-server (desktop/home.nix) can mint a
@@ -325,6 +326,13 @@ in
       # secrets never enter /nix/store. Optional profile-specific keys are
       # documented as comments until added to secrets/secrets.yaml so activation
       # succeeds immediately with the existing opencode-go / tavily keys.
+      "nix-access-tokens.conf" = {
+        content = "access-tokens = github.com=${config.sops.placeholder.github-token}";
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
       "hermes-profile-assistant-env" = {
         content = ''
           DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
@@ -408,4 +416,6 @@ in
       };
     };
   };
+
+  nix.extraOptions = "!include ${config.sops.templates."nix-access-tokens.conf".path}";
 }
