@@ -969,10 +969,18 @@ in
         # DeepSeek comes first among the fallbacks (cheapest dedicated flat
         # balance, independent of OpenRouter/NanoGPT outages), then OpenRouter
         # DeepSeek, NanoGPT DeepSeek, and local Qwen last (last resort, $0).
-        default = "meta/muse-ember-1.1";
+        default = "google/gemini-helium";
         provider = "nous";
       };
       fallback_providers = [
+        {
+          provider = "gemini-prepaid";
+          model = "gemini-helium";
+        }
+        {
+          provider = "openrouter";
+          model = "google/gemini-helium";
+        }
         {
           provider = "deepseek";
           model = "deepseek-flash";
@@ -1803,8 +1811,8 @@ in
 
       scout = {
         enable = true;
-        provider = "openrouter";
-        model = "meta/muse-ember-1.1";
+        provider = "nous";
+        model = "google/gemini-helium";
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
@@ -1853,8 +1861,8 @@ in
 
       steward = {
         enable = true;
-        provider = "openrouter";
-        model = "meta/muse-ember-1.1";
+        provider = "nous";
+        model = "google/gemini-helium";
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
