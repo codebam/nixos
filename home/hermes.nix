@@ -1216,6 +1216,12 @@ in
       delegation = {
         backend = "model_map";
         max_concurrent_children = 8;
+        # Auto-resume background children stopped by gateway restart/crash
+        # (AUTO_ON_BOOT) or rate/usage limit reset (AUTO_AT).
+        auto_resume = true;
+        auto_resume_deadline_minutes = 360;
+        resumable_ttl_hours = 48;
+        max_resumable = 32;
         backends.profile_routes.profiles = [
           {
             name = "fixer";
@@ -1472,6 +1478,11 @@ in
       # (the custom deepConfigType merge has no mkIf handling).
       gateway = {
         unmanaged_idle_exit_seconds = 0;
+        # Suspend automatic resume if repeated restarts happen in a loop.
+        restart_loop_guard = {
+          window_seconds = 60;
+          max_gap_seconds = 300;
+        };
       }
       // lib.optionalAttrs (isDesktop || isServer) {
         # Advertised RoomLink endpoint for gateway-owned cross-machine
@@ -1490,6 +1501,14 @@ in
               port = 8642;
             };
           };
+        };
+      };
+      # Allow recent interrupted Desktop turns to resubmit on recovery.
+      desktop = {
+        auto_continue = {
+          enabled = true;
+          freshness_minutes = 15;
+          max_attempts = 2;
         };
       };
       # Bundled Kanban dashboard plugin (plugins/kanban/dashboard/manifest.json,
