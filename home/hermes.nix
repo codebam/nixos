@@ -2051,8 +2051,7 @@ in
   home = {
     # Declarative custom Hermes skills (repo-tracked alongside other home/skills/).
     file = lib.mkIf hasHermes {
-      ".hermes/skills/devops/agy-single-dispatch/SKILL.md".source =
-        ./skills/agy-single-dispatch/SKILL.md;
+      ".hermes/skills/devops/agy-single-dispatch/SKILL.md".source = ./skills/agy-single-dispatch/SKILL.md;
     };
 
     sessionVariables = lib.mkIf hasHermes {
