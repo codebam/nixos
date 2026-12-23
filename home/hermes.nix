@@ -1242,6 +1242,12 @@ in
             ];
           }
           {
+            name = "security";
+            description = "Security-focused worker: Kimi k3.2-flash via kimi-coding-plan (1M context, high reasoning) for security review, vulnerability analysis, and defensive security engineering.";
+            provider = "custom:kimi-coding-plan";
+            model = "k3.2-flash";
+          }
+          {
             name = "intelligent";
             description = "USER-APPROVAL-ONLY mid-tier escalation: Gemini Helium via Nous (flat 1M context) for hard reasoning, long-context synthesis, and decks; fallbacks: Google Prepaid Helium, then OpenRouter, then DeepSeek chain (never to Neon).";
             provider = "nous";
