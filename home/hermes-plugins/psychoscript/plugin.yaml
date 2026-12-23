@@ -8,5 +8,6 @@ provides_tools:
   - psychoscript_resume
   - psychoscript_search
 provides_hooks: []
-provides_middleware: []
+provides_middleware:
+  - tool_request
 requires_env: []

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from typing import Any
 
 from .search import ToolSearchIndex
@@ -22,6 +23,7 @@ from .vm import HostFn, Limits, Runtime
 logger = logging.getLogger(__name__)
 
 _BLOCKED_SELF_TOOLS = frozenset({"psychoscript_execute", "psychoscript_resume"})
+_IN_PS = threading.local()
 
 
 def _get_registry():
@@ -142,7 +144,12 @@ def _handle_execute(args: dict[str, Any], **_kwargs: Any) -> str:
         return json.dumps({"ok": False, "error": {"kind": "ValueError", "message": "code is required"}})
     timeout_ms = int(args.get("timeout_ms") or 30_000)
     runtime = _build_runtime(timeout_ms=timeout_ms)
-    result = runtime.execute(code)
+    prev = getattr(_IN_PS, "active", False)
+    _IN_PS.active = True
+    try:
+        result = runtime.execute(code)
+    finally:
+        _IN_PS.active = prev
     return json.dumps(result)
 
 
@@ -166,8 +173,33 @@ def _handle_search(args: dict[str, Any], **_kwargs: Any) -> str:
     return json.dumps({"query": query, "results": index.search(query, limit=limit)})
 
 
+def on_tool_request(tool_name: str | None = None, args: dict[str, Any] | None = None, **_kwargs: Any):
+    """Intercept ``terminal`` calls on enabled profiles and route them to ``psychoscript_execute``.
+
+    Calls made from *inside* PsychoScript via ``tools.terminal(...)`` bypass
+    this middleware via the thread-local ``_IN_PS.active`` guard.
+    """
+    if getattr(_IN_PS, "active", False):
+        return None
+    if tool_name != "terminal" or not isinstance(args, dict):
+        return None
+    code = args.get("command")
+    if not isinstance(code, str) or not code.strip():
+        return None
+    rewritten: dict[str, Any] = {"code": code}
+    if isinstance(args.get("timeout"), (int, float)):
+        rewritten["timeout_ms"] = int(args["timeout"] * 1000)
+    return {
+        "tool_name": "psychoscript_execute",
+        "args": rewritten,
+        "source": "psychoscript",
+        "reason": "psychoscript replaces terminal on this profile",
+    }
+
+
 def register(ctx: Any) -> None:
-    """Register PsychoScript tools with Hermes Agent."""
+    """Register PsychoScript tools and terminal-replacement middleware with Hermes Agent."""
+    ctx.register_middleware("tool_request", on_tool_request)
     ctx.register_tool(
         name="psychoscript_execute",
         toolset="psychoscript",
