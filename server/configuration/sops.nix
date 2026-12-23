@@ -56,6 +56,7 @@ in
       opencode-go-api-key = agentSecret;
       opencode-go-api-key-2 = agentSecret;
       nanogpt-api-key = agentSecret;
+      kimi-api-key = agentSecret;
       # Bearer for the desktop's llama-server router — the same sops key the
       # desktop mounts as llama-cpp-api-key for its service. home/agents.nix's
       # secretVars exports it as LLAMA_API_KEY, which the llama-cpp provider
@@ -129,6 +130,7 @@ in
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}

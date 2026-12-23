@@ -253,6 +253,7 @@ in
         mode = "0400";
       };
       github-token = { };
+      kimi-api-key = { };
     }
     # Tailscale OAuth client, mounted on the desktop (the provisioning host)
     # so tailscale-prune-nixos-server (desktop/home.nix) can mint a
@@ -300,6 +301,7 @@ in
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
