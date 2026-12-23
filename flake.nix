@@ -432,6 +432,10 @@
                   ./home/merge-train.nix
                   ./home/viewport-jobs.nix
                   ./home/vault-intake-watch.nix
+                  # nixos-server does NOT import ./home/default.nix (t_f4e59001
+                  # lesson): server-only home modules must be listed in this
+                  # explicit import list.
+                  ./home/hermes-idle-scheduler.nix
                 ];
                 sharedModules = [
                   inputs.sops-nix.homeManagerModules.sops
