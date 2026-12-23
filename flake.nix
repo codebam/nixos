@@ -414,6 +414,12 @@
             inputs.nixbot.nixosModules.nixbot
             inputs.home-manager.nixosModules.home-manager
             inputs.nix-index-database.nixosModules.nix-index
+            # Chaotic-Nyx binary cache, sourced from the pinned chaotic flake
+            # (its nixConfig substituter/key) rather than hardcoded here. The
+            # module sets `substituters`/`trusted-public-keys`; nix.settings
+            # lists merge, so cache.nixos.org and the extra-* tailnet/GCS
+            # entries below are untouched.
+            inputs.chaotic.nixosModules.nyx-cache
             ./persistent-server/configuration
             {
               home-manager = {
