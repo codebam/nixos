@@ -1669,6 +1669,12 @@ in
     file = {
       # Antigravity CLI (`agy`) MCP fleet and global rules plugin.
       ".gemini/config/mcp_config.json".source = agyMcpConfig;
+      ".gemini/config/plugins/psychoscript".source = pkgs.fetchFromGitHub {
+        owner = "codebam";
+        repo = "antigravity-psychoscript";
+        rev = "47c451ce76ffc8beed6f8952c79a95bb91dfe30a";
+        hash = "sha256-jIUIbpD9EM2igiNLyVR5LX3bdGoLMhUGBYG3tASIZVY=";
+      };
       ".gemini/config/plugins/nixos-rules/plugin.json".text = builtins.toJSON {
         name = "nixos-rules";
         version = "0.1.0";
