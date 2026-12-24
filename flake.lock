@@ -917,28 +917,22 @@
     },
     "viewport": {
       "inputs": {
-        "crane": [
-          "lanzaboote",
-          "crane"
-        ],
         "flake-utils": "flake-utils",
         "nixpkgs": [
           "nixpkgs"
-        ],
-        "rust-overlay": [
-          "rust-overlay"
         ]
       },
       "locked": {
-        "lastModified": 1798029200,
-        "narHash": "sha256-Y2N0zl5pqHf3//LtAqarRFeMe6XQ7JxzxrLXJzESAD0=",
+        "lastModified": 1798083407,
+        "narHash": "sha256-XYTYNPZqXYkY2E1OhynxaXr9+AKTLKKJ5lO/AFcbLkw=",
         "owner": "codebam",
         "repo": "viewport",
-        "rev": "08af435a3ede7381e48f6590f9ea776fca590657",
+        "rev": "9b88ac571a0cf6a190ddd800596894b9fa3c76e0",
         "type": "github"
       },
       "original": {
         "owner": "codebam",
+        "ref": "blood",
         "repo": "viewport",
         "type": "github"
       }

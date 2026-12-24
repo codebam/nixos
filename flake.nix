@@ -91,13 +91,9 @@
       flake = false;
     };
     viewport = {
-      url = "github:codebam/viewport";
+      url = "github:codebam/viewport/blood";
       inputs = {
         nixpkgs.follows = "nixpkgs";
-        # viewport declares its own rust-overlay; root already carries one for
-        # lanzaboote, so follow it rather than locking a second copy.
-        rust-overlay.follows = "rust-overlay";
-        crane.follows = "lanzaboote/crane";
         flake-utils.inputs.systems.follows = "stylix/systems";
       };
     };
