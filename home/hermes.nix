@@ -351,6 +351,10 @@ let
     the artifacts the merge train is waiting on and defeats the cache.
     Commit gates: commit with `git commit --no-verify`. Do not run the repo's
     pre-commit hook, whole-repo formatters, or repo-wide linters.
+    Terminal execution: the direct `terminal` tool is disabled; execute shell
+    commands through `psychoscript_execute` (load it via `tool_search` /
+    `tool_describe` if deferred) by calling
+    `await tools.terminal({ command: "..." })`.
   '';
 
   delegationPolicy = ''
