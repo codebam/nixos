@@ -1672,8 +1672,8 @@ in
       ".gemini/config/plugins/psychoscript".source = pkgs.fetchFromGitHub {
         owner = "codebam";
         repo = "antigravity-psychoscript";
-        rev = "47c451ce76ffc8beed6f8952c79a95bb91dfe30a";
-        hash = "sha256-jIUIbpD9EM2igiNLyVR5LX3bdGoLMhUGBYG3tASIZVY=";
+        rev = "3227f25a83033d02eb82d8e7c9e50f70bec9bc1f";
+        hash = "sha256-5rakDlZ6rwWmcVbP+S4cxlYLbEEh1c4BiLqnPSOmeNg=";
       };
       ".gemini/config/plugins/nixos-rules/plugin.json".text = builtins.toJSON {
         name = "nixos-rules";
