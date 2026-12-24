@@ -1786,11 +1786,13 @@ in
         # `high` (not `max`) avoids HTTP 404 when a card is pinned to
         # google-ai-ultra / gemini-4-neon (which rejects `max`) and trims
         # latency across routine worker runs.
-        agent.reasoning_effort = "high";
-        agent.disabled_toolsets = [
-          "terminal"
-        ];
-        agent.coding_instructions = workerPolicy + delegationPolicy + commitTrailerPolicy;
+        agent = {
+          reasoning_effort = "high";
+          disabled_toolsets = [
+            "terminal"
+          ];
+          coding_instructions = workerPolicy + delegationPolicy + commitTrailerPolicy;
+        };
         skills.creation_nudge_interval = 5;
         curator = {
           consolidate = true;
