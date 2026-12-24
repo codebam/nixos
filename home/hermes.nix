@@ -609,12 +609,12 @@ let
           $base
           | del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["terminal", "file", "web", "skills"],
-              "gui": ["terminal", "file", "web", "skills"],
-              "telegram": ["terminal", "file", "web", "skills"]
+              "cli": ["file", "web", "skills"],
+              "gui": ["file", "web", "skills"],
+              "telegram": ["file", "web", "skills"]
             }
           | .agent.disabled_toolsets = [
-              "browser", "vision", "computer_use", "image_gen", "tts",
+              "terminal", "browser", "vision", "computer_use", "image_gen", "tts",
               "memory", "session_search", "skills_hub", "delegation", "cronjob"
             ]
           | .agent.reasoning_effort = "high"
@@ -628,12 +628,12 @@ let
         yq '
           del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["terminal", "file", "web", "skills"],
-              "gui": ["terminal", "file", "web", "skills"],
-              "telegram": ["terminal", "file", "web", "skills"]
+              "cli": ["file", "web", "skills"],
+              "gui": ["file", "web", "skills"],
+              "telegram": ["file", "web", "skills"]
             }
           | .agent.disabled_toolsets = [
-              "browser", "vision", "computer_use", "image_gen", "tts",
+              "terminal", "browser", "vision", "computer_use", "image_gen", "tts",
               "memory", "session_search", "skills_hub", "delegation", "cronjob"
             ]
           | .agent.reasoning_effort = "high"
@@ -1111,6 +1111,7 @@ in
         # tool_search) is enabled via disabled_toolsets + the allowlist.
         disabled_toolsets = [
           "skills_hub"
+          "terminal"
         ];
       };
       display = {
@@ -1151,7 +1152,6 @@ in
       platform_toolsets = {
         cli = [
           "web"
-          "terminal"
           "kanban"
           "skills"
           "delegation"
@@ -1167,7 +1167,6 @@ in
         ];
         gui = [
           "web"
-          "terminal"
           "kanban"
           "skills"
           "delegation"
@@ -1183,7 +1182,6 @@ in
         ];
         telegram = [
           "web"
-          "terminal"
           "kanban"
           "skills"
           "delegation"
@@ -1785,6 +1783,9 @@ in
         # google-ai-ultra / gemini-4-neon (which rejects `max`) and trims
         # latency across routine worker runs.
         agent.reasoning_effort = "high";
+        agent.disabled_toolsets = [
+          "terminal"
+        ];
         agent.coding_instructions = workerPolicy + delegationPolicy + commitTrailerPolicy;
         skills.creation_nudge_interval = 5;
         curator = {
@@ -2027,7 +2028,6 @@ in
           platform_toolsets = {
             cli = [
               "web"
-              "terminal"
               "file"
               "skills"
             ];
@@ -2035,6 +2035,7 @@ in
           agent = specialistBaseConfig.agent // {
             reasoning_effort = "medium";
             disabled_toolsets = [
+              "terminal"
               "browser"
               "computer_use"
               "image_gen"
@@ -2076,13 +2077,13 @@ in
           command_allowlist = branchPublishAllowlist;
           platform_toolsets = {
             cli = [
-              "terminal"
               "file"
               "skills"
             ];
           };
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
+              "terminal"
               "web"
               "browser"
               "computer_use"
@@ -2164,13 +2165,13 @@ in
           ];
           platform_toolsets = {
             cli = [
-              "terminal"
               "file"
               "skills"
             ];
           };
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
+              "terminal"
               "web"
               "browser"
               "computer_use"
@@ -2230,7 +2231,6 @@ in
           platform_toolsets = {
             cli = [
               "browser"
-              "terminal"
               "file"
               "vision"
               "computer_use"
@@ -2240,6 +2240,7 @@ in
           };
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
+              "terminal"
               "image_gen"
               "tts"
               "delegation"
