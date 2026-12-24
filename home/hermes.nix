@@ -2171,6 +2171,8 @@ in
             cli = [
               "file"
               "skills"
+              "tool_search"
+              "psychoscript"
             ];
           };
           agent = specialistBaseConfig.agent // {
