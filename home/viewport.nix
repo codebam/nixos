@@ -296,7 +296,7 @@ in
         sound_file = "${bark}";
       };
 
-      adaptive_sync = false;
+      adaptive_sync = true;
       bar = "auto";
       logo = false;
       tutorial = false;
