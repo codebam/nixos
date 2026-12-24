@@ -2034,6 +2034,8 @@ in
               "web"
               "file"
               "skills"
+              "tool_search"
+              "psychoscript"
             ];
           };
           agent = specialistBaseConfig.agent // {
@@ -2083,6 +2085,8 @@ in
             cli = [
               "file"
               "skills"
+              "tool_search"
+              "psychoscript"
             ];
           };
           agent = specialistBaseConfig.agent // {
