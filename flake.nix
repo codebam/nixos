@@ -90,6 +90,13 @@
       url = "github:codebam/hermes-memory-xerj";
       flake = false;
     };
+    artery = {
+      url = "github:codebam/artery";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        flake-utils.inputs.systems.follows = "stylix/systems";
+      };
+    };
     viewport = {
       url = "github:codebam/viewport/blood";
       inputs = {

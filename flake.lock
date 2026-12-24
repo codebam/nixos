@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "artery": {
+      "inputs": {
+        "flake-utils": "flake-utils",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798103614,
+        "narHash": "sha256-J5PxQZBJ3P/YLXWbXvEhHfprwHQygOiwACMzcU3pWFY=",
+        "owner": "codebam",
+        "repo": "artery",
+        "rev": "94416b75075827918772e3c91da0f6553f9c94ed",
+        "type": "github"
+      },
+      "original": {
+        "owner": "codebam",
+        "repo": "artery",
+        "type": "github"
+      }
+    },
     "base16": {
       "inputs": {
         "fromYaml": "fromYaml"
@@ -236,6 +257,27 @@
       }
     },
     "flake-utils": {
+      "inputs": {
+        "systems": [
+          "stylix",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794427683,
+        "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "cd489559845d81f673a12885576016c65cbe9363",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "flake-utils_2": {
       "inputs": {
         "systems": [
           "stylix",
@@ -674,6 +716,7 @@
     },
     "root": {
       "inputs": {
+        "artery": "artery",
         "chaotic": "chaotic",
         "curseforge": "curseforge",
         "disko": "disko",
@@ -917,7 +960,7 @@
     },
     "viewport": {
       "inputs": {
-        "flake-utils": "flake-utils",
+        "flake-utils": "flake-utils_2",
         "nixpkgs": [
           "nixpkgs"
         ]

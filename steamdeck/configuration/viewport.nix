@@ -2,19 +2,19 @@
 
 let
   # The flake's recommended backend, named the way the desktop names it
-  # (desktop/configuration/environment.nix) so the session's Exec below, the
-  # portal's declaration and the closure all agree on one build.
-  viewport = inputs.viewport.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # (desktop-laptop/configuration/environment.nix) so the session's Exec below,
+  # the portal's declaration and the closure all agree on one build.
+  artery = inputs.artery.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
-  # Screen sharing is routed with the compositor: Viewport answers ScreenCast
+  # Screen sharing is routed with the compositor: Artery answers ScreenCast
   # itself and the wlroots portal is the fallback. Without this, screen
   # sharing fails with nothing in any log naming a portal.
-  imports = [ inputs.viewport.nixosModules.portal ];
-  programs.viewport.portals.enable = true;
-  programs.viewport.package = viewport;
+  imports = [ inputs.artery.nixosModules.portal ];
+  programs.artery.portals.enable = true;
+  programs.artery.package = artery;
 
-  environment.systemPackages = [ viewport ];
+  environment.systemPackages = [ artery ];
 
   # SDDM's session entry, and the name "Switch to Desktop" starts:
   # `providedSessions` is what jovian.steam.desktopSession validates against.
@@ -25,16 +25,16 @@ in
   # the bootstrap keymap defined here would be someone else's.
   services.displayManager.sessionPackages = [
     (pkgs.writeTextFile {
-      name = "viewport-session";
-      destination = "/share/wayland-sessions/viewport.desktop";
+      name = "artery-session";
+      destination = "/share/wayland-sessions/artery.desktop";
       text = ''
         [Desktop Entry]
-        Name=Viewport
-        Comment=Wayland compositor
-        Exec=${viewport}/bin/viewport
+        Name=Artery
+        Comment=Zero-Rust Blood Wayland compositor
+        Exec=${artery}/bin/artery
         Type=Application
       '';
-      passthru.providedSessions = [ "viewport" ];
+      passthru.providedSessions = [ "artery" ];
     })
   ];
 

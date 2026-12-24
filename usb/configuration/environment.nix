@@ -1,9 +1,9 @@
 { pkgs, inputs, ... }:
 {
-  imports = [ inputs.viewport.nixosModules.default ];
+  imports = [ inputs.artery.nixosModules.default ];
 
   programs = {
-    viewport = {
+    artery = {
       enable = true;
       userConfig = true;
       # Share one Blink binary between Viewport's shell and the browser so

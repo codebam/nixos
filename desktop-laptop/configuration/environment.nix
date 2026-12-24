@@ -6,9 +6,9 @@
   # entry, seatd, polkit, the lock screen's PAM policy and the portal routing
   # — ScreenCast answered by the compositor itself, wlr the fallback — in one
   # place upstream, where anyone else using the flake gets the same.
-  imports = [ inputs.viewport.nixosModules.default ];
+  imports = [ inputs.artery.nixosModules.default ];
 
-  programs.viewport = {
+  programs.artery = {
     enable = true;
 
     # The bootstrap config stays the user's: home/viewport.nix writes

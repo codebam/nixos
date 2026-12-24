@@ -136,7 +136,7 @@ in
       ${config.nix.package}/bin/nix flake update \
         --flake ${flakeDir} \
         nixpkgs chaotic home-manager disko lanzaboote rust-overlay \
-        sops-nix stylix preservation nix-index-database sops-pass viewport nixcord
+        sops-nix stylix preservation nix-index-database sops-pass artery viewport nixcord
 
       # pkgs/ is a second flake with its own lock, and the root flake's
       # lock-sync check requires both to name the same nixpkgs revision.
