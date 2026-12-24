@@ -6,7 +6,28 @@
   ...
 }:
 
+let
+  # Tree-sitter grammar for Blood, installed into Helix's user runtime dir
+  # (~/.config/helix/runtime) so stock cached pkgs.helix stays untouched.
+  tree-sitter-blood = pkgs.tree-sitter.buildGrammar {
+    language = "blood";
+    version = "0.1.0";
+    src = pkgs.fetchFromGitHub {
+      owner = "anomalyco";
+      repo = "tree-sitter-blood";
+      rev = "53868306130cb4039580b2d12bf9d57684f93ab8";
+      hash = "sha256-5QUow1++wPsIuoDDuCIO/WQfLENPzgGqlgAFRE8BxIc=";
+    };
+  };
+in
 {
+  xdg.configFile = {
+    "helix/runtime/grammars/blood.so".source = "${tree-sitter-blood}/parser";
+    "helix/runtime/queries/blood/highlights.scm".source = ./helix/queries/blood/highlights.scm;
+    "helix/runtime/queries/blood/indents.scm".source = ./helix/queries/blood/indents.scm;
+    "helix/runtime/queries/blood/textobjects.scm".source = ./helix/queries/blood/textobjects.scm;
+  };
+
   programs = {
     google-chrome = {
       enable = true;
@@ -62,6 +83,22 @@
       defaultEditor = true;
       languages = {
         language = [
+          {
+            name = "blood";
+            scope = "source.blood";
+            injection-regex = "blood";
+            file-types = [ "blood" ];
+            roots = [
+              "package.blood"
+              "workspace.blood"
+            ];
+            comment-token = "//";
+            indent = {
+              tab-width = 4;
+              unit = "    ";
+            };
+            grammar = "blood";
+          }
           {
             name = "nix";
             auto-format = true;
