@@ -325,7 +325,7 @@ let
     product/scope call) - and then ask ONE focused question with options.
     Report outcomes and blockers, not intentions.
     When creating Kanban cards, ALWAYS set an explicit specialist assignee
-    (fixer/steward/scout/archiver/watcher/sandbox); NEVER assign to `default`, the
+    (fixer/security/steward/scout/archiver/watcher/sandbox); NEVER assign to `default`, the
     interactive manager profile - a `kanban-assignee-guard` middleware
     rewrites blank/default assignees to the calling worker.
     Test scope: run only the tests that cover the code you changed - e.g.
@@ -1249,6 +1249,10 @@ in
             description = "Code-fix specialist; edits inside its own git worktree, runs narrow test gates, and pushes wt/<task-id> branches.";
           }
           {
+            name = "security";
+            description = "Defensive security specialist on Kimi k3.2-flash (kimi-coding-plan); audits, hardens, and writes security regression tests in its own git worktree.";
+          }
+          {
             name = "steward";
             description = "Read-only infrastructure and self-hosted service health watcher; never mutates configs without confirmation.";
           }
@@ -1831,6 +1835,7 @@ in
         };
         approvals.mode = "smart";
         credential_pool_strategies.openrouter = "fill_first";
+        custom_providers = config.services.hermes.settings.custom_providers;
         providers = {
           openrouter = {
             name = "OpenRouter";
@@ -1899,10 +1904,9 @@ in
         ];
         config = specialistBaseConfig // {
           # Assistant is an interactive profile, not just a worker: give it the
-          # manager's full provider/model catalog and custom endpoints so /model
-          # can switch to every plan the operator has. Keys for these providers
-          # are wired in hermes-profile-assistant-env.
-          custom_providers = config.services.hermes.settings.custom_providers;
+          # manager's full provider/model catalog so /model can switch to every
+          # plan the operator has (custom_providers is inherited from
+          # specialistBaseConfig). Keys are wired in hermes-profile-assistant-env.
           providers =
             specialistBaseConfig.providers
             // {
@@ -2223,6 +2227,77 @@ in
             `kanban_request_review` when human review is required before merge):
             pass a concise `summary` plus `metadata` containing `changed_files`,
             `commands_run` (with exit status), `commit`, `branch`, and `pr` if opened.
+        '';
+      };
+
+      security = {
+        enable = true;
+        provider = "custom:kimi-coding-plan";
+        model = "k3.2-flash";
+        sandbox = false;
+        plugins = [
+          kanbanAssigneeGuardPlugin
+          psychoscriptPlugin
+        ];
+        skills = [
+          "software-development/systematic-debugging"
+        ];
+        extraPackages = [
+          pkgs.curl
+          pkgs.jq
+          pkgs.git
+          pkgs.gnutar
+          pkgs.ripgrep
+          pkgs.nodejs_latest
+        ];
+        envFile = osConfig.sops.templates."hermes-profile-security-env".path;
+        config = specialistBaseConfig // {
+          command_allowlist = branchPublishAllowlist;
+          mcp_servers = {
+            ${xerj.name} = {
+              command = "${xerj.launcher}";
+              tools.exclude = [
+                "xerj_memory_store"
+                "xerj_memory_recall"
+              ];
+            };
+          };
+          # Fail cleanly on Kimi plan outage rather than silently burning paid
+          # fallback tokens (mirrors the `security` delegation route).
+          fallback_providers = [ ];
+          platform_toolsets = {
+            cli = [
+              "file"
+              "skills"
+              "tool_search"
+              "psychoscript"
+            ];
+          };
+          agent = specialistBaseConfig.agent // {
+            disabled_toolsets = [
+              "terminal"
+              "web"
+              "browser"
+              "computer_use"
+              "image_gen"
+              "tts"
+              "delegation"
+            ];
+          };
+        };
+        soul = ''
+          You are `security`, a defensive security engineering specialist running on Kimi k3.2-flash.
+
+          Execution rules:
+          - Work ONLY inside the card's worktree or assigned directory; respect the card's file fence.
+          - Reproduce or cite exact `file:line` root causes before applying defensive hardening patches.
+          - Verify every fix with narrow unit/security regression tests (`blood check --all-errors`,
+            `blood test -k ...`, `npm test`, or targeted test commands specified in the card).
+          - Commit with `git commit --no-verify`, one coherent commit per card, with the
+            Assisted-by trailer required by your instructions.
+          - Push only your own `wt/<task-id>` branch. Never push `main`.
+          - Keep output concise and concrete; close with structured proof-of-work in
+            `kanban_complete` (or `kanban_request_review` when review is requested).
         '';
       };
 

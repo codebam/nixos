@@ -101,10 +101,16 @@ in
       # exports; declared so hermes-env below can reference its placeholder.
       api-server-key = agentSecret;
 
-      # Repo-scoped GitHub deploy key reused from the ephemeral server's own
-      # file (nixos-server-persistent-pq is enrolled in .sops.yaml).
+      # Repo-scoped GitHub deploy keys reused across compute hosts
+      # (nixos-server-persistent-pq is enrolled in .sops.yaml).
       viewport-deploy-key = agentSecret // {
         sopsFile = ../../secrets/viewport-deploy-key.yaml;
+      };
+      artery-deploy-key = agentSecret // {
+        sopsFile = ../../secrets/artery-deploy-key.yaml;
+      };
+      vein-deploy-key = agentSecret // {
+        sopsFile = ../../secrets/vein-deploy-key.yaml;
       };
 
       # Cloudflare tunnel credentials for the persistent server's outbound
@@ -188,6 +194,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";
@@ -201,6 +208,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";
@@ -214,6 +222,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
         '';
         owner = "codebam";
         group = "users";
@@ -224,6 +233,19 @@ in
         content = ''
           DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
+      "hermes-profile-security-env" = {
+        content = ''
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
         '';
@@ -238,6 +260,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";

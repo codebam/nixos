@@ -28,9 +28,10 @@ creation_rules:
           - *codebam-laptop-pq
           - *codebam-steamdeck-pq
           - *mobile-app-pq
-  # The ephemeral compute host's GitHub credential is a deploy key scoped to
-  # codebam/viewport, so only identities a server boots with may read it.
-  - path_regex: secrets/viewport-deploy-key\.yaml$
+  # The compute host's GitHub credentials are repo-scoped deploy keys
+  # (codebam/viewport, codebam/artery, codebam/vein), so only identities a
+  # server boots with may read them.
+  - path_regex: secrets/(viewport|artery|vein)-deploy-key\.yaml$
     key_groups:
       - age:
           - *hetzner-server-pq

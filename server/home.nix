@@ -448,12 +448,28 @@ in
       # module warns on every rebuild while they are on. This client has one
       # outbound identity and no old config to preserve.
       enableDefaultConfig = false;
-      settings."github.com" = {
-        HostName = "github.com";
-        User = "git";
-        IdentityFile = "/run/secrets/viewport-deploy-key";
-        IdentitiesOnly = true;
-        StrictHostKeyChecking = "accept-new";
+      settings = {
+        "github.com" = {
+          HostName = "github.com";
+          User = "git";
+          IdentityFile = "/run/secrets/viewport-deploy-key";
+          IdentitiesOnly = true;
+          StrictHostKeyChecking = "accept-new";
+        };
+        "github-artery" = {
+          HostName = "github.com";
+          User = "git";
+          IdentityFile = "/run/secrets/artery-deploy-key";
+          IdentitiesOnly = true;
+          StrictHostKeyChecking = "accept-new";
+        };
+        "github-vein" = {
+          HostName = "github.com";
+          User = "git";
+          IdentityFile = "/run/secrets/vein-deploy-key";
+          IdentitiesOnly = true;
+          StrictHostKeyChecking = "accept-new";
+        };
       };
     };
 

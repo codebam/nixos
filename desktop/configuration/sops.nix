@@ -358,6 +358,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";
@@ -371,6 +372,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
           # Optional read-only GitHub PAT for private repo/PR triage (no write/deploy scopes):
           # GH_TOKEN=<placeholder:hermes-scout-gh-token>
@@ -386,6 +388,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           # Optional scoped alerting / monitoring credentials:
           # STEWARD_ALERT_WEBHOOK=<placeholder:hermes-steward-alert-webhook>
         '';
@@ -395,12 +398,25 @@ in
       };
 
       # Fix cards run with edit rights in their own worktree; they need the
-      # same two provider credentials as every other specialist and nothing
+      # same provider credentials as every other specialist and nothing
       # else. Separate file so rotating this profile cannot disturb steward's.
       "hermes-profile-fixer-env" = {
         content = ''
           DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
+      "hermes-profile-security-env" = {
+        content = ''
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
         '';
@@ -415,6 +431,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";
