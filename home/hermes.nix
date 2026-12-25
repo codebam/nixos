@@ -189,11 +189,104 @@ let
   # (90-nix.conf) exports LD_LIBRARY_PATH and PYTHONPATH pointing at a
   # patched sounddevice.py that dlopens the store PortAudio directly;
   # PYTHONPATH shadows the venv copy for every Hermes process.
+  hermesPrPatchesDir = builtins.path {
+    path = ./hermes-patches;
+    name = "hermes-patches";
+  };
+  # Declarative Python shadow overlay carrying two pending upstream Hermes PRs:
+  # - NousResearch/hermes-agent#176461 (rebased #157624): hold quota-walled
+  #   Kanban tasks until the provider window reopens instead of spinning on a
+  #   fixed 5-minute cooldown.
+  # - NousResearch/hermes-agent#161288: opt-in `fallback.on_usage_window` so
+  #   a Nous usage-window 402 walks `fallback_providers` (bench primary until
+  #   reset_at) instead of aborting the turn.
+  # Built against the sealed venv's site-packages with `--fuzz=0` so upstream
+  # merging either PR fails the Nix build loudly and prompts dropping the patch.
+  hermesPrPatches =
+    pkgs.runCommand "hermes-pr-patches"
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.patch
+        ];
+      }
+      ''
+        site_pkgs="$(jq -r '.pythonPath[0]' ${hermesPkgBase}/share/hermes-agent/install-stamp.json)"
+        hermes_py="$(dirname "$(dirname "$(dirname "$site_pkgs")")")/bin/python3"
+
+        for pkg in agent gateway hermes_cli; do
+          mkdir -p "$out/$pkg"
+          for entry in "$site_pkgs/$pkg"/*; do
+            base="$(basename "$entry")"
+            [ "$base" = "__pycache__" ] && continue
+            ln -s "$entry" "$out/$pkg/$base"
+          done
+        done
+
+        for rel in \
+          agent/retry_utils.py \
+          agent/turn_recovery.py \
+          gateway/session_kanban.py \
+          hermes_cli/config_defaults.py \
+          hermes_cli/config_env_routing.py \
+          hermes_cli/config_schema.py \
+          hermes_cli/kanban_db.py \
+          hermes_cli/kanban_db_dispatch.py \
+          hermes_cli/kanban_db_respawn_guard.py \
+          hermes_cli/kanban_worker_log.py \
+          hermes_cli/web_server_config.py
+        do
+          rm -f "$out/$rel"
+          cp "$site_pkgs/$rel" "$out/$rel"
+          chmod u+w "$out/$rel"
+        done
+
+        patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/pr-176461-kanban-quota-wall-hold.patch"
+        patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/pr-161288-usage-window-fallback.patch"
+
+        "$hermes_py" -m py_compile \
+          "$out"/agent/retry_utils.py \
+          "$out"/agent/turn_recovery.py \
+          "$out"/gateway/session_kanban.py \
+          "$out"/hermes_cli/config_defaults.py \
+          "$out"/hermes_cli/config_env_routing.py \
+          "$out"/hermes_cli/config_schema.py \
+          "$out"/hermes_cli/kanban_db.py \
+          "$out"/hermes_cli/kanban_db_dispatch.py \
+          "$out"/hermes_cli/kanban_db_respawn_guard.py \
+          "$out"/hermes_cli/kanban_worker_log.py \
+          "$out"/hermes_cli/web_server_config.py
+
+        out="$out" PYTHONPATH="$out:$site_pkgs" "$hermes_py" -c '
+        import os
+        import agent.retry_utils as ru
+        import agent.turn_recovery as tr
+        import gateway.session_kanban as sk
+        import hermes_cli.config_defaults as cd
+        import hermes_cli.config_schema as cs
+        import hermes_cli.kanban_db_respawn_guard as rg
+        import hermes_cli.kanban_worker_log as kwl
+
+        out = os.environ["out"]
+        for mod in (ru, tr, sk, cd, cs, rg, kwl):
+            assert mod.__file__.startswith(out + "/"), f"not shadowed: {mod.__file__}"
+        assert cs.FallbackSection.defaults()["on_usage_window"] is False
+        assert cd.DEFAULT_CONFIG["fallback"]["on_usage_window"] is False
+        assert callable(tr._fallback_on_usage_window)
+        assert callable(rg.rate_limit_hold)
+        assert callable(rg._rate_limit_route_changed)
+        assert callable(sk._credential_failure_meta)
+        assert callable(kwl.read_worker_log_from_offset)
+        assert ru.reset_instant_from_message("Weekly limit · resets Dec 26, 4:52am (UTC)", now=1798200000.0) is not None
+        assert ru.reset_instant_from_message("Limit resets at 09:31 (in 1h 38m).", now=1798200000.0) == 1798200000.0 + 5880
+        '
+      '';
   hermesPkg = hermesPkgBase.overrideDerivation (old: {
     postInstall = (old.postInstall or "") + ''
       for bin in $out/bin/hermes $out/bin/hermes-agent $out/bin/hermes-acp; do
         if [ -e "$bin" ]; then
           wrapProgram "$bin" \
+            --prefix PYTHONPATH : "${hermesPrPatches}" \
             --suffix PYTHONPATH : "${sounddevicePatched}" \
             --suffix PYTHONPATH : "${xerjMemoryPlugin}/${pkgs.python314.sitePackages}" \
             --suffix LD_LIBRARY_PATH : "${lib.getLib pkgs.portaudio}/lib"
@@ -1049,6 +1142,11 @@ in
         default = "google/gemini-helium";
         provider = "nous";
       };
+      fallback = {
+        # Opt in to fallback_providers on Nous daily usage-window 402 (#161288)
+        # so turns walk the fallback chain and bench Nous until reset_at.
+        on_usage_window = true;
+      };
       fallback_providers = [
         {
           provider = "gemini-prepaid";
@@ -1651,7 +1749,7 @@ in
       # library loads and Pa_Initialize then fails cleanly, which the
       # voice probes already handle as "no backend", not a crash.
       Environment=LD_LIBRARY_PATH=${lib.getLib pkgs.portaudio}/lib
-      Environment=PYTHONPATH=${sounddevicePatched}
+      Environment=PYTHONPATH=${hermesPrPatches}:${sounddevicePatched}
       # Persistent Hetzner cx53 has 32 GiB RAM: cap the gateway cgroup at
       # 24G so ~8 GiB stays for the kernel/OS, CouchDB, and obsidian-vault-sync
       # while zram (50%) absorbs spill. On the ephemeral Vultr host / desktop
@@ -1857,13 +1955,22 @@ in
           deepseek = config.services.hermes.settings.providers.deepseek;
           "nano-gpt" = config.services.hermes.settings.providers."nano-gpt";
         };
-        # Multi-provider fallback for Ember-primary specialists. Order is
-        # provider-independence first: NanoGPT, then direct DeepSeek ($20),
-        # then the other OpenRouter model. No local fallback: specialist
-        # env files carry no LLAMA_API_KEY, and a weak local model silently
-        # producing worker output (worst case: bad commits) is worse than a
-        # clean failure. `fixer` overrides this chain (see its profile).
+        fallback = {
+          # Opt in to fallback_providers on Nous daily usage-window 402 (#161288)
+          # so Nous-primary workers walk to Kimi Coding Plan instead of aborting.
+          on_usage_window = true;
+        };
+        # Multi-provider fallback for Ember-primary specialists. Order puts the
+        # flat-rate Kimi Coding Plan first so Nous usage-window 402s do not burn
+        # paid API credits, followed by NanoGPT, direct DeepSeek, and OpenRouter.
+        # No local fallback: specialist env files carry no LLAMA_API_KEY, and a
+        # weak local model silently producing worker output (worst case: bad
+        # commits) is worse than a clean failure. `fixer` overrides this chain.
         fallback_providers = [
+          {
+            provider = "custom:kimi-coding-plan";
+            model = "k3.2-flash";
+          }
           {
             provider = "nano-gpt";
             model = "deepseek/deepseek-v4-flash-latest";
@@ -2166,9 +2273,14 @@ in
               ];
             };
           };
-          # Fixer-primary fallback chain: DeepSeek-family first (NanoGPT, then
-          # direct), Ember on OpenRouter last. Never local -- see base above.
+          # Fixer-primary fallback chain: flat-rate Kimi Coding Plan first so
+          # Nous daily usage-window 402s (#161288) fail over at zero extra cost,
+          # then DeepSeek direct / OpenRouter / NanoGPT. Never local -- see base.
           fallback_providers = [
+            {
+              provider = "custom:kimi-coding-plan";
+              model = "k3.2-flash";
+            }
             {
               provider = "deepseek";
               model = "deepseek-flash";

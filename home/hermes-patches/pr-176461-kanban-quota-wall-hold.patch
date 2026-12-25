@@ -1,0 +1,1105 @@
+diff --git a/agent/retry_utils.py b/agent/retry_utils.py
+index 8ee6b183a0..49d84eecdf 100644
+--- a/agent/retry_utils.py
++++ b/agent/retry_utils.py
+@@ -171,6 +171,201 @@ def reset_delay_from_message(message: str) -> Optional[float]:
+     return None
+ 
+ 
++# A weekly plan wall names a wall-clock instant instead of a delay ("You've hit your weekly
++# limit · resets Nov 20, 3pm (Asia/Tokyo)"), so the relative grammars above cannot answer it.
++# Only these two absolute shapes are trusted, and only when a limit word sits just before the
++# verb: prose that merely mentions a reset must not turn into a multi-day wait.
++_MONTH_NUMBERS = {
++    name: number for number, name in enumerate(
++        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), start=1)
++}
++_LIMIT_CONTEXT_RE = re.compile(r"rate[\s_-]?limit|limit|quota|usage|window", re.IGNORECASE)
++_ABSOLUTE_RESET_RE = re.compile(
++    r"resets?\s+(?:at\s+)?(?:"
++    r"(?P<iso>\d{4}-\d{2}-\d{2})[T ](?P<iso_time>\d{2}:\d{2}(?::\d{2})?)"
++    r"(?P<iso_zone>Z|[+-]\d{2}:?\d{2})?"
++    r"|(?:(?P<mon>[a-z]{3})[a-z]*\.?\s+(?P<day>\d{1,2}),?\s+(?:at\s+)?"
++    r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<meridiem>am|pm)?)"
++    r")(?:\s*\((?P<zone>[A-Za-z][A-Za-z0-9_+\-/]*)\))?",
++    re.IGNORECASE,
++)
++# Time-first dated form: "resets at 3pm (Asia/Tokyo) on Nov 20" or "resets 3pm on Nov 20 (Asia/Tokyo)".
++_TIME_FIRST_RESET_RE = re.compile(
++    r"resets?\s+(?:at\s+)?"
++    r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<meridiem>am|pm)?"
++    r"(?:\s*\((?P<zone>[A-Za-z][A-Za-z0-9_+\-/]*)\))?"
++    r"\s+on\s+(?P<mon>[a-z]{3})[a-z]*\.?\s+(?P<day>\d{1,2})\b"
++    r"(?:\s*\((?P<zone_after>[A-Za-z][A-Za-z0-9_+\-/]*)\))?",
++    re.IGNORECASE,
++)
++# A reset instant is evidence about a window, not a licence to park forever: beyond two weeks
++# the hint is more likely a misparse than a real plan boundary.
++_MAX_RESET_HORIZON_SECONDS = 14 * 86400.0
++
++
++# Not every wall names a date. The subscription limits this host actually hits say
++#   "You've hit your weekly limit · resets 3pm (Asia/Tokyo)"   (clock + zone, no day)
++#   "Limit resets at 09:31 (in 38m)"                             (clock + the provider's own delta)
++#   "Limit resets at 09:31 (in 1h 38m)"                          (clock + compound delta)
++#   "You've hit your daily limit · resets 23:52"                 (24-hour bare clock)
++# so a bare clock is read as the NEXT occurrence of that wall-clock time. The provider's delta is
++# a cross-check, not decoration: a zone-less clock may be written in the provider's zone, so when
++# the two disagree the delta wins. A trailing "on <Mon D>" / "on <YYYY-MM-DD>" is refused here so
++# a stale or invalid dated boundary can never silently downgrade into today/tomorrow's clock.
++_CLOCK_IN_DELTA_RE = (
++    r"(?:\s*\(\s*in\s*~?\s*"
++    rf"(?:(?P<in_d>\d+)\s*(?:d|day|days){_UNIT_END}\s*,?\s*)?"
++    rf"(?:(?P<in_h>\d+)\s*(?:h|hr|hrs|hour|hours){_UNIT_END}\s*,?\s*)?"
++    rf"(?:(?P<in_m>\d+)\s*(?:m|min|mins|minute|minutes){_UNIT_END}\s*,?\s*)?"
++    rf"(?:(?P<in_s>\d+)\s*(?:s|sec|secs|second|seconds){_UNIT_END})?"
++    r"\s*\))?"
++)
++_CLOCK_RESET_RE = re.compile(
++    r"resets?\s+(?:at\s+)?"
++    r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<meridiem>am|pm)?"
++    r"(?!\s+\d{1,2}:\d{2})(?=[\s(]|[.,;]|$)"
++    r"(?:\s*\((?P<zone>[A-Za-z][A-Za-z0-9_+\-/]*)\))?"
++    + _CLOCK_IN_DELTA_RE,
++    re.IGNORECASE,
++)
++# Checked in Python after greedy ``_CLOCK_RESET_RE`` matching so backtracking cannot drop an
++# optional ``(zone)`` group to sneak past a regex lookahead.
++_TRAILING_ON_DATE_RE = re.compile(
++    r"\s+on\s+(?:[A-Za-z]{3,9}\.?\s+\d{1,2}|\d{4}-\d{2}-\d{2})\b",
++    re.IGNORECASE,
++)
++
++
++def _resolve_message_zone(name: Optional[str]):
++    """``tzinfo`` for an IANA name (the host's zone when absent), or None when unknown."""
++    if not name:
++        return datetime.now().astimezone().tzinfo
++    from zoneinfo import ZoneInfo
++
++    try:
++        return ZoneInfo(name)
++    except (KeyError, ValueError, OSError):  # ZoneInfoNotFoundError subclasses KeyError
++        return None
++
++
++def _parse_clock_hm(hour_str: str, minute_str: Optional[str], meridiem_str: Optional[str]) -> Optional[tuple[int, int]]:
++    """``(hour_24, minute)`` for a clock token, or None when bare/invalid.
++
++    A bare integer with neither ``:MM`` nor ``am``/``pm`` ("resets 5 times", "resets at 15")
++    is not a trustworthy clock time.
++    """
++    meridiem = (meridiem_str or "").lower()
++    if minute_str is None and not meridiem:
++        return None
++    try:
++        hour = int(hour_str)
++        minute = int(minute_str or 0)
++    except (TypeError, ValueError):
++        return None
++    if meridiem:
++        if not 1 <= hour <= 12:
++            return None
++        hour = (hour % 12) + (12 if meridiem == "pm" else 0)
++    elif hour > 23:
++        return None
++    return (hour, minute) if 0 <= minute <= 59 else None
++
++
++def _dated_reset_instant(match: "re.Match[str]", now: float, zone_name: Optional[str]) -> Optional[float]:
++    """Epoch of one ``<Mon D>`` + clock match, or None when unreadable or out of horizon."""
++    month = _MONTH_NUMBERS.get((match.group("mon") or "").lower()[:3])
++    hm = _parse_clock_hm(match.group("hour"), match.group("minute"), match.group("meridiem"))
++    tzinfo = _resolve_message_zone(zone_name)
++    if month is None or hm is None or tzinfo is None:
++        return None
++    try:
++        local_now = datetime.fromtimestamp(now, tz=tzinfo)
++        instant = datetime(local_now.year, month, int(match.group("day")), hm[0], hm[1], tzinfo=tzinfo)
++        if instant.timestamp() < now - 86400.0:  # a fresh year boundary, not last year
++            instant = instant.replace(year=instant.year + 1)
++    except (TypeError, ValueError, OverflowError):
++        return None
++    epoch = instant.timestamp()
++    return epoch if now - 86400.0 < epoch <= now + _MAX_RESET_HORIZON_SECONDS else None
++
++
++def _absolute_reset_instant(match: "re.Match[str]", now: float) -> Optional[float]:
++    """Epoch of one absolute ``resets <when>`` match, or None when it cannot be trusted."""
++    if not match.group("iso"):
++        return _dated_reset_instant(match, now, match.group("zone"))
++    try:
++        instant = datetime.fromisoformat(f"{match.group('iso')}T{match.group('iso_time')}")
++        designator = match.group("iso_zone")
++        if designator:
++            tzinfo = (UTC if designator.upper() == "Z"
++                      else datetime.strptime(designator.replace(":", ""), "%z").tzinfo)
++        else:
++            tzinfo = _resolve_message_zone(match.group("zone"))
++        if tzinfo is None:
++            return None
++        epoch = instant.replace(tzinfo=tzinfo).timestamp()
++    except (TypeError, ValueError, OverflowError):
++        return None
++    return epoch if now - 86400.0 < epoch <= now + _MAX_RESET_HORIZON_SECONDS else None
++
++
++def _clock_reset_instant(match: "re.Match[str]", now: float) -> Optional[float]:
++    """Epoch of one date-less ``resets <clock>`` match, or None when it cannot be trusted.
++
++    The provider's own ``(in 38m)`` / ``(in 1h 38m)`` is preferred whenever it is present: it is a
++    delta the provider measured, while a zone-less clock may be written in the provider's zone
++    rather than the host's ("resets at 09:31" is 09:31 for the provider, not necessarily here).
++    Without a delta a bare clock means the next occurrence of that wall-clock time, so a sentence
++    left over from a window that already closed cannot resolve into the past and stall the task for
++    a day.
++    """
++    if _TRAILING_ON_DATE_RE.match(match.string, match.end()):
++        return None
++    delta_parts = (match.group("in_d"), match.group("in_h"), match.group("in_m"), match.group("in_s"))
++    if any(delta_parts):
++        days, hours, minutes, seconds = (int(part or 0) for part in delta_parts)
++        return now + days * 86400.0 + hours * 3600.0 + minutes * 60.0 + seconds
++    hm = _parse_clock_hm(match.group("hour"), match.group("minute"), match.group("meridiem"))
++    if hm is None:
++        return None
++    tzinfo = _resolve_message_zone(match.group("zone"))
++    if tzinfo is None:  # unknown zone name: the clock is unreadable, the delta is not
++        return None
++    local_now = datetime.fromtimestamp(now, tz=tzinfo)
++    instant = local_now.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
++    if instant.timestamp() < now - 60.0:  # that clock already passed: the next one
++        instant += timedelta(days=1)
++    return instant.timestamp()
++
++
++def reset_instant_from_message(message: str, *, now: Optional[float] = None) -> Optional[float]:
++    """Epoch a provider's absolute ``resets <when>`` names, or None when the text carries none.
++
++    Distinct from :func:`reset_delay_from_message`: that one answers a *delay* for an in-turn
++    retry and stays untouched, while this answers the calendar boundary a long quota window
++    reopens at. ``now`` is injectable so callers can reason about a recorded run rather than
++    the wall clock.
++    """
++    if not message:
++        return None
++    text = str(message)
++    reference = time.time() if now is None else float(now)
++    for pattern, parse in (
++        (_ABSOLUTE_RESET_RE, _absolute_reset_instant),
++        (_TIME_FIRST_RESET_RE, lambda m, ref: _dated_reset_instant(
++            m, ref, m.group("zone") or m.group("zone_after"))),
++        (_CLOCK_RESET_RE, _clock_reset_instant),
++    ):
++        for match in pattern.finditer(text):
++            context = text[max(0, match.start() - 90):match.start()]
++            if not _LIMIT_CONTEXT_RE.search(context):
++                continue
++            instant = parse(match, reference)
++            if instant is not None and reference - 86400.0 < instant <= reference + _MAX_RESET_HORIZON_SECONDS:
++                return instant
++    return None
++
++
+ def jittered_backoff(attempt: int, *, base_delay: float = 5.0, max_delay: float = 120.0, jitter_ratio: float = 0.5) -> float:
+     """min(base * 2^(attempt-1), max_delay) + uniform jitter in
+     [0, jitter_ratio * delay]. ``attempt`` is 1-based."""
+diff --git a/gateway/session_kanban.py b/gateway/session_kanban.py
+index 0575ab3c9e..a21184390c 100644
+--- a/gateway/session_kanban.py
++++ b/gateway/session_kanban.py
+@@ -278,6 +278,26 @@ def _worker_workspace(frame):
+         clear_session_vars(tokens)
+ 
+ 
++def _credential_failure_meta(exc):
++    """Structured ``(failure_reason, failure_resets_at)`` for a rate-limited credential ``AuthError``."""
++    import math
++    import time
++    from hermes_cli.auth import AuthError, is_rate_limited_auth_error
++    seen = set()
++    while exc is not None and id(exc) not in seen:
++        seen.add(id(exc))
++        if isinstance(exc, AuthError) and is_rate_limited_auth_error(exc):
++            retry_after = getattr(exc, 'retry_after', None)
++            resets_at = (
++                time.time() + float(retry_after)
++                if isinstance(retry_after, (int, float)) and not isinstance(retry_after, bool)
++                and math.isfinite(retry_after) and retry_after > 0 else None
++            )
++            return 'rate_limit', resets_at
++        exc = exc.__cause__ or exc.__context__
++    return None, None
++
++
+ def _run_worker_turns(agent, frame, history):
+     context = json.loads(frame['policy'].get('kanban_json') or 'null')
+     if context is None:
+@@ -299,9 +319,14 @@ def _run_worker_turns(agent, frame, history):
+                                           **({'turn_author': author} if author is not None else {}))
+     from hermes_cli.turn_exit import credential_failure_flags, turn_exit_code
+     code, last_output, steer = 1, '', None
++    failure_reason, failure_resets_at = None, None
++    provider = getattr(agent, 'provider', None)
++    model = getattr(agent, 'model', None)
+     try:
+         result = _run_task_turns(agent, frame, history, context)
+         code = turn_exit_code(result, kanban_worker=True)
++        provider = getattr(agent, 'provider', None) or provider
++        model = getattr(agent, 'model', None) or model
+         if isinstance(result, dict):
+             # Redact before the tail cut: a cut through a PEM header or a token prefix
+             # leaves a body the redactor no longer recognises.
+@@ -310,12 +335,25 @@ def _run_worker_turns(agent, frame, history):
+             # A steer the closed claim kept from running (``_run_card_turn``) is named on the attempt's
+             # own record as well as returned on the result; nothing runs it.
+             steer = kb.redact_review_value(str(result.get('pending_steer') or '').strip()) or None
++            raw_reason = result.get('failure_reason')
++            if isinstance(raw_reason, str) and raw_reason.strip():
++                failure_reason = raw_reason.strip()
++            raw_resets = result.get('failure_resets_at')
++            if isinstance(raw_resets, (int, float)) and not isinstance(raw_resets, bool):
++                failure_resets_at = float(raw_resets)
+         return result
+     except Exception as exc:
+-        code = turn_exit_code(None, kanban_worker=True, **credential_failure_flags(exc))
++        flags = credential_failure_flags(exc)
++        code = turn_exit_code(None, kanban_worker=True, **flags)
++        if flags.get('credentials_rate_limited'):
++            failure_reason, failure_resets_at = _credential_failure_meta(exc)
+         raise
+     finally:
+-        _record_worker_result(context, code, last_output, steer)
++        _record_worker_result(
++            context, code, last_output, steer,
++            failure_reason=failure_reason, failure_resets_at=failure_resets_at,
++            provider=provider, model=model,
++        )
+ 
+ 
+ def record_start_failure(frame, exc):
+@@ -325,22 +363,49 @@ def record_start_failure(frame, exc):
+     if context is None:
+         return
+     from hermes_cli.turn_exit import credential_failure_flags, turn_exit_code
+-    _record_worker_result(context, turn_exit_code(None, kanban_worker=True, **credential_failure_flags(exc)), '')
+-
+-
+-def _record_worker_result(context, code, last_output, pending_steer=None):
++    flags = credential_failure_flags(exc)
++    failure_reason, failure_resets_at = (
++        _credential_failure_meta(exc) if flags.get('credentials_rate_limited') else (None, None)
++    )
++    policy = frame.get('policy') or {}
++    _record_worker_result(
++        context, turn_exit_code(None, kanban_worker=True, **flags), '',
++        failure_reason=failure_reason, failure_resets_at=failure_resets_at,
++        provider=policy.get('provider'), model=policy.get('model'),
++    )
++
++
++def _record_worker_result(
++    context, code, last_output, pending_steer=None, *,
++    failure_reason=None, failure_resets_at=None, provider=None, model=None,
++):
+     _TURNS_DONE.set()
++    import math
+     import os
+     from hermes_cli.kanban_db_connect import connect_closing
+     from hermes_cli import kanban_db as kb
++    payload = {
++        'pid': os.getpid(), 'claim_lock': context['claim_lock'], 'exit_code': code,
++        'last_output': last_output,
++    }
++    if pending_steer:
++        payload['pending_steer'] = pending_steer
++    if isinstance(failure_reason, str) and failure_reason:
++        payload['failure_reason'] = failure_reason
++    if (isinstance(failure_resets_at, (int, float)) and not isinstance(failure_resets_at, bool)
++            and math.isfinite(failure_resets_at) and failure_resets_at > 0):
++        payload['failure_resets_at'] = float(failure_resets_at)
++    if isinstance(provider, str) and provider:
++        payload['provider'] = provider
++    if isinstance(model, str) and model:
++        payload['model'] = model
++    if isinstance(context.get('profile'), str) and context['profile']:
++        payload['agent'] = context['profile']
+     with connect_closing(Path(context['db'])) as conn, kb.write_txn(conn):
+         if _bound_worker_matches(conn, context):
+             # Closing a run clears its claim/PID and replaces metadata; keep the
+             # result in the immutable attempt event stream instead.
+-            kb._append_event(conn, context['task_id'], 'worker_result',
+-                {'pid': os.getpid(), 'claim_lock': context['claim_lock'], 'exit_code': code,
+-                 'last_output': last_output, **({'pending_steer': pending_steer} if pending_steer else {})},
+-                run_id=context['run_id'])
++            kb._append_event(conn, context['task_id'], 'worker_result', payload, run_id=context['run_id'])
+ 
+ 
+ def record_worker_loss(policy, reason, *, pid=None, bound=False):
+diff --git a/hermes_cli/config_env_routing.py b/hermes_cli/config_env_routing.py
+index f31824972e..95d63ea5a5 100644
+--- a/hermes_cli/config_env_routing.py
++++ b/hermes_cli/config_env_routing.py
+@@ -105,7 +105,8 @@ _CORE_READS = """
+     HERMES_KANBAN_BRANCH HERMES_KANBAN_BUSY_TIMEOUT_MS HERMES_KANBAN_CLAIM_LOCK HERMES_KANBAN_CLAIM_TTL_SECONDS
+     HERMES_KANBAN_CRASH_GRACE_SECONDS HERMES_KANBAN_DB HERMES_KANBAN_DISPATCH_IN_GATEWAY
+     HERMES_KANBAN_GOAL_MAX_TURNS HERMES_KANBAN_GOAL_MODE HERMES_KANBAN_HOME
+-    HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS HERMES_KANBAN_ROOT HERMES_KANBAN_RUN_ID
++    HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS HERMES_KANBAN_RATE_LIMIT_MAX_COOLDOWN_SECONDS
++    HERMES_KANBAN_RATE_LIMIT_RESET_MAX_SECONDS HERMES_KANBAN_ROOT HERMES_KANBAN_RUN_ID
+     HERMES_KANBAN_SPECIFY_MAX_TOKENS HERMES_KANBAN_STOP_NUDGE HERMES_KANBAN_TASK HERMES_KANBAN_TURN_RECOVERY
+     HERMES_KANBAN_WORKSPACE HERMES_KANBAN_WORKSPACES_ROOT HERMES_KERNEL_PARENT_PROCESS_HANDLE
+     HERMES_KERNEL_SPILL_DIR HERMES_LANGUAGE HERMES_LAUNCHD_LABEL HERMES_LIGHT HERMES_LOCAL_STREAM_STALE_TIMEOUT
+diff --git a/hermes_cli/kanban_db.py b/hermes_cli/kanban_db.py
+index 5959d7b6f0..96169735cb 100644
+--- a/hermes_cli/kanban_db.py
++++ b/hermes_cli/kanban_db.py
+@@ -2092,27 +2092,22 @@ def _claim_and_open_run(
+     if cur.rowcount != 1:
+         return None
+     trow = conn.execute(
+-        "SELECT assignee, max_runtime_seconds, current_step_key "
++        "SELECT assignee, max_runtime_seconds, current_step_key, model_override, provider_override "
+         "FROM tasks WHERE id = ?", (task_id,),
+     ).fetchone()
+     run_cur = conn.execute(
+-        """
+-        INSERT INTO task_runs (
+-            task_id, profile, step_key, status,
+-            claim_lock, claim_expires, max_runtime_seconds,
+-            started_at
+-        ) VALUES (?, ?, ?, 'running', ?, ?, ?, ?)
+-        """,
+-        (
+-            task_id, trow["assignee"] if trow else None, trow["current_step_key"] if trow else None,
+-            lock, expires, trow["max_runtime_seconds"] if trow else None, now,
+-        ),
++        "INSERT INTO task_runs (task_id, profile, step_key, status, claim_lock, claim_expires, "
++        "max_runtime_seconds, started_at) VALUES (?, ?, ?, 'running', ?, ?, ?, ?)",
++        (task_id, trow["assignee"] if trow else None, trow["current_step_key"] if trow else None,
++         lock, expires, trow["max_runtime_seconds"] if trow else None, now),
+     )
+     run_id = run_cur.lastrowid
+     conn.execute("UPDATE tasks SET current_run_id = ? WHERE id = ?", (run_id, task_id))
++    route = ({"assignee": trow["assignee"], "model_override": trow["model_override"],
++              "provider_override": trow["provider_override"]} if trow else {})
+     _append_event(
+         conn, task_id, "claimed",
+-        {"lock": lock, "expires": expires, "run_id": run_id, **(event_extra or {})}, run_id=run_id,
++        {"lock": lock, "expires": expires, "run_id": run_id, **route, **(event_extra or {})}, run_id=run_id,
+     )
+     return run_id
+ 
+diff --git a/hermes_cli/kanban_db_dispatch.py b/hermes_cli/kanban_db_dispatch.py
+index 453ec68b40..58bc36c34b 100644
+--- a/hermes_cli/kanban_db_dispatch.py
++++ b/hermes_cli/kanban_db_dispatch.py
+@@ -35,6 +35,8 @@ if TYPE_CHECKING:
+ 
+ from hermes_cli.kanban_constants import DEFAULT_FAILURE_LIMIT
+ 
++DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS = 300  # 5 minutes (shared with kanban_db_respawn_guard)
++
+ # Keep a little wall-clock budget for the worker to observe a terminal timeout
+ # and make a terminal board call (kanban_block/kanban_complete/kanban_request_review)
+ # before max_runtime_seconds kills it.
+@@ -46,13 +48,6 @@ KANBAN_TERMINAL_TIMEOUT_GRACE_SECONDS = 30
+ # (two default dispatch ticks).
+ TERMINAL_WORKER_REAP_GRACE_SECONDS = 120
+ 
+-# Cooldown after a rate-limited (quota-wall) requeue before re-spawning. Without
+-# it the task would re-spawn on the very next tick and bounce off the same quota
+-# wall, burning a worker slot every tick for hours. Overridable via
+-# ``HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS``.
+-DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS = 300  # 5 minutes
+-
+-
+ @dataclass
+ class DispatchResult:
+     """Outcome of a single ``dispatch`` pass.
+@@ -1027,13 +1022,14 @@ class _DeadWorker:
+ 
+ def _classify_dead_worker(
+     pid: int, claimer: Optional[str], exit_code=None, *, task_id: Optional[str] = None,
+-    board: Optional[str] = None,
++    board: Optional[str] = None, conn: Optional[sqlite3.Connection] = None,
+ ) -> _DeadWorker:
+     """Map a dead worker's reaped exit status to its reclaim bookkeeping.
+ 
+     A clean exit or a crash carries the worker's own last output (``worker_output``
+     in the event payload, appended to the error text) so the board and the retry
+-    worker see WHY instead of a bare label; a rate-limited requeue does not need it.
++    worker see WHY instead of a bare label; a rate-limited requeue attaches only
++    ``quota_resets_at`` so the respawn guard can hold until the window reopens.
+     """
+     dead = _classify_dead_worker_exit(pid, claimer, exit_code, task_id=task_id, board=board)
+     if task_id and not dead.rate_limited:
+@@ -1041,6 +1037,8 @@ def _classify_dead_worker(
+         if worker_output:
+             dead.error_text += f"{WORKER_OUTPUT_SEP}{worker_output!r}"
+             dead.event_payload["worker_output"] = worker_output
++    elif task_id and dead.rate_limited:
++        _record_rate_limit_reset(conn, task_id, dead, board=board)
+     return dead
+ 
+ 
+@@ -1159,7 +1157,7 @@ def _reclaim_dead_workers(conn: sqlite3.Connection, board: Optional[str] = None)
+             pid = int(row["worker_pid"])
+             # A managed run's authority-recorded exit (its bound interpreter's, under this claim).
+             exit_code = managed_run_exit_code(conn, row["id"], pid, row["claim_lock"])
+-            dead = _classify_dead_worker(pid, row["claim_lock"], exit_code, task_id=row["id"], board=board)
++            dead = _classify_dead_worker(pid, row["claim_lock"], exit_code, task_id=row["id"], board=board, conn=conn)
+             apply_attempt_note(conn, row["id"], pid, dead)
+             retry_status = _kb._retry_status_for_run(conn, row["id"])
+             dead.event_payload["retry_status"] = retry_status
+@@ -1459,13 +1457,11 @@ def _record_task_failure(
+         return True
+ 
+ 
+-def _set_worker_pid(conn: sqlite3.Connection, task_id: str, pid: int, *, run_id=None, claim_lock=None) -> None:
+-    """Publish the launcher only while this claim has no executing worker yet, together with its
+-    restart-stable fingerprint (``_process_fingerprint``); the ``spawned`` event carries both. The
+-    fingerprint is what lets every later liveness/kill decision tell OUR worker from a process that
+-    recycled the PID after a reboot. A failed capture is persisted as ``UNVERIFIED_WORKER_FINGERPRINT``,
+-    never NULL: NULL is the legacy pre-fingerprint row whose bare-PID kill authority a new spawn must
+-    not inherit."""
++def _set_worker_pid(
++    conn: sqlite3.Connection, task_id: str, pid: int, *,
++    run_id=None, claim_lock=None, log_offset: Optional[int] = None,
++) -> None:
++    """Publish launcher PID, restart-stable fingerprint, and optional log offset on ``spawned``."""
+     started_at = _process_fingerprint(int(pid)) or UNVERIFIED_WORKER_FINGERPRINT
+     with _kb.write_txn(conn):
+         if run_id is None:
+@@ -1478,7 +1474,10 @@ def _set_worker_pid(conn: sqlite3.Connection, task_id: str, pid: int, *, run_id=
+         if cur.rowcount:
+             conn.execute("UPDATE task_runs SET worker_pid = ?, worker_started_at = ? WHERE id = ?",
+                          (int(pid), started_at, run_id))
+-        _kb._append_event(conn, task_id, "spawned", {"pid": int(pid), "started_at": started_at}, run_id=run_id)
++        payload = {"pid": int(pid), "started_at": started_at}
++        if log_offset is not None:
++            payload["log_offset"] = int(log_offset)
++        _kb._append_event(conn, task_id, "spawned", payload, run_id=run_id)
+ 
+ 
+ def adopt_worker_pid(conn: sqlite3.Connection, task_id: str, run_id: int, pid: int, *, claim_lock: Optional[str] = None) -> bool:
+@@ -1912,7 +1911,7 @@ def _dispatch_lane_task(
+         if current >= per_profile_cap:
+             result.skipped_per_profile_capped.append((task_id, assignee, current))
+             return False
+-    guard_reason = check_respawn_guard(conn, task_id, lane=lane)
++    guard_reason = check_respawn_guard(conn, task_id, lane=lane, board=board)
+     if guard_reason is not None:
+         result.respawn_guarded.append((task_id, guard_reason))
+         # Event so ``hermes kanban tail`` shows why the task looks stuck.
+@@ -1963,14 +1962,16 @@ def _dispatch_lane_task(
+         # worker's system prompt via KANBAN_GUIDANCE.
+         claimed.skills = list(dict.fromkeys([*(claimed.skills or []), "sdlc-review"]))
+     try:
++        from hermes_cli import kanban_worker_log as _kwl
++        pre_log_size = _kwl.worker_log_size(claimed.id, board=board)
+         pid = (spawn_fn if spawn_fn is not None else _default_spawn)(claimed, str(workspace), board=board)
+         if pid:
+-            _set_worker_pid(conn, claimed.id, int(pid), run_id=claimed.current_run_id, claim_lock=claimed.claim_lock)
++            _set_worker_pid(
++                conn, claimed.id, int(pid), run_id=claimed.current_run_id, claim_lock=claimed.claim_lock,
++                log_offset=_kwl.consume_spawn_log_offset(claimed.id, board, fallback=pre_log_size),
++            )
+         # Fires AFTER the PID (when reported) is durably persisted. Best-effort.
+         _kb._fire_worker_spawned_hook(conn, claimed, str(workspace), pid, board=board)
+-        # consecutive_failures is deliberately NOT reset here: resetting on
+-        # spawn would let a task that keeps timing out loop forever. Cleared
+-        # only on successful completion (complete_task).
+         result.spawned.append((claimed.id, claimed.assignee or "", str(workspace)))
+         _count_spawn(claimed.assignee)
+         return True
+@@ -2091,6 +2092,7 @@ def _any_spawnable_review(
+     conn: sqlite3.Connection,
+     review_rows: list[sqlite3.Row],
+     *,
++    board: Optional[str] = None,
+     per_profile_cap: Optional[int] = None,
+     per_profile_running: Optional[dict[str, int]] = None,
+ ) -> bool:
+@@ -2114,7 +2116,7 @@ def _any_spawnable_review(
+             continue
+         if per_profile_cap is not None and running.get(assignee, 0) >= per_profile_cap:
+             continue
+-        if check_respawn_guard(conn, row["id"], lane="review") is None:
++        if check_respawn_guard(conn, row["id"], lane="review", board=board) is None:
+             return True
+     return False
+ 
+@@ -2198,7 +2200,7 @@ def _dispatch_once_locked(
+     # one slot back.
+     ready_budget = spawn_budget
+     if spawn_budget is not None and spawn_budget > 0 and _any_spawnable_review(
+-        conn, review_rows,
++        conn, review_rows, board=board,
+         per_profile_cap=per_profile_cap, per_profile_running=per_profile_running,
+     ):
+         ready_budget = max(spawn_budget - 1, 0)
+@@ -2620,14 +2622,12 @@ def _default_spawn(task: Task, workspace: str, *, board: Optional[str] = None) -
+     from gateway.systemd_scope import systemd_user_bus_env
+     env = systemd_user_bus_env(env)
+     log_f = _open_worker_log(task, board)
++    from hermes_cli.kanban_worker_log import record_spawn_log_offset
++    record_spawn_log_offset(task.id, board, os.fstat(log_f.fileno()).st_size)
+     try:
+         proc = subprocess.Popen(
+-            cmd,
+-            cwd=workspace if os.path.isdir(workspace) else None,
+-            stdin=subprocess.DEVNULL,
+-            stdout=log_f,
+-            stderr=subprocess.STDOUT,
+-            env=env,
++            cmd, cwd=workspace if os.path.isdir(workspace) else None,
++            stdin=subprocess.DEVNULL, stdout=log_f, stderr=subprocess.STDOUT, env=env,
+             start_new_session=True,  # detached-spawn: ok — restart-safe kanban worker, must survive the dispatcher
+             creationflags=subprocess.CREATE_NO_WINDOW if _kb._IS_WINDOWS else 0,
+         )
+@@ -2707,4 +2707,4 @@ from hermes_cli import kanban_db_workspace as _kbw
+ # Sibling import is last too: ``kanban_db_respawn_guard`` defers its own
+ # ``_kb`` import, so this binds even while ``kanban_db`` is mid-import, and it
+ # keeps ``kanban_db_dispatch.check_respawn_guard`` patchable for tests.
+-from hermes_cli.kanban_db_respawn_guard import check_respawn_guard
++from hermes_cli.kanban_db_respawn_guard import _record_rate_limit_reset, check_respawn_guard
+diff --git a/hermes_cli/kanban_db_respawn_guard.py b/hermes_cli/kanban_db_respawn_guard.py
+index 88d7ebca86..466827929d 100644
+--- a/hermes_cli/kanban_db_respawn_guard.py
++++ b/hermes_cli/kanban_db_respawn_guard.py
+@@ -6,10 +6,18 @@ reached late-bound via ``_kb`` (import-cycle breaking) so monkeypatching
+ ``kanban_db.<name>`` keeps working. ``kanban_db_dispatch`` re-imports
+ :func:`check_respawn_guard` at the bottom of the module — callers and tests
+ keep reading/patching ``kanban_db_dispatch.check_respawn_guard``.
++
++A provider quota wall is not the card's failure: the run is requeued without
++counting a failure and the guard spaces the next attempt. Two rules replace
++the old fixed cooldown:
++
++* the provider's own reset instant, when the failed run recorded one, is honoured;
++* otherwise the hold doubles per consecutive quota-wall run up to a ceiling.
+ """
+ 
+ from __future__ import annotations
+ 
++import math
+ import re
+ import sqlite3
+ import time
+@@ -17,6 +25,20 @@ from typing import Any
+ from typing import Iterator
+ from typing import Optional
+ 
++# Failure reasons eligible for reset-instant holds and exponential backoff (exit 75 also covers
++# transient timeouts, 5xx server errors, and overload, which must stay on the flat cooldown).
++_QUOTA_BACKOFF_REASONS = frozenset({"rate_limit", "upstream_rate_limit", "billing"})
++_QUOTA_TEXT_RE = re.compile(
++    r"\b(rate[\s_\-]?limit|429|402|quota|billing|usage[\s_\-]?(?:limit|window)|"
++    r"daily[\s_\-]?limit|weekly[\s_\-]?limit|credits?\s+exhausted|too\s+many\s+requests)\b",
++    re.IGNORECASE,
++)
++_TEMPORARY_TEXT_RE = re.compile(
++    r"\b(500|502|503|504|529|overloaded|server[\s_\-]?error|service[\s_\-]?unavailable|"
++    r"bad[\s_\-]?gateway|timed?[\s_\-]?out|timeout|temporarily[\s_\-]?unavailable)\b",
++    re.IGNORECASE,
++)
++
+ # Patterns in a failed run's recorded error that indicate a quota / auth
+ # blocker. These errors won't resolve by retrying immediately — auto-block
+ # instead. The auth family is a curated list, not an open `auth\w*` stem: that
+@@ -36,6 +58,36 @@ _RESPAWN_BLOCKER_RE = re.compile(
+ # Within this window a completed run counts as "recent proof"; don't re-spawn.
+ _RESPAWN_GUARD_SUCCESS_WINDOW = 3600  # 1 hour
+ 
++# Cooldown after a rate-limited (quota-wall) requeue before re-spawning. Without
++# it the task would re-spawn on the very next tick and bounce off the same quota
++# wall, burning a worker slot every tick for hours. Overridable via
++# ``HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS``.
++DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS = 300  # 5 minutes
++
++# A quota wall that keeps returning must not be probed at the base cooldown for days: the hold
++# doubles per consecutive rate-limited run and stops widening here. A weekly plan window then
++# costs a handful of spaced attempts instead of one every few minutes.
++DEFAULT_RATE_LIMIT_MAX_COOLDOWN_SECONDS = 21600  # 6 hours
++
++# A provider that names when its window reopens ("resets Nov 20, 3pm (Asia/Tokyo)") is held to
++# that instant instead of a guessed backoff. A hint further out than this is not trusted.
++DEFAULT_RATE_LIMIT_RESET_MAX_SECONDS = 1209600  # 14 days
++
++
++def _resolve_rate_limit_max_cooldown_seconds() -> int:
++    """``HERMES_KANBAN_RATE_LIMIT_MAX_COOLDOWN_SECONDS``, never below the base cooldown.
++
++    A ceiling under the base would make the first hold the longest one.
++    """
++    ceiling = _kb._env_int("HERMES_KANBAN_RATE_LIMIT_MAX_COOLDOWN_SECONDS",
++                           DEFAULT_RATE_LIMIT_MAX_COOLDOWN_SECONDS)
++    return max(ceiling, _kb._resolve_rate_limit_cooldown_seconds())
++
++
++def _resolve_rate_limit_reset_max_seconds() -> int:
++    """``HERMES_KANBAN_RATE_LIMIT_RESET_MAX_SECONDS`` else the class constant."""
++    return _kb._env_int("HERMES_KANBAN_RATE_LIMIT_RESET_MAX_SECONDS", DEFAULT_RATE_LIMIT_RESET_MAX_SECONDS)
++
+ # Within this window a GitHub PR URL in a comment blocks re-spawn.
+ _RESPAWN_GUARD_PR_WINDOW = 86400  # 24 hours
+ 
+@@ -45,8 +97,350 @@ _RESPAWN_GUARD_PR_URL_RE = re.compile(
+ )
+ 
+ 
++def _iso_utc(epoch: float) -> str:
++    """``YYYY-MM-DDTHH:MM:SSZ`` for board copy (no locale, no local-time guess)."""
++    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(epoch)))
++
++
++def _finite_positive_float(value: Any) -> Optional[float]:
++    if isinstance(value, (int, float)) and not isinstance(value, bool):
++        fval = float(value)
++        if math.isfinite(fval) and fval > 0:
++            return fval
++    return None
++
++
++def _run_worker_result(
++    conn: sqlite3.Connection, task_id: str, run_id: int,
++) -> tuple[dict[str, Any], Optional[float], bool]:
++    """``(payload, created_at_epoch, exists)`` for ``run_id``'s newest ``worker_result`` event."""
++    row = conn.execute(
++        "SELECT payload, created_at FROM task_events WHERE task_id = ? AND run_id = ? "
++        "AND kind = 'worker_result' ORDER BY id DESC LIMIT 1",
++        (task_id, run_id),
++    ).fetchone()
++    if row is None:
++        return {}, None, False
++    return _kb._json_dict(row["payload"]), _kb._to_epoch(row["created_at"]), True
++
++
++def _run_claimed_route(
++    conn: sqlite3.Connection, task_id: str, run_id: int,
++) -> tuple[bool, Optional[str], Optional[str], Optional[str]]:
++    """``(has_override_snapshot, assignee, provider_override, model_override)`` from ``claimed``."""
++    row = conn.execute(
++        "SELECT payload FROM task_events WHERE task_id = ? AND run_id = ? "
++        "AND kind = 'claimed' ORDER BY id DESC LIMIT 1",
++        (task_id, run_id),
++    ).fetchone()
++    if row is None:
++        return False, None, None, None
++    payload = _kb._json_dict(row["payload"])
++    has_overrides = "provider_override" in payload or "model_override" in payload
++    return (
++        has_overrides,
++        payload.get("assignee"),
++        payload.get("provider_override"),
++        payload.get("model_override"),
++    )
++
++
++def _run_log_offset(conn: sqlite3.Connection, task_id: str, run_id: int) -> Optional[int]:
++    """Byte offset recorded at launch on ``spawned`` for ``run_id``, or None."""
++    row = conn.execute(
++        "SELECT payload FROM task_events WHERE task_id = ? AND run_id = ? "
++        "AND kind = 'spawned' ORDER BY id DESC LIMIT 1",
++        (task_id, run_id),
++    ).fetchone()
++    if row is None:
++        return None
++    offset = _kb._json_dict(row["payload"]).get("log_offset")
++    if isinstance(offset, int) and not isinstance(offset, bool) and offset >= 0:
++        return offset
++    return None
++
++
++def _attempt_log_text(
++    conn: Optional[sqlite3.Connection], task_id: str, run_id: Optional[int],
++    run_started_at: Optional[float], *, board: Optional[str] = None,
++) -> str:
++    """Return ONLY the current attempt's worker-log text (never prior attempts' output)."""
++    if run_id is None:
++        return ""
++    log_offset = _run_log_offset(conn, task_id, run_id) if conn is not None else None
++    if log_offset is not None:
++        from hermes_cli.kanban_worker_log import read_worker_log_from_offset
++        return read_worker_log_from_offset(task_id, log_offset, board=board)
++    if run_started_at is None:
++        return ""
++    try:
++        log_mtime = _kb.worker_log_path(task_id, board=board).stat().st_mtime
++    except OSError:
++        return ""
++    if log_mtime < run_started_at:
++        return ""
++    from hermes_cli.kanban_db_dispatch import _worker_final_output
++    return _worker_final_output(task_id, board=board)
++
++
++def _is_temporary_failure(failure_reason: Any, texts: list[str]) -> bool:
++    """True for transient non-quota exit-75 failures (5xx, timeout, overloaded) -> flat cooldown."""
++    if isinstance(failure_reason, str) and failure_reason.strip():
++        return failure_reason.strip() not in _QUOTA_BACKOFF_REASONS
++    combined = " ".join(t for t in texts if t)
++    if not combined:
++        return False
++    return bool(_TEMPORARY_TEXT_RE.search(combined) and not _QUOTA_TEXT_RE.search(combined))
++
++
++def _resolve_run_id(conn: sqlite3.Connection, task_id: str, run_id: Optional[int]) -> Optional[int]:
++    if run_id is not None:
++        return int(run_id)
++    current = _kb._current_run_id(conn, task_id)
++    if current is not None:
++        return int(current)
++    closed = conn.execute(
++        "SELECT id FROM task_runs WHERE task_id = ? AND ended_at IS NOT NULL "
++        "ORDER BY ended_at DESC, id DESC LIMIT 1",
++        (task_id,),
++    ).fetchone()
++    return int(closed["id"]) if closed is not None else None
++
++
++def _run_route_snapshot(
++    conn: sqlite3.Connection, task_id: str, run_id: int, wr_payload: dict[str, Any],
++) -> dict[str, Any]:
++    """Provider, model, and agent that executed ``run_id`` (for lifting holds on route change)."""
++    has_ov, cl_agent, cl_po, cl_mo = _run_claimed_route(conn, task_id, run_id)
++    trow = conn.execute(
++        "SELECT assignee, provider_override, model_override FROM tasks WHERE id = ?", (task_id,),
++    ).fetchone()
++    rrow = conn.execute("SELECT profile FROM task_runs WHERE id = ?", (run_id,)).fetchone()
++    agent = cl_agent or (rrow["profile"] if rrow else None) or wr_payload.get("agent")
++    if agent is None and trow is not None:
++        agent = trow["assignee"]
++    out: dict[str, Any] = {}
++    if agent is not None:
++        out["rate_limit_agent"] = agent
++    if has_ov:
++        out["rate_limit_provider_override"] = cl_po
++        out["rate_limit_model_override"] = cl_mo
++    elif trow is not None:
++        out["rate_limit_provider_override"] = trow["provider_override"]
++        out["rate_limit_model_override"] = trow["model_override"]
++    for src_key, dst_key in (("provider", "rate_limit_provider"), ("model", "rate_limit_model")):
++        val = wr_payload.get(src_key)
++        if isinstance(val, str) and val:
++            out[dst_key] = val
++    return out
++
++
++def _record_rate_limit_reset(
++    conn: Optional[sqlite3.Connection], task_id: str, dead: Any, *, board: Optional[str] = None,
++) -> None:
++    """Stamp route, ``failure_reason``, and ``quota_resets_at`` onto a rate-limited booking."""
++    if conn is not None:
++        run_id = _resolve_run_id(conn, task_id, None)
++        if run_id is not None:
++            wr_payload, _, _ = _run_worker_result(conn, task_id, run_id)
++            dead.event_payload.update(_run_route_snapshot(conn, task_id, run_id, wr_payload))
++            reason = wr_payload.get("failure_reason")
++            if isinstance(reason, str) and reason.strip():
++                dead.event_payload["failure_reason"] = reason.strip()
++    resets_at, is_temp = _inspect_rate_limit_evidence(conn, task_id, board=board)
++    if is_temp:
++        return
++    if resets_at is not None:
++        now = time.time()
++        stored = math.ceil(resets_at) if resets_at > now else int(resets_at)
++        dead.event_payload["quota_resets_at"] = stored
++        if resets_at > now:
++            dead.error_text += f" — provider window reopens at {_iso_utc(resets_at)}"
++
++
++def _inspect_rate_limit_evidence(
++    conn: Optional[sqlite3.Connection], task_id: str, *, board: Optional[str] = None,
++    run_id: Optional[int] = None,
++) -> tuple[Optional[float], bool]:
++    """Single-pass read of one run's ``(reset_epoch_or_None, is_temporary_failure)``."""
++    from agent.retry_utils import reset_instant_from_message
++
++    now = time.time()
++    horizon = _resolve_rate_limit_reset_max_seconds()
++    texts: list[str] = []
++    anchor = now
++    run_started_at = None
++    has_worker_result = False
++    failure_reason = None
++    if conn is not None:
++        run_id = _resolve_run_id(conn, task_id, run_id)
++        if run_id is not None:
++            ended = conn.execute(
++                "SELECT started_at, ended_at FROM task_runs WHERE id = ?", (run_id,),
++            ).fetchone()
++            run_started_at = _kb._to_epoch(ended["started_at"]) if ended is not None else None
++            ended_at = _kb._to_epoch(ended["ended_at"]) if ended is not None else None
++            payload, event_at, has_worker_result = _run_worker_result(conn, task_id, run_id)
++            anchors = [t for t in (event_at, ended_at) if t is not None]
++            if anchors:
++                anchor = min(anchors)
++            failure_reason = payload.get("failure_reason")
++            if _is_temporary_failure(failure_reason, []):
++                return None, True
++            for key in ("failure_resets_at", "resets_at", "quota_resets_at"):
++                val = _finite_positive_float(payload.get(key))
++                if val is not None:
++                    # A structured reset that already passed must return directly so the guard
++                    # releases immediately instead of falling through to message text.
++                    if val <= now:
++                        return val, False
++                    return (val if (val - anchor) <= horizon else None), False
++            if isinstance(payload.get("last_output"), str):
++                texts.append(payload["last_output"])
++    if not has_worker_result and run_id is not None:
++        log_text = _attempt_log_text(conn, task_id, run_id, run_started_at, board=board)
++        if log_text:
++            texts.append(log_text)
++    if _is_temporary_failure(failure_reason, texts):
++        return None, True
++    for text in texts:
++        instant = reset_instant_from_message(text, now=anchor)
++        if instant is not None and 0 < instant - anchor <= horizon:
++            return instant, False
++    return None, False
++
++
++def _rate_limit_reset_hint(
++    conn: Optional[sqlite3.Connection], task_id: str, *, board: Optional[str] = None,
++    run_id: Optional[int] = None,
++) -> Optional[float]:
++    """Epoch the failed run's provider said its usage window reopens, or None."""
++    resets_at, _ = _inspect_rate_limit_evidence(conn, task_id, board=board, run_id=run_id)
++    return resets_at
++
++
++def _run_route_key(row: sqlite3.Row) -> tuple[Any, Any, Any]:
++    meta = _kb._json_dict(row["metadata"])
++    agent = meta.get("rate_limit_agent") or row["profile"]
++    provider = meta.get("rate_limit_provider_override") or meta.get("rate_limit_provider")
++    model = meta.get("rate_limit_model_override") or meta.get("rate_limit_model")
++    return (agent, provider, model)
++
++
++def _rate_limit_route_changed(
++    conn: sqlite3.Connection, task_id: str, latest_run: sqlite3.Row,
++) -> bool:
++    """True when the task's agent, provider, or model changed since ``latest_run`` hit the limit."""
++    trow = conn.execute(
++        "SELECT assignee, provider_override, model_override FROM tasks WHERE id = ?", (task_id,),
++    ).fetchone()
++    if trow is None:
++        return False
++    meta = _kb._json_dict(latest_run["metadata"])
++    run_id = int(latest_run["id"])
++    has_cl_ov, cl_agent, cl_po, cl_mo = _run_claimed_route(conn, task_id, run_id)
++    run_agent = meta.get("rate_limit_agent") or cl_agent or latest_run["profile"]
++    if run_agent is not None and trow["assignee"] != run_agent:
++        return True
++    cur_po, cur_mo = trow["provider_override"], trow["model_override"]
++    rt_p, rt_m = meta.get("rate_limit_provider"), meta.get("rate_limit_model")
++    if "rate_limit_provider_override" in meta or "rate_limit_model_override" in meta:
++        old_po, old_mo = meta.get("rate_limit_provider_override"), meta.get("rate_limit_model_override")
++        has_ov = True
++    else:
++        old_po, old_mo, has_ov = cl_po, cl_mo, has_cl_ov
++    if has_ov:
++        if (cur_po, cur_mo) == (old_po, old_mo):
++            return False
++        # Pinning the exact same resolved runtime (provider, model) that just failed is a no-op.
++        if rt_p and rt_m and (cur_po, cur_mo) == (rt_p, rt_m):
++            return False
++        return True
++    # Legacy/direct-SQL run with no claimed snapshot: lift if an override was set after run start.
++    started_at = _kb._to_epoch(latest_run["started_at"]) if "started_at" in latest_run.keys() else None
++    if started_at is None:
++        started_at = _kb._to_epoch(latest_run["ended_at"])
++    if started_at is not None and any(
++        _rows_since(conn, "task_events", task_id, int(started_at), "AND kind = 'model_override_set'")
++    ):
++        if rt_p and rt_m and (cur_po, cur_mo) == (rt_p, rt_m):
++            return False
++        return True
++    return False
++
++
++def _rate_limit_streak(
++    conn: sqlite3.Connection, task_id: str, *, route: Optional[tuple[Any, Any, Any]] = None,
++    limit: int = 12,
++) -> int:
++    """Consecutive quota/billing ``rate_limited`` runs at the newest closed run on the same route."""
++    rows = conn.execute(
++        "SELECT id, profile, outcome, metadata FROM task_runs "
++        "WHERE task_id = ? AND ended_at IS NOT NULL "
++        "ORDER BY ended_at DESC, id DESC LIMIT ?",
++        (task_id, max(1, int(limit))),
++    ).fetchall()
++    streak = 0
++    for row in rows:
++        if row["outcome"] != "rate_limited":
++            break
++        meta = _kb._json_dict(row["metadata"])
++        reason = meta.get("failure_reason")
++        if isinstance(reason, str) and reason.strip() and reason.strip() not in _QUOTA_BACKOFF_REASONS:
++            break
++        if route is not None and _run_route_key(row) != route:
++            break
++        streak += 1
++    return streak
++
++
++def rate_limit_hold(
++    conn: sqlite3.Connection, task_id: str, latest_run, now: int, base_cooldown: int,
++    *, board: Optional[str] = None,
++) -> Optional[str]:
++    """``"rate_limit_cooldown"`` while a provider-wall run's next attempt is still held, else None.
++
++    Lifted immediately if the operator switched the task's agent, provider, or model. Temporary
++    failures (timeouts, 5xx server errors, overload) stay on the flat ``base_cooldown``. Quota and
++    billing failures honour a recorded reset instant (releasing immediately once passed) and
++    otherwise double per consecutive quota-wall run up to ``rate_limit_max_cooldown_seconds``.
++    """
++    ended_at = _kb._to_epoch(latest_run["ended_at"])
++    if ended_at is None:
++        return None
++    if _rate_limit_route_changed(conn, task_id, latest_run):
++        return None
++    meta = _kb._json_dict(latest_run["metadata"])
++    meta_reason = meta.get("failure_reason")
++    if isinstance(meta_reason, str) and meta_reason.strip():
++        if meta_reason.strip() not in _QUOTA_BACKOFF_REASONS:
++            return "rate_limit_cooldown" if (now - ended_at) < base_cooldown else None
++    resets_at = _finite_positive_float(meta.get("quota_resets_at"))
++    if resets_at is None:
++        resets_at, is_temp = _inspect_rate_limit_evidence(
++            conn, task_id, board=board, run_id=int(latest_run["id"]),
++        )
++        if is_temp:
++            return "rate_limit_cooldown" if (now - ended_at) < base_cooldown else None
++    if resets_at is not None:
++        horizon = _resolve_rate_limit_reset_max_seconds()
++        if now >= resets_at:
++            return None
++        if 0 < resets_at - now <= horizon:
++            return "rate_limit_cooldown"
++    hold = base_cooldown
++    ceiling = _resolve_rate_limit_max_cooldown_seconds()
++    streak = _rate_limit_streak(conn, task_id, route=_run_route_key(latest_run))
++    for _ in range(max(0, streak - 1)):
++        if hold >= ceiling:
++            break
++        hold = min(hold * 2, ceiling)
++    return "rate_limit_cooldown" if (now - ended_at) < hold else None
++
++
+ def check_respawn_guard(
+     conn: sqlite3.Connection, task_id: str, *, lane: str = "ready",
++    board: Optional[str] = None,
+ ) -> Optional[str]:
+     """Return a guard reason if ``task_id`` should NOT be re-spawned, else None.
+ 
+@@ -85,7 +479,7 @@ def check_respawn_guard(
+     #    forever, spaced, and reaches neither the breaker nor blocker_auth.
+     rl_cooldown = _kb._resolve_rate_limit_cooldown_seconds()
+     latest_run = conn.execute(
+-        "SELECT outcome, ended_at, metadata, error FROM task_runs "
++        "SELECT id, profile, outcome, started_at, ended_at, metadata, error FROM task_runs "
+         "WHERE task_id = ? AND ended_at IS NOT NULL "
+         "ORDER BY ended_at DESC, id DESC LIMIT 1",  # runs end on whole seconds: the later insert wins a tie
+         (task_id,),
+@@ -100,13 +494,9 @@ def check_respawn_guard(
+             # Cooldown disabled — respawn immediately, skipping blocker_auth so
+             # the stamped rate-limit text doesn't re-trap the task.
+             return None
+-        ended_at = _kb._to_epoch(latest_run["ended_at"])
+-        if ended_at is not None and (now - ended_at) < rl_cooldown:
+-            return "rate_limit_cooldown"
+-        # Cooldown elapsed — return early so blocker_auth doesn't catch the
+-        # stamped rate-limit text; this path intentionally retries forever
+-        # (spaced by the cooldown) until quota returns or a real run supersedes it.
+-        return None
++        # Hold elapsed returns None here (not a fall-through): the stamped quota text would
++        # otherwise re-trap the task in ``blocker_auth``.
++        return rate_limit_hold(conn, task_id, latest_run, now, rl_cooldown, board=board)
+ 
+     # 2. Quota / auth blocker: retrying immediately will not help.  The text
+     #    judged is normally the LATEST ended run's own ``error`` (fallbacks in
+diff --git a/hermes_cli/kanban_worker_log.py b/hermes_cli/kanban_worker_log.py
+index bce657f8b5..c0ace22655 100644
+--- a/hermes_cli/kanban_worker_log.py
++++ b/hermes_cli/kanban_worker_log.py
+@@ -4,12 +4,18 @@ from __future__ import annotations
+ 
+ import contextlib
+ import os
++import threading
+ from pathlib import Path
+ from typing import Optional
+ 
+ DEFAULT_LOG_ROTATE_BYTES = 2 * 1024 * 1024   # 2 MiB
+ DEFAULT_LOG_BACKUP_COUNT = 1
+ 
++# Exact post-rotation byte offsets captured when ``_default_spawn`` opens a worker log,
++# consumed once by ``_spawn_one`` so the respawn guard reads only the current attempt's slice.
++_SPAWN_LOG_OFFSETS_LOCK = threading.Lock()
++_SPAWN_LOG_OFFSETS: dict[tuple[str, str], int] = {}
++
+ 
+ def worker_log_rotation_config(kanban_cfg: Optional[dict] = None) -> tuple[int, int]:
+     """Return ``(rotate_bytes, backup_count)`` for worker log rotation.
+@@ -96,3 +102,57 @@ def open_task_worker_log(task, board: Optional[str]):
+     log_path = _kb.worker_log_path(task.id, board=board)
+     log_path.parent.mkdir(parents=True, exist_ok=True)
+     return open_worker_log(log_path)
++
++
++def worker_log_size(task_id: str, *, board: Optional[str] = None) -> int:
++    """Current byte size of ``task_id``'s worker log, or 0 when missing/unreadable."""
++    from hermes_cli import kanban_db as _kb
++    try:
++        return _kb.worker_log_path(task_id, board=board).stat().st_size
++    except OSError:
++        return 0
++
++
++def record_spawn_log_offset(task_id: str, board: Optional[str], offset: int) -> None:
++    """Stash the post-rotation launch byte offset for ``_spawn_one`` to persist."""
++    with _SPAWN_LOG_OFFSETS_LOCK:
++        _SPAWN_LOG_OFFSETS[(task_id, board or "")] = max(0, int(offset))
++
++
++def consume_spawn_log_offset(
++    task_id: str, board: Optional[str], *, fallback: Optional[int] = None,
++) -> Optional[int]:
++    """Pop the launch offset recorded by ``_default_spawn``, falling back to ``fallback``."""
++    with _SPAWN_LOG_OFFSETS_LOCK:
++        recorded = _SPAWN_LOG_OFFSETS.pop((task_id, board or ""), None)
++    if recorded is not None:
++        return recorded
++    return max(0, int(fallback)) if fallback is not None else None
++
++
++def read_worker_log_from_offset(
++    task_id: str, offset: int, *, tail_bytes: int = 4000, board: Optional[str] = None,
++) -> str:
++    """Read only the bytes written at or after ``offset`` (never prior attempts' output).
++
++    If the file rotated or shrank below ``offset``, reads from byte 0; if nothing was appended
++    after ``offset``, returns ``""``. Caps reads at the final ``tail_bytes`` of the current
++    attempt's slice so a large attempt log stays bounded without dipping below ``offset``.
++    """
++    from hermes_cli import kanban_db as _kb
++    path = _kb.worker_log_path(task_id, board=board)
++    try:
++        with open(path, "rb") as f:
++            size = os.fstat(f.fileno()).st_size
++            start = 0 if offset < 0 or offset > size else offset
++            if start >= size:
++                return ""
++            read_start = max(start, size - tail_bytes) if tail_bytes > 0 else start
++            f.seek(read_start)
++            if read_start > start:
++                probe = f.tell()
++                if not f.readline().endswith(b"\n") and f.tell() >= size:
++                    f.seek(probe)
++            return f.read().decode("utf-8", errors="replace")
++    except OSError:
++        return ""
