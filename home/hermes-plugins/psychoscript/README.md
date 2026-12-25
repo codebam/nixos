@@ -6,7 +6,7 @@ Pure Python, zero external dependencies.
 
 ## Tools
 
-- `psychoscript_execute(code, timeout_ms=30000)` — Compiles a strict-mode JavaScript subset to bytecode and executes it on a confined stack VM with access to registered Hermes tools (`tools.<name>({...})`, `tools.<namespace>.<name>({...})`, `tools.call(name, args)`) and lazy tool discovery (`search(query)` / `tools.search(query)`).
+- `psychoscript_execute(code, timeout_ms=30000)` — Compiles a strict-mode JavaScript subset to bytecode and executes it on a confined stack VM with access to registered Hermes tools (`tools.terminal({ command, workdir })`, `tools.shell.exec({ command, cwd, timeout_ms })`, `tools.<name>({...})`, `tools.<namespace>.<name>({...})`, `tools.call(name, args)`) and lazy tool discovery (`search(query)` / `tools.search(query)`), up to `timeout_ms=600000`.
 - `psychoscript_resume(snapshot, timeout_ms=30000)` — Resumes a suspended run from its build-pinned base64 snapshot (`zlib` + JSON).
 - `psychoscript_search(query, limit=10)` — Field-weighted BM25 search over the Hermes tool catalog.
 

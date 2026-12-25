@@ -1930,6 +1930,13 @@ class ProgramRun:
                 "logs": self.logs,
                 "metadata": self.metadata,
             }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "error": {"kind": type(exc).__name__, "message": str(exc)},
+                "logs": self.logs,
+                "metadata": self.metadata,
+            }
 
 
 _NO_RETURN = object()
