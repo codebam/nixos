@@ -352,9 +352,10 @@ let
     Commit gates: commit with `git commit --no-verify`. Do not run the repo's
     pre-commit hook, whole-repo formatters, or repo-wide linters.
     Terminal execution: the direct `terminal` tool is disabled; execute shell
-    commands through `psychoscript_execute` (load it via `tool_search` /
-    `tool_describe` if deferred) by calling
-    `await tools.terminal({ command: "..." })`.
+    commands through `psychoscript_execute` (discover via `tool_search` /
+    `tool_describe` and invoke via `tool_call` if deferred) by calling
+    `tools.shell.exec({ command: "...", cwd: "..." })` or
+    `tools.terminal({ command: "..." })`.
   '';
 
   delegationPolicy = ''
@@ -613,9 +614,9 @@ let
           $base
           | del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["file", "web", "skills"],
-              "gui": ["file", "web", "skills"],
-              "telegram": ["file", "web", "skills"]
+              "cli": ["file", "web", "skills", "tool_search", "psychoscript"],
+              "gui": ["file", "web", "skills", "tool_search", "psychoscript"],
+              "telegram": ["file", "web", "skills", "tool_search", "psychoscript"]
             }
           | .agent.disabled_toolsets = [
               "terminal", "browser", "vision", "computer_use", "image_gen", "tts",
@@ -632,9 +633,9 @@ let
         yq '
           del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["file", "web", "skills"],
-              "gui": ["file", "web", "skills"],
-              "telegram": ["file", "web", "skills"]
+              "cli": ["file", "web", "skills", "tool_search", "psychoscript"],
+              "gui": ["file", "web", "skills", "tool_search", "psychoscript"],
+              "telegram": ["file", "web", "skills", "tool_search", "psychoscript"]
             }
           | .agent.disabled_toolsets = [
               "terminal", "browser", "vision", "computer_use", "image_gen", "tts",
@@ -1110,9 +1111,11 @@ in
         # `skills` toolset is enabled via the platform_toolsets allowlist below
         # (cli/gui/telegram) -- `disabled_toolsets` alone cannot enable it,
         # because a set allowlist excludes every unlisted toolset, skill_manage
-        # included. `skills_hub` (the remote hub) remains disabled; everything
-        # else (file, browser, vision, image_gen, tts, memory, session_search,
-        # tool_search) is enabled via disabled_toolsets + the allowlist.
+        # included. `skills_hub` (the remote hub) and direct `terminal` remain
+        # disabled (`terminal` is replaced by `psychoscript`); everything else
+        # (file, browser, vision, image_gen, tts, memory, session_search,
+        # tool_search, psychoscript) is enabled via disabled_toolsets + the
+        # allowlist.
         disabled_toolsets = [
           "skills_hub"
           "terminal"
@@ -1168,6 +1171,7 @@ in
           "tts"
           "session_search"
           "tool_search"
+          "psychoscript"
         ];
         gui = [
           "web"
@@ -1183,6 +1187,7 @@ in
           "tts"
           "session_search"
           "tool_search"
+          "psychoscript"
         ];
         telegram = [
           "web"
@@ -1190,6 +1195,8 @@ in
           "skills"
           "delegation"
           "computer_use"
+          "tool_search"
+          "psychoscript"
         ];
       };
       # Live-desk CUA: native Wayland backend against the user's Viewport
@@ -1970,6 +1977,8 @@ in
               "web"
               "file"
               "skills"
+              "tool_search"
+              "psychoscript"
             ];
           };
           agent = specialistBaseConfig.agent // {
@@ -2248,6 +2257,8 @@ in
               "computer_use"
               "web"
               "skills"
+              "tool_search"
+              "psychoscript"
             ];
           };
           agent = specialistBaseConfig.agent // {
@@ -2375,6 +2386,11 @@ in
                 | if any_c(. == "psychoscript") then . else . + ["psychoscript"] end
                 | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
+              | (.platform_toolsets | select(tag == "!!map") | .[] | select(tag == "!!seq" and length > 0)) |= (
+                  map(select(. != "terminal"))
+                  | if any_c(. == "tool_search") then . else . + ["tool_search"] end
+                  | if any_c(. == "psychoscript") then . else . + ["psychoscript"] end
+                )
               | del(.stt.providers.ember-audio)
               | del(.plugins.entries.ember-stt.settings.key_file)
               | del(.mcp_servers.memory)
