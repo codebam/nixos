@@ -130,10 +130,14 @@ in
       oauthSecretFile = config.sops.secrets.nixbot-oauth-secret.path;
     };
 
-    # Proven required on this Lix host (see caveats at the top): the
-    # pkgs nix-eval-jobs replaced by modules/lix.nix fails to evaluate
-    # inside nixbot; upstream's own patched package evaluates cleanly.
-    packages.nix-eval-jobs = inputs.nixbot.packages.${pkgs.stdenv.hostPlatform.system}.nix-eval-jobs;
+    # Proven required on this Lix host (see caveats at the top): the host's
+    # pkgs.nix-eval-jobs is replaced by Lix (incompatible with nixbot), while
+    # nixbot's own wrapper pins nixComponents_2_35 against nixpkgs' bumped
+    # nix-eval-jobs 2.36.0 (missing nix/store/derivation/full-inputs.hh).
+    # Un-overridden upstream nixpkgs nix-eval-jobs (>= 2.36.0) already pairs
+    # with matching nixComponents (and includes all 2.35.3+ fixes + passthru.nix).
+    packages.nix-eval-jobs =
+      inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}.nix-eval-jobs;
 
     # Database: upstream defaults to a local PostgreSQL (peer auth over
     # the unix socket); no extra wiring needed before enablement.

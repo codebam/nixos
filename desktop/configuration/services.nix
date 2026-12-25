@@ -471,63 +471,76 @@ in
               port = 80;
             }
           ];
+          # Access control lives on each proxied location rather than server{}
+          # so gixy's return_bypasses_allow_deny check does not trip on the
+          # bare-path 301 redirects (`= /chat`, `= /hermes`).
           extraConfig = ''
             absolute_redirect off;
-            allow 100.64.0.0/10;
-            allow fd7a:115c:a1e0::/48;
-            allow 127.0.0.1;
-            allow ::1;
-            deny all;
           '';
-          locations = {
-            "/lidarr" = {
-              proxyPass = "http://127.0.0.1:8686";
-              proxyWebsockets = true;
-            };
-            "/prowlarr" = {
-              proxyPass = "http://127.0.0.1:9696";
-              proxyWebsockets = true;
-            };
-            "/navidrome" = {
-              proxyPass = "http://127.0.0.1:4533";
-              proxyWebsockets = true;
-              extraConfig = ''
-                proxy_set_header X-Forwarded-Protocol $scheme;
+          locations =
+            let
+              tailnetAllow = ''
+                allow 100.64.0.0/10;
+                allow fd7a:115c:a1e0::/48;
+                allow 127.0.0.1;
+                allow ::1;
+                deny all;
               '';
+            in
+            {
+              "/lidarr" = {
+                proxyPass = "http://127.0.0.1:8686";
+                proxyWebsockets = true;
+                extraConfig = tailnetAllow;
+              };
+              "/prowlarr" = {
+                proxyPass = "http://127.0.0.1:9696";
+                proxyWebsockets = true;
+                extraConfig = tailnetAllow;
+              };
+              "/navidrome" = {
+                proxyPass = "http://127.0.0.1:4533";
+                proxyWebsockets = true;
+                extraConfig = ''
+                  ${tailnetAllow}
+                  proxy_set_header X-Forwarded-Protocol $scheme;
+                '';
+              };
+              # Built-in llama-server SvelteKit WebUI (relative base path derived
+              # from location, so bare /chat must redirect to /chat/).
+              "= /chat".return = "301 /chat/";
+              "/chat/" = {
+                proxyPass = "http://127.0.0.1:8080/";
+                proxyWebsockets = true;
+                extraConfig = ''
+                  ${tailnetAllow}
+                  proxy_buffering off;
+                  proxy_cache off;
+                  proxy_read_timeout 600s;
+                  client_max_body_size 100m;
+                '';
+              };
+              # Local Hermes Webapp gateway (home/hermes.nix), served under
+              # /hermes/ with webapp.public_url matching this MagicDNS name.
+              # X-Forwarded-Prefix is required so the SPA and login URLs mount
+              # under /hermes.
+              "= /hermes".return = "301 /hermes/";
+              "/hermes/" = {
+                proxyPass = "http://127.0.0.1:9119/";
+                proxyWebsockets = true;
+                extraConfig = ''
+                  ${tailnetAllow}
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Forwarded-Prefix /hermes;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto https;
+                  proxy_buffering off;
+                  proxy_cache off;
+                  proxy_read_timeout 3600s;
+                '';
+              };
             };
-            # Built-in llama-server SvelteKit WebUI (relative base path derived
-            # from location, so bare /chat must redirect to /chat/).
-            "= /chat".return = "301 /chat/";
-            "/chat/" = {
-              proxyPass = "http://127.0.0.1:8080/";
-              proxyWebsockets = true;
-              extraConfig = ''
-                proxy_buffering off;
-                proxy_cache off;
-                proxy_read_timeout 600s;
-                client_max_body_size 100m;
-              '';
-            };
-            # Local Hermes Webapp gateway (home/hermes.nix), served under
-            # /hermes/ with webapp.public_url matching this MagicDNS name.
-            # X-Forwarded-Prefix is required so the SPA and login URLs mount
-            # under /hermes.
-            "= /hermes".return = "301 /hermes/";
-            "/hermes/" = {
-              proxyPass = "http://127.0.0.1:9119/";
-              proxyWebsockets = true;
-              extraConfig = ''
-                proxy_set_header Host $host;
-                proxy_set_header X-Forwarded-Prefix /hermes;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto https;
-                proxy_buffering off;
-                proxy_cache off;
-                proxy_read_timeout 3600s;
-              '';
-            };
-          };
         };
       };
     };

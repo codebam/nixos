@@ -8,7 +8,7 @@
   buildNpmPackage,
   fetchFromGitHub,
   makeWrapper,
-  nodejs_latest,
+  nodejs_24,
 }:
 
 buildNpmPackage (finalAttrs: {
@@ -22,7 +22,9 @@ buildNpmPackage (finalAttrs: {
     hash = "sha256-n8EcM/pIZaoTs/0Qk45ghJ/Bp4NUzCuYIe/fizq4bbE=";
   };
 
-  nodejs = nodejs_latest;
+  # Pin Node 24 LTS (>= 22 required); nodejs_latest (27-alpha / npm 12) breaks
+  # nixpkgs' npmInstallHook jq parser.
+  nodejs = nodejs_24;
   npmDepsHash = "sha256-6Ejwn3g97zoWI4WeH+pGlfYaZLyBdjvYfT97MwW1b88=";
 
   nativeBuildInputs = [ makeWrapper ];
@@ -32,7 +34,7 @@ buildNpmPackage (finalAttrs: {
   # with a wrapper that pins the store's node, matching google-calendar-mcp.nix.
   postInstall = ''
     rm -f "$out/bin/obsidian-mcp"
-    makeWrapper ${lib.getExe' nodejs_latest "node"} "$out/bin/obsidian-mcp" \
+    makeWrapper ${lib.getExe' nodejs_24 "node"} "$out/bin/obsidian-mcp" \
       --add-flags "$out/lib/node_modules/obsidian-mcp/dist/main.js"
   '';
 
