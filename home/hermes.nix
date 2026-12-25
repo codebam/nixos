@@ -227,6 +227,7 @@ let
           agent/retry_utils.py \
           agent/turn_recovery.py \
           gateway/session_kanban.py \
+          gateway/session_managed_worker.py \
           hermes_cli/config_defaults.py \
           hermes_cli/config_env_routing.py \
           hermes_cli/config_schema.py \
@@ -243,11 +244,13 @@ let
 
         patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/pr-176461-kanban-quota-wall-hold.patch"
         patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/pr-161288-usage-window-fallback.patch"
+        patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/session-managed-worker-pythonpath.patch"
 
         "$hermes_py" -m py_compile \
           "$out"/agent/retry_utils.py \
           "$out"/agent/turn_recovery.py \
           "$out"/gateway/session_kanban.py \
+          "$out"/gateway/session_managed_worker.py \
           "$out"/hermes_cli/config_defaults.py \
           "$out"/hermes_cli/config_env_routing.py \
           "$out"/hermes_cli/config_schema.py \
@@ -258,18 +261,20 @@ let
           "$out"/hermes_cli/web_server_config.py
 
         out="$out" PYTHONPATH="$out:$site_pkgs" "$hermes_py" -c '
-        import os
+        import inspect, os
         import agent.retry_utils as ru
         import agent.turn_recovery as tr
         import gateway.session_kanban as sk
+        import gateway.session_managed_worker as smw
         import hermes_cli.config_defaults as cd
         import hermes_cli.config_schema as cs
         import hermes_cli.kanban_db_respawn_guard as rg
         import hermes_cli.kanban_worker_log as kwl
 
         out = os.environ["out"]
-        for mod in (ru, tr, sk, cd, cs, rg, kwl):
+        for mod in (ru, tr, sk, smw, cd, cs, rg, kwl):
             assert mod.__file__.startswith(out + "/"), f"not shadowed: {mod.__file__}"
+        assert "pin_hermes_tree_on_pythonpath" in inspect.getsource(smw._worker_env)
         assert cs.FallbackSection.defaults()["on_usage_window"] is False
         assert cd.DEFAULT_CONFIG["fallback"]["on_usage_window"] is False
         assert callable(tr._fallback_on_usage_window)
