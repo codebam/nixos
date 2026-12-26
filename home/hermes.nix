@@ -1427,9 +1427,23 @@ in
           }
           {
             name = "security";
-            description = "Security-focused worker: Kimi k3.2-flash via kimi-coding-plan (1M context, high reasoning) for security review, vulnerability analysis, and defensive security engineering.";
+            description = "Security-focused worker: Kimi k3.2-flash via kimi-coding-plan (1M context, high reasoning) for security review, vulnerability analysis, and defensive security engineering; fallbacks: DeepSeek v4.1 Flash 1214 via Nous, direct DeepSeek, then OpenRouter.";
             provider = "custom:kimi-coding-plan";
             model = "k3.2-flash";
+            fallback_providers = [
+              {
+                provider = "nous";
+                model = "deepseek/deepseek-v4.1-flash-1214";
+              }
+              {
+                provider = "deepseek";
+                model = "deepseek-flash";
+              }
+              {
+                provider = "openrouter";
+                model = "deepseek/deepseek-v4.1-flash-1214";
+              }
+            ];
           }
           {
             name = "intelligent";
@@ -2379,9 +2393,23 @@ in
               ];
             };
           };
-          # Fail cleanly on Kimi plan outage rather than silently burning paid
-          # fallback tokens (mirrors the `security` delegation route).
-          fallback_providers = [ ];
+          # Fall back from Kimi Coding Plan to DeepSeek v4.1 Flash 1214 across
+          # Nous, direct DeepSeek (`deepseek-flash`), and OpenRouter when Kimi's
+          # 5-hour usage window is exhausted (mirrors the `security` delegation route).
+          fallback_providers = [
+            {
+              provider = "nous";
+              model = "deepseek/deepseek-v4.1-flash-1214";
+            }
+            {
+              provider = "deepseek";
+              model = "deepseek-flash";
+            }
+            {
+              provider = "openrouter";
+              model = "deepseek/deepseek-v4.1-flash-1214";
+            }
+          ];
           platform_toolsets = {
             cli = [
               "file"
