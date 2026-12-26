@@ -38,7 +38,12 @@ in
   systemd.user = {
     services = {
       hermes-merge-train = {
-        Unit.Description = "Merge finished viewport Kanban branches into main";
+        Unit = {
+          Description = "Merge finished viewport Kanban branches into main";
+          # Timer-driven oneshot: never block home-manager activation waiting
+          # for a multi-minute merge-train run to restart during switch.
+          X-SwitchMethod = "keep-old";
+        };
         Service = {
           Type = "oneshot";
           ExecStart = "${lib.getExe mergeTrain}";
@@ -64,7 +69,12 @@ in
       # (see merge-train-artery-vein.py). Runs on persistent nixos-server where
       # /srv/git/{vein,artery} and the artery-vein Kanban board live.
       hermes-artery-vein-merge-train = lib.mkIf (osConfig.networking.hostName == "nixos-server") {
-        Unit.Description = "Merge finished artery and vein Kanban branches into main";
+        Unit = {
+          Description = "Merge finished artery and vein Kanban branches into main";
+          # Timer-driven oneshot: never block home-manager activation waiting
+          # for a multi-minute merge-train run to restart during switch.
+          X-SwitchMethod = "keep-old";
+        };
         Service = {
           Type = "oneshot";
           ExecStart = "${lib.getExe mergeTrainArteryVein}";
