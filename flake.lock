@@ -352,11 +352,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798232964,
-        "narHash": "sha256-Er6PQ77XjS2bVsV00iz/3V0r+0BAcdG+YihL+aDHncI=",
+        "lastModified": 1798246369,
+        "narHash": "sha256-MeW/5R/bP2SWvVx40KmjJX4/zubk8gjiKsqaHnAXT40=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "6dd407455c6254056397359e481c9101dfa60ca8",
+        "rev": "c36f9ca47c75c64834ac01e21df42609f42c6b3f",
         "type": "github"
       },
       "original": {
@@ -548,11 +548,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1798221353,
-        "narHash": "sha256-LhWTxE/cYbe28pESv1+D3O5kuLtzp7k8DQKzXYOXNus=",
+        "lastModified": 1798242076,
+        "narHash": "sha256-5hmXESNyp80Qgwx6CJRWzXt7+d1KZ0ASKj72I1Ibt5w=",
         "owner": "4evy",
         "repo": "nixcord",
-        "rev": "a7254c307e1e1e567b12f5eecd916d9ebe61e04e",
+        "rev": "1b87ff818652c09ed04ee02eec95c546bc851aef",
         "type": "github"
       },
       "original": {
@@ -823,11 +823,11 @@
         "tinted-zed": "tinted-zed"
       },
       "locked": {
-        "lastModified": 1798169277,
-        "narHash": "sha256-q9+qlkuZjCX4sjnFcOPgBmlKtfjplWV8+YOpXrqM230=",
+        "lastModified": 1798241621,
+        "narHash": "sha256-zd/L+cAfFntSCH21UnCclwcpSAkP8e6x6fn4SF0v+38=",
         "owner": "danth",
         "repo": "stylix",
-        "rev": "cb2396d1b555ba79fe91dcb09b9710e3a9439b60",
+        "rev": "a8619dc492ca595b21330e3b0b0ff2bc6fe1a5a8",
         "type": "github"
       },
       "original": {
