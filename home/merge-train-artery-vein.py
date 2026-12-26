@@ -38,6 +38,7 @@ REPOS = [
 ]
 BATCH_SIZE = int(os.environ.get("MERGE_TRAIN_BATCH_SIZE", "8"))
 MAX_MERGES_PER_REPO = int(os.environ.get("MERGE_TRAIN_MAX_MERGES", "40"))
+MAX_PHASE1_SECONDS = int(os.environ.get("MERGE_TRAIN_PHASE1_SECONDS", "240"))
 MAX_OPEN_ESCALATIONS = int(os.environ.get("MERGE_TRAIN_MAX_OPEN_ESC", "12"))
 MAX_OPEN_PER_PROFILE = int(os.environ.get("MERGE_TRAIN_MAX_OPEN_PER_PROFILE", "6"))
 GATE_TIMEOUT = int(os.environ.get("MERGE_TRAIN_GATE_TIMEOUT", "600"))
@@ -201,6 +202,9 @@ def load_devshell_env(repo: Path) -> dict[str, str]:
         if b"=" in item:
             k, v = item.split(b"=", 1)
             env[k.decode("utf-8", "surrogateescape")] = v.decode("utf-8", "surrogateescape")
+    # Disable blood test verdict caching so cross-branch merges cannot inherit
+    # stale PASS verdicts when another branch changed runtime/test semantics.
+    env["BLOOD_NO_VERDICT_CACHE"] = "1"
     return env
 
 
@@ -265,25 +269,25 @@ def needs_js_gate(repo_name: str, files: list[str]) -> bool:
     return False
 
 
-def run_gate(
+def _run_gate_commands(
     repo: Path,
     repo_name: str,
-    base: str,
+    *,
+    run_blood: bool,
+    run_js: bool,
+    reload_devshell: bool,
     dev_env_box: list[dict[str, str] | None],
+    label: str = "gate",
 ) -> tuple[int, str]:
-    """Return (0=pass, 1=fail, 2=no-gate) and failure tail."""
-    files = touched_files(repo, base, "HEAD", three_dot=False)
-    run_blood = needs_blood_gate(files)
-    run_js = needs_js_gate(repo_name, files)
+    """Run requested Blood/JS gates; return (0=pass, 1=fail, 2=no-gate) and failure tail."""
     if not run_blood and not run_js:
-        log(f"  [{repo_name}] gate: none (non-code: {len(files)} file(s))")
         return 2, ""
 
     if run_blood:
-        if dev_env_box[0] is None or any(f in ("flake.nix", "flake.lock") for f in files):
+        if dev_env_box[0] is None or reload_devshell:
             log(f"  [{repo_name}] loading nix develop env...")
             dev_env_box[0] = load_devshell_env(repo)
-        log(f"  [{repo_name}] gate: blood check --all-errors && blood test")
+        log(f"  [{repo_name}] {label}: blood check --all-errors && BLOOD_NO_VERDICT_CACHE=1 blood test")
         for cmd in (["blood", "check", "--all-errors"], ["blood", "test"]):
             try:
                 r = subprocess.run(
@@ -299,11 +303,11 @@ def run_gate(
             if r.returncode != 0:
                 combined = (r.stdout or "") + "\n" + (r.stderr or "")
                 tail = "\n".join(combined.strip().splitlines()[-25:])
-                log(f"  [{repo_name}] gate FAILED ({' '.join(cmd)} rc={r.returncode})")
+                log(f"  [{repo_name}] {label} FAILED ({' '.join(cmd)} rc={r.returncode})")
                 return 1, f"{' '.join(cmd)} exited {r.returncode}:\n{tail}"
 
     if run_js:
-        log(f"  [{repo_name}] gate: npm test")
+        log(f"  [{repo_name}] {label}: npm test")
         try:
             r = subprocess.run(
                 ["npm", "test"],
@@ -317,11 +321,52 @@ def run_gate(
         if r.returncode != 0:
             combined = (r.stdout or "") + "\n" + (r.stderr or "")
             tail = "\n".join(combined.strip().splitlines()[-25:])
-            log(f"  [{repo_name}] gate FAILED (npm test rc={r.returncode})")
+            log(f"  [{repo_name}] {label} FAILED (npm test rc={r.returncode})")
             return 1, f"npm test exited {r.returncode}:\n{tail}"
 
-    log(f"  [{repo_name}] gate: PASS")
+    log(f"  [{repo_name}] {label}: PASS")
     return 0, ""
+
+
+def run_gate(
+    repo: Path,
+    repo_name: str,
+    base: str,
+    dev_env_box: list[dict[str, str] | None],
+) -> tuple[int, str]:
+    """Return (0=pass, 1=fail, 2=no-gate) and failure tail."""
+    files = touched_files(repo, base, "HEAD", three_dot=False)
+    run_blood = needs_blood_gate(files)
+    run_js = needs_js_gate(repo_name, files)
+    if not run_blood and not run_js:
+        log(f"  [{repo_name}] gate: none (non-code: {len(files)} file(s))")
+        return 2, ""
+    return _run_gate_commands(
+        repo,
+        repo_name,
+        run_blood=run_blood,
+        run_js=run_js,
+        reload_devshell=any(f in ("flake.nix", "flake.lock") for f in files),
+        dev_env_box=dev_env_box,
+        label="gate",
+    )
+
+
+def run_baseline_gate(
+    repo: Path,
+    repo_name: str,
+    dev_env_box: list[dict[str, str] | None],
+) -> tuple[int, str]:
+    """Run full verification gate directly on clean main (no diff filtering)."""
+    return _run_gate_commands(
+        repo,
+        repo_name,
+        run_blood=True,
+        run_js=(repo_name == "artery"),
+        reload_devshell=False,
+        dev_env_box=dev_env_box,
+        label="baseline-gate",
+    )
 
 
 def cleanup_landed(repo: Path, tid: str, ref: str, commit_sha: str) -> None:
@@ -359,9 +404,9 @@ def create_escalation(
     git(repo, ["update-ref", f"refs/escalated/{issue.tid}", issue.head], check=False)
 
     gate_cmd = (
-        "`nix develop --command bash -c 'blood check --all-errors && blood test'`"
+        "`nix develop --command bash -c 'blood check --all-errors && BLOOD_NO_VERDICT_CACHE=1 blood test'`"
         if repo_name == "vein"
-        else "`nix develop --command bash -c 'blood check --all-errors && blood test'`"
+        else "`nix develop --command bash -c 'blood check --all-errors && BLOOD_NO_VERDICT_CACHE=1 blood test'`"
         " (and `npm test` if `data/shell/` or `tests/` changed)"
     )
     body = f"""Automated merge-train could not land `wt/{issue.tid}` on `main` in `{repo}` (`{repo_name}`).
@@ -422,6 +467,73 @@ Work ONLY inside the branch's own worktree (`{repo}/.worktrees/{issue.tid}`) —
     return False
 
 
+def create_baseline_escalation(
+    repo: Path,
+    repo_name: str,
+    head: str,
+    detail: str,
+) -> bool:
+    """File a single high-priority card when clean main itself fails the gate."""
+    short = head[:8]
+    wt_path = f"{repo}/.worktrees/baseline-{short}"
+    gate_cmd = (
+        "`nix develop --command bash -c 'blood check --all-errors && BLOOD_NO_VERDICT_CACHE=1 blood test'`"
+        if repo_name == "vein"
+        else "`nix develop --command bash -c 'blood check --all-errors && BLOOD_NO_VERDICT_CACHE=1 blood test && npm test'`"
+    )
+    body = f"""Automated merge-train detected that clean `main` at `{head[:12]}` in `{repo}` (`{repo_name}`) is currently failing the baseline verification gate.
+
+Phase 1 merging for `{repo_name}` is paused until `origin/main` is green again.
+
+```
+{detail[:1800]}
+```
+
+Work ONLY in a dedicated temporary worktree (`{wt_path}`) — NEVER edit `{repo}` (main checkout).
+
+1. `cd {repo} && git fetch origin`
+2. Create a temporary worktree from `origin/main`:
+   `git -C {repo} worktree add --detach {wt_path} origin/main`
+3. Reproduce and fix the failing check/test inside `{wt_path}`:
+   {gate_cmd}
+4. Commit your fix with `git commit --no-verify` (include `Assisted-by:` trailer), fetch & rebase onto `origin/main` if it moved, and push fast-forward to `origin main`:
+   `git push origin HEAD:main`
+5. Remove the temporary worktree (`git -C {repo} worktree remove --force {wt_path}`).
+6. Close this card with `kanban_complete` citing the new `main` commit SHA and passing gate output.
+"""
+    title = f"Fix red main baseline gate ({repo_name} @ {short})"
+    idem_key = f"av-baseline-{repo_name}-{short}"
+    r = subprocess.run(
+        [
+            "hermes",
+            "kanban",
+            "--board",
+            BOARD,
+            "create",
+            title,
+            "--assignee",
+            "fixer",
+            "--workspace",
+            "scratch",
+            "--priority",
+            "90",
+            "--idempotency-key",
+            idem_key,
+            "--body-file",
+            "-",
+        ],
+        input=body,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if r.returncode == 0:
+        log(f"  [{repo_name}] BASELINE ESCALATE ensured for main@{short}")
+        return True
+    log(f"  [{repo_name}] BASELINE ESCALATE FAILED for main@{short}: {(r.stderr or r.stdout).strip()[:200]}")
+    return False
+
+
 def process_repo(
     repo_name: str,
     repo: Path,
@@ -451,6 +563,26 @@ def process_repo(
         ["fetch", "--quiet", "--force", "--prune", "origin", "+refs/heads/wt/*:refs/wtremote/*"],
         check=False,
     )
+
+    dev_env_box: list[dict[str, str] | None] = [None]
+    current_main = rev_parse(repo, "main") or ""
+    broken_main_ref = rev_parse(repo, "refs/baseline-broken/main")
+    if broken_main_ref:
+        if broken_main_ref != current_main:
+            git(repo, ["update-ref", "-d", "refs/baseline-broken/main"], check=False)
+        else:
+            log(f"[{repo_name}] re-checking previously red main baseline {current_main[:8]}")
+            brc, bdetail = run_baseline_gate(repo, repo_name, dev_env_box)
+            if brc == 0:
+                git(repo, ["update-ref", "-d", "refs/baseline-broken/main"], check=False)
+                log(f"[{repo_name}] main baseline {current_main[:8]} recovered -> resuming")
+            else:
+                log(
+                    f"[{repo_name}] FATAL main baseline {current_main[:8]} still red; "
+                    f"pausing repo until fixed"
+                )
+                create_baseline_escalation(repo, repo_name, current_main, bdetail)
+                return
 
     # Collect all wt/* and wtremote/* task IDs that correspond to `status='done'` tasks.
     raw_tids: set[str] = set()
@@ -497,16 +629,16 @@ def process_repo(
         if oref:
             locked_files.update(touched_files(repo, "origin/main", oref, three_dot=True))
 
-    dev_env_box: list[dict[str, str] | None] = [None]
     deferred: list[DeferredIssue] = []
     merged_total = 0
     skipped_backed_off = 0
+    main_broken = False
 
     batch: list[tuple[str, str, str]] = []  # (tid, ref, merge_commit_sha)
     batch_base = rev_parse(repo, "main") or ""
 
     def flush_batch() -> None:
-        nonlocal batch, batch_base, merged_total
+        nonlocal batch, batch_base, merged_total, main_broken
         if not batch:
             return
         log(f"  [{repo_name}] gate(batch): {len(batch)} merge(s) since {batch_base[:8]}")
@@ -525,6 +657,31 @@ def process_repo(
             saved = list(batch)
             git(repo, ["reset", "--hard", "--quiet", batch_base])
             landed_in_bisect = 0
+            gate_failed_in_bisect = 0
+            baseline_checked = False
+            bisect_deferred_start = len(deferred)
+
+            def check_baseline_on_red_bisect() -> bool:
+                nonlocal baseline_checked, main_broken
+                baseline_checked = True
+                clean_head = rev_parse(repo, "main") or batch_base
+                log(
+                    f"  [{repo_name}] 0/{gate_failed_in_bisect} gate-tested branches passed in bisect; "
+                    f"verifying clean main baseline {clean_head[:8]}"
+                )
+                brc, bdetail = run_baseline_gate(repo, repo_name, dev_env_box)
+                if brc != 0:
+                    main_broken = True
+                    del deferred[bisect_deferred_start:]
+                    git(repo, ["update-ref", "refs/baseline-broken/main", clean_head], check=False)
+                    log(
+                        f"  [{repo_name}] FATAL main baseline gate failed at {clean_head[:8]}; "
+                        f"aborting Phase 1 and filing baseline fix card"
+                    )
+                    create_baseline_escalation(repo, repo_name, clean_head, bdetail)
+                    return True
+                return False
+
             for tid, ref, _ in saved:
                 bbase = rev_parse(repo, "main") or ""
                 bhead = rev_parse(repo, f"{ref}^{{commit}}") or ""
@@ -558,6 +715,7 @@ def process_repo(
                         git(repo, ["reset", "--hard", "--quiet", bbase])
                 else:
                     git(repo, ["reset", "--hard", "--quiet", bbase])
+                    gate_failed_in_bisect += 1
                     deferred.append(
                         DeferredIssue(
                             tid=tid,
@@ -567,13 +725,33 @@ def process_repo(
                             detail=gdetail,
                         )
                     )
+                    if landed_in_bisect == 0 and gate_failed_in_bisect >= 2 and not baseline_checked:
+                        if check_baseline_on_red_bisect():
+                            break
+            if (
+                not main_broken
+                and landed_in_bisect == 0
+                and gate_failed_in_bisect > 0
+                and not baseline_checked
+            ):
+                check_baseline_on_red_bisect()
             log(f"  [{repo_name}] bisect done: landed={landed_in_bisect}/{len(saved)}")
         batch = []
         batch_base = rev_parse(repo, "main") or ""
 
     # Phase 1: Clean sweep first — land everything that merges cleanly before escalating.
+    phase1_start = time.monotonic()
     for _, tid, ref, head in candidates:
+        if main_broken:
+            break
         if merged_total + len(batch) >= MAX_MERGES_PER_REPO:
+            break
+        elapsed_p1 = time.monotonic() - phase1_start
+        if elapsed_p1 >= MAX_PHASE1_SECONDS:
+            log(
+                f"  [{repo_name}] phase1 time budget reached "
+                f"({elapsed_p1:.0f}s >= {MAX_PHASE1_SECONDS}s); moving to Phase 2"
+            )
             break
         pending = escalation_pending(repo, repo_name, tid, ref, esc_states)
         if pending:
@@ -602,8 +780,18 @@ def process_repo(
         batch.append((tid, ref, msha))
         if len(batch) >= BATCH_SIZE:
             flush_batch()
+            if main_broken:
+                break
 
-    flush_batch()
+    if not main_broken:
+        flush_batch()
+
+    if main_broken:
+        log(
+            f"[{repo_name}] DONE merged={merged_total} escalated=0 "
+            f"main_broken=1 backed_off={skipped_backed_off} open_esc_total={open_total_box[0]}"
+        )
+        return
 
     # Phase 2: Re-read live board state before escalating so slots freed while
     # Phase 1 was landing merges (e.g., earlier repo's escalation cards already
