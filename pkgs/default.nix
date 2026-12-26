@@ -105,6 +105,11 @@ rec {
   # at runtime rather than baked into the store.
   usplit = pkgs.callPackage ./usplit.nix { };
 
+  # Minimal, read-only terminal Kanban board viewer for Hermes
+  # (github:codebam/hermes-kanban-view). Installed alongside Hermes in
+  # home/hermes.nix so every Hermes host gets `hermes-kanban-view` on PATH.
+  hermes-kanban-view = pkgs.callPackage ./hermes-kanban-view.nix { };
+
   # OpenFace CLI (github:openface-ai/openface): deterministic BitTorrent v2
   # archival, zero-copy HF cache seeding, and drop-in HF_ENDPOINT proxy.
   openface = pkgs.callPackage ./openface.nix { };

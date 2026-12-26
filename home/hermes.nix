@@ -2524,6 +2524,7 @@ in
           hermesPkg
           delegatorWrapper
           kanbanDeadline
+          pkgs.hermes-kanban-view
           pkgs.uv
           pkgs.bubblewrap
           pkgs.util-linux
