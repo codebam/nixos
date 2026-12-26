@@ -352,11 +352,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798246369,
-        "narHash": "sha256-MeW/5R/bP2SWvVx40KmjJX4/zubk8gjiKsqaHnAXT40=",
+        "lastModified": 1798257228,
+        "narHash": "sha256-FDSe6UBJXXcLGgpinjt2bGq+DBcVIjddpczvTEe3lVY=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "c36f9ca47c75c64834ac01e21df42609f42c6b3f",
+        "rev": "b0e6904a8d70ba3f4d2bb716ea09ab720d3ceade",
         "type": "github"
       },
       "original": {
@@ -409,11 +409,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798081427,
-        "narHash": "sha256-jG8yArUAT/y+3AZhlIkb5jQvKiLwk5zS7Osvq5U5FvY=",
+        "lastModified": 1798249372,
+        "narHash": "sha256-yM6W4sQ/zq3zhPxuGWHf+3YWEmdH2kLDiOzrBLToFt4=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "46141248e1f027240150fe3c140c25ec66523efa",
+        "rev": "b6cc56a63aff4bbf35f9b147820d3ff55a4acdce",
         "type": "github"
       },
       "original": {
@@ -548,11 +548,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1798242076,
-        "narHash": "sha256-5hmXESNyp80Qgwx6CJRWzXt7+d1KZ0ASKj72I1Ibt5w=",
+        "lastModified": 1798256515,
+        "narHash": "sha256-wFXn7pXTPBA8ecTuGqYU5dF17L2CG7FsdhkK7yb+Fco=",
         "owner": "4evy",
         "repo": "nixcord",
-        "rev": "1b87ff818652c09ed04ee02eec95c546bc851aef",
+        "rev": "5ce1b4274d8d57c2d1818054fde060e7f7a826ca",
         "type": "github"
       },
       "original": {
