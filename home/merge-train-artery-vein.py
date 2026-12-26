@@ -37,7 +37,7 @@ REPOS = [
     ("artery", Path(os.environ.get("MERGE_TRAIN_ARTERY_REPO", "/srv/git/artery"))),
 ]
 BATCH_SIZE = int(os.environ.get("MERGE_TRAIN_BATCH_SIZE", "8"))
-MAX_MERGES_PER_REPO = int(os.environ.get("MERGE_TRAIN_MAX_MERGES", "80"))
+MAX_MERGES_PER_REPO = int(os.environ.get("MERGE_TRAIN_MAX_MERGES", "40"))
 MAX_OPEN_ESCALATIONS = int(os.environ.get("MERGE_TRAIN_MAX_OPEN_ESC", "12"))
 MAX_OPEN_PER_PROFILE = int(os.environ.get("MERGE_TRAIN_MAX_OPEN_PER_PROFILE", "6"))
 GATE_TIMEOUT = int(os.environ.get("MERGE_TRAIN_GATE_TIMEOUT", "600"))
@@ -605,7 +605,30 @@ def process_repo(
 
     flush_batch()
 
-    # Phase 2: Escalate disjoint conflicts/failures up to concurrency cap.
+    # Phase 2: Re-read live board state before escalating so slots freed while
+    # Phase 1 was landing merges (e.g., earlier repo's escalation cards already
+    # finished) are immediately refilled up to MAX_OPEN_ESCALATIONS.
+    if deferred:
+        (
+            live_tasks,
+            _,
+            live_esc_states,
+            live_open_by_profile,
+            live_open_total,
+            live_open_esc_tids,
+        ) = load_board_state()
+        tasks.update(live_tasks)
+        esc_states.clear()
+        esc_states.update(live_esc_states)
+        open_by_profile.clear()
+        open_by_profile.update(live_open_by_profile)
+        open_total_box[0] = live_open_total
+        locked_files = set()
+        for otid in live_open_esc_tids.get(repo_name, set()):
+            oref = candidate_ref(repo, otid)
+            if oref:
+                locked_files.update(touched_files(repo, "origin/main", oref, three_dot=True))
+
     escalated_now = 0
     deferred_overlap = 0
     deferred_cap = 0
