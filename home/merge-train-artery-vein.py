@@ -237,6 +237,11 @@ def escalation_pending(
     if state == "open":
         return esc_sha[:8]
     if state == "done":
+        main_sha = rev_parse(repo, "origin/main") or rev_parse(repo, "main")
+        esc_main = rev_parse(repo, f"refs/escalated-main/{tid}")
+        if main_sha and esc_main != main_sha:
+            # main advanced since the prior escalation finished; allow fresh merge/escalation.
+            return None
         nudge = rev_parse(repo, f"refs/escalated-nudge/{tid}")
         if nudge == head_sha:
             return esc_sha[:8]
@@ -372,6 +377,7 @@ def run_baseline_gate(
 def cleanup_landed(repo: Path, tid: str, ref: str, commit_sha: str) -> None:
     git(repo, ["update-ref", f"refs/merged/{tid}", commit_sha], check=False)
     git(repo, ["update-ref", "-d", f"refs/escalated/{tid}"], check=False)
+    git(repo, ["update-ref", "-d", f"refs/escalated-main/{tid}"], check=False)
     git(repo, ["update-ref", "-d", f"refs/escalated-nudge/{tid}"], check=False)
     wt_dir = repo / ".worktrees" / tid
     if wt_dir.exists():
@@ -401,7 +407,11 @@ def create_escalation(
 ) -> bool:
     assignee = "security" if (task_info and task_info.assignee == "security") else "fixer"
     orig_title = task_info.title if task_info else issue.tid
+    main_head = rev_parse(repo, "origin/main") or rev_parse(repo, "main") or "main"
     git(repo, ["update-ref", f"refs/escalated/{issue.tid}", issue.head], check=False)
+    if main_head != "main":
+        git(repo, ["update-ref", f"refs/escalated-main/{issue.tid}", main_head], check=False)
+    git(repo, ["update-ref", "-d", f"refs/escalated-nudge/{issue.tid}"], check=False)
 
     gate_cmd = (
         "`nix develop --command bash -c 'blood check --all-errors && BLOOD_NO_VERDICT_CACHE=1 blood test'`"
@@ -435,7 +445,7 @@ Work ONLY inside the branch's own worktree (`{repo}/.worktrees/{issue.tid}`) —
 """
 
     title = f"Resolve merge conflict/failure: {issue.tid} ({repo_name} wt/{issue.tid})"
-    idem_key = f"av-merge-{repo_name}-{issue.tid}-{issue.head[:8]}"
+    idem_key = f"av-merge-{repo_name}-{issue.tid}-{issue.head[:8]}-{main_head[:8]}"
     r = subprocess.run(
         [
             "hermes",
