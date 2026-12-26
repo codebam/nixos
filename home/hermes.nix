@@ -189,109 +189,11 @@ let
   # (90-nix.conf) exports LD_LIBRARY_PATH and PYTHONPATH pointing at a
   # patched sounddevice.py that dlopens the store PortAudio directly;
   # PYTHONPATH shadows the venv copy for every Hermes process.
-  hermesPrPatchesDir = builtins.path {
-    path = ./hermes-patches;
-    name = "hermes-patches";
-  };
-  # Declarative Python shadow overlay carrying two pending upstream Hermes PRs:
-  # - NousResearch/hermes-agent#176461 (rebased #157624): hold quota-walled
-  #   Kanban tasks until the provider window reopens instead of spinning on a
-  #   fixed 5-minute cooldown.
-  # - NousResearch/hermes-agent#161288: opt-in `fallback.on_usage_window` so
-  #   a Nous usage-window 402 walks `fallback_providers` (bench primary until
-  #   reset_at) instead of aborting the turn.
-  # Built against the sealed venv's site-packages with `--fuzz=0` so upstream
-  # merging either PR fails the Nix build loudly and prompts dropping the patch.
-  hermesPrPatches =
-    pkgs.runCommand "hermes-pr-patches"
-      {
-        nativeBuildInputs = [
-          pkgs.jq
-          pkgs.patch
-        ];
-      }
-      ''
-        site_pkgs="$(jq -r '.pythonPath[0]' ${hermesPkgBase}/share/hermes-agent/install-stamp.json)"
-        hermes_py="$(dirname "$(dirname "$(dirname "$site_pkgs")")")/bin/python3"
-
-        for pkg in agent gateway hermes_cli; do
-          mkdir -p "$out/$pkg"
-          for entry in "$site_pkgs/$pkg"/*; do
-            base="$(basename "$entry")"
-            [ "$base" = "__pycache__" ] && continue
-            ln -s "$entry" "$out/$pkg/$base"
-          done
-        done
-
-        for rel in \
-          agent/retry_utils.py \
-          agent/turn_recovery.py \
-          gateway/session_kanban.py \
-          gateway/session_managed_worker.py \
-          hermes_cli/config_defaults.py \
-          hermes_cli/config_env_routing.py \
-          hermes_cli/config_schema.py \
-          hermes_cli/kanban_db.py \
-          hermes_cli/kanban_db_dispatch.py \
-          hermes_cli/kanban_db_respawn_guard.py \
-          hermes_cli/kanban_worker_log.py \
-          hermes_cli/web_server_config.py
-        do
-          rm -f "$out/$rel"
-          cp "$site_pkgs/$rel" "$out/$rel"
-          chmod u+w "$out/$rel"
-        done
-
-        patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/pr-176461-kanban-quota-wall-hold.patch"
-        patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/pr-161288-usage-window-fallback.patch"
-        patch -d "$out" -p1 --fuzz=0 < "${hermesPrPatchesDir}/session-managed-worker-pythonpath.patch"
-
-        "$hermes_py" -m py_compile \
-          "$out"/agent/retry_utils.py \
-          "$out"/agent/turn_recovery.py \
-          "$out"/gateway/session_kanban.py \
-          "$out"/gateway/session_managed_worker.py \
-          "$out"/hermes_cli/config_defaults.py \
-          "$out"/hermes_cli/config_env_routing.py \
-          "$out"/hermes_cli/config_schema.py \
-          "$out"/hermes_cli/kanban_db.py \
-          "$out"/hermes_cli/kanban_db_dispatch.py \
-          "$out"/hermes_cli/kanban_db_respawn_guard.py \
-          "$out"/hermes_cli/kanban_worker_log.py \
-          "$out"/hermes_cli/web_server_config.py
-
-        out="$out" PYTHONPATH="$out:$site_pkgs" "$hermes_py" -c '
-        import inspect, os
-        import agent.retry_utils as ru
-        import agent.turn_recovery as tr
-        import gateway.session_kanban as sk
-        import gateway.session_managed_worker as smw
-        import hermes_cli.config_defaults as cd
-        import hermes_cli.config_schema as cs
-        import hermes_cli.kanban_db_respawn_guard as rg
-        import hermes_cli.kanban_worker_log as kwl
-
-        out = os.environ["out"]
-        for mod in (ru, tr, sk, smw, cd, cs, rg, kwl):
-            assert mod.__file__.startswith(out + "/"), f"not shadowed: {mod.__file__}"
-        assert "pin_hermes_tree_on_pythonpath" in inspect.getsource(smw._worker_env)
-        assert cs.FallbackSection.defaults()["on_usage_window"] is False
-        assert cd.DEFAULT_CONFIG["fallback"]["on_usage_window"] is False
-        assert callable(tr._fallback_on_usage_window)
-        assert callable(rg.rate_limit_hold)
-        assert callable(rg._rate_limit_route_changed)
-        assert callable(sk._credential_failure_meta)
-        assert callable(kwl.read_worker_log_from_offset)
-        assert ru.reset_instant_from_message("Weekly limit · resets Dec 26, 4:52am (UTC)", now=1798200000.0) is not None
-        assert ru.reset_instant_from_message("Limit resets at 09:31 (in 1h 38m).", now=1798200000.0) == 1798200000.0 + 5880
-        '
-      '';
   hermesPkg = hermesPkgBase.overrideDerivation (old: {
     postInstall = (old.postInstall or "") + ''
       for bin in $out/bin/hermes $out/bin/hermes-agent $out/bin/hermes-acp; do
         if [ -e "$bin" ]; then
           wrapProgram "$bin" \
-            --prefix PYTHONPATH : "${hermesPrPatches}" \
             --suffix PYTHONPATH : "${sounddevicePatched}" \
             --suffix PYTHONPATH : "${xerjMemoryPlugin}/${pkgs.python314.sitePackages}" \
             --suffix LD_LIBRARY_PATH : "${lib.getLib pkgs.portaudio}/lib"
@@ -1792,7 +1694,7 @@ in
       # library loads and Pa_Initialize then fails cleanly, which the
       # voice probes already handle as "no backend", not a crash.
       Environment=LD_LIBRARY_PATH=${lib.getLib pkgs.portaudio}/lib
-      Environment=PYTHONPATH=${hermesPrPatches}:${sounddevicePatched}
+      Environment=PYTHONPATH=${sounddevicePatched}
       # Persistent Hetzner cx53 has 32 GiB RAM: cap the gateway cgroup at
       # 24G so ~8 GiB stays for the kernel/OS, CouchDB, and obsidian-vault-sync
       # while zram (50%) absorbs spill. On the ephemeral Vultr host / desktop
