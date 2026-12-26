@@ -252,6 +252,22 @@ let
             output = [ "text" ];
           };
         };
+        "deepseek-v4.1-flash-1214" = {
+          name = "DeepSeek V4.1 Flash 1214";
+          reasoning = true;
+          tool_call = true;
+          limit = {
+            context = 983616;
+            output = 384000;
+          };
+          modalities = {
+            input = [
+              "text"
+              "image"
+            ];
+            output = [ "text" ];
+          };
+        };
       };
     };
   };
@@ -1124,6 +1140,33 @@ let
         {
           id = "deepseek-v4.1-flash";
           name = "DeepSeek V4.1 Flash";
+          api = "openai-completions";
+          reasoning = true;
+          input = [
+            "text"
+            "image"
+          ];
+          contextWindow = 1000000;
+          maxTokens = 384000;
+          compat = {
+            thinkingFormat = "qwen";
+            supportsDeveloperRole = false;
+            supportsStore = false;
+            supportsReasoningEffort = true;
+          };
+          thinkingLevelMap = {
+            off = null;
+            minimal = null;
+            low = null;
+            medium = null;
+            high = "high";
+            xhigh = null;
+            max = "max";
+          };
+        }
+        {
+          id = "deepseek-v4.1-flash-1214";
+          name = "DeepSeek V4.1 Flash 1214";
           api = "openai-completions";
           reasoning = true;
           input = [

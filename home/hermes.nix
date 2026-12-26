@@ -1162,6 +1162,10 @@ in
           model = "google/gemini-helium";
         }
         {
+          provider = "qwen-token-plan";
+          model = "deepseek-v4.1-flash-1214";
+        }
+        {
           provider = "deepseek";
           model = "deepseek-flash";
         }
@@ -1379,10 +1383,14 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: Muse Ember 1.1 via Nous (`meta/muse-ember-1.1`); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Muse Glimmer 1.5.";
+            description = "Fast everyday worker: Muse Ember 1.1 via Nous (`meta/muse-ember-1.1`); fallbacks: Qwen Token Plan DeepSeek, direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Muse Glimmer 1.5.";
             provider = "nous";
             model = "meta/muse-ember-1.1";
             fallback_providers = [
+              {
+                provider = "qwen-token-plan";
+                model = "deepseek-v4.1-flash-1214";
+              }
               {
                 provider = "deepseek";
                 model = "deepseek-flash";
@@ -1403,10 +1411,14 @@ in
           }
           {
             name = "workhorse";
-            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Muse Glimmer 1.5.";
+            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: Qwen Token Plan DeepSeek, direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Muse Glimmer 1.5.";
             provider = "nous";
             model = "deepseek/deepseek-v4.1-flash-1214";
             fallback_providers = [
+              {
+                provider = "qwen-token-plan";
+                model = "deepseek-v4.1-flash-1214";
+              }
               {
                 provider = "deepseek";
                 model = "deepseek-flash";
@@ -1427,13 +1439,17 @@ in
           }
           {
             name = "security";
-            description = "Security-focused worker: Kimi k3.2-flash via kimi-coding-plan (1M context, high reasoning) for security review, vulnerability analysis, and defensive security engineering; fallbacks: DeepSeek v4.1 Flash 1214 via Nous, direct DeepSeek, then OpenRouter.";
+            description = "Security-focused worker: Kimi k3.2-flash via kimi-coding-plan (1M context, high reasoning) for security review, vulnerability analysis, and defensive security engineering; fallbacks: DeepSeek v4.1 Flash via Nous, Qwen Token Plan, direct DeepSeek, then OpenRouter.";
             provider = "custom:kimi-coding-plan";
             model = "k3.2-flash";
             fallback_providers = [
               {
                 provider = "nous";
                 model = "deepseek/deepseek-v4.1-flash-1214";
+              }
+              {
+                provider = "qwen-token-plan";
+                model = "deepseek-v4.1-flash-1214";
               }
               {
                 provider = "deepseek";
@@ -1458,6 +1474,10 @@ in
               {
                 provider = "openrouter";
                 model = "google/gemini-helium";
+              }
+              {
+                provider = "qwen-token-plan";
+                model = "deepseek-v4.1-flash-1214";
               }
               {
                 provider = "openrouter";
@@ -1494,6 +1514,10 @@ in
               {
                 provider = "openrouter";
                 model = "google/gemini-helium";
+              }
+              {
+                provider = "qwen-token-plan";
+                model = "deepseek-v4.1-flash-1214";
               }
               {
                 provider = "openrouter";
@@ -1968,9 +1992,10 @@ in
               allow_fallbacks = true;
             };
           };
-          # Share the curated NanoGPT catalog declared in home/agents.nix so
-          # specialist workers can fail over automatically when DeepSeek API
-          # rate-limits or overloads.
+          # Share the Qwen Token Plan and curated NanoGPT catalogs declared in
+          # home/agents.nix so specialist workers fail over across flat-rate
+          # plans before hitting billed DeepSeek / OpenRouter API keys.
+          qwen-token-plan = config.services.hermes.settings.providers.qwen-token-plan;
           deepseek = config.services.hermes.settings.providers.deepseek;
           "nano-gpt" = config.services.hermes.settings.providers."nano-gpt";
         };
@@ -1979,9 +2004,9 @@ in
           # so Nous-primary workers walk to Kimi Coding Plan instead of aborting.
           on_usage_window = true;
         };
-        # Multi-provider fallback for Ember-primary specialists. Order puts the
-        # flat-rate Kimi Coding Plan first so Nous usage-window 402s do not burn
-        # paid API credits, followed by NanoGPT, direct DeepSeek, and OpenRouter.
+        # Multi-provider fallback for Ember-primary specialists. Order exhausts
+        # flat-rate plans first (Kimi Coding Plan, Qwen Token Plan, NanoGPT)
+        # before hitting billed direct DeepSeek and OpenRouter API keys.
         # No local fallback: specialist env files carry no LLAMA_API_KEY, and a
         # weak local model silently producing worker output (worst case: bad
         # commits) is worse than a clean failure. `fixer` overrides this chain.
@@ -1989,6 +2014,10 @@ in
           {
             provider = "custom:kimi-coding-plan";
             model = "k3.2-flash";
+          }
+          {
+            provider = "qwen-token-plan";
+            model = "deepseek-v4.1-flash-1214";
           }
           {
             provider = "nano-gpt";
@@ -2036,7 +2065,6 @@ in
           providers =
             specialistBaseConfig.providers
             // {
-              qwen-token-plan = config.services.hermes.settings.providers.qwen-token-plan;
               llama-cpp = config.services.hermes.settings.providers.llama-cpp;
               gemini-prepaid = config.services.hermes.settings.providers.gemini-prepaid;
             }
@@ -2292,13 +2320,17 @@ in
               ];
             };
           };
-          # Fixer-primary fallback chain: flat-rate Kimi Coding Plan first so
-          # Nous daily usage-window 402s (#161288) fail over at zero extra cost,
-          # then DeepSeek direct / OpenRouter / NanoGPT. Never local -- see base.
+          # Fixer-primary fallback chain: flat-rate Kimi Coding Plan and Qwen
+          # Token Plan first so Nous daily usage-window 402s (#161288) fail over
+          # before hitting billed DeepSeek / OpenRouter API keys. Never local.
           fallback_providers = [
             {
               provider = "custom:kimi-coding-plan";
               model = "k3.2-flash";
+            }
+            {
+              provider = "qwen-token-plan";
+              model = "deepseek-v4.1-flash-1214";
             }
             {
               provider = "deepseek";
@@ -2393,13 +2425,17 @@ in
               ];
             };
           };
-          # Fall back from Kimi Coding Plan to DeepSeek v4.1 Flash 1214 across
-          # Nous, direct DeepSeek (`deepseek-flash`), and OpenRouter when Kimi's
-          # 5-hour usage window is exhausted (mirrors the `security` delegation route).
+          # Fall back from Kimi Coding Plan to DeepSeek v4.1 Flash across Nous
+          # and Qwen Token Plan before hitting billed direct DeepSeek
+          # (`deepseek-flash`) and OpenRouter API keys (mirrors `security` route).
           fallback_providers = [
             {
               provider = "nous";
               model = "deepseek/deepseek-v4.1-flash-1214";
+            }
+            {
+              provider = "qwen-token-plan";
+              model = "deepseek-v4.1-flash-1214";
             }
             {
               provider = "deepseek";
