@@ -766,16 +766,43 @@ def process_repo(
         if m.returncode != 0:
             git(repo, ["merge", "--abort"], check=False)
             git(repo, ["reset", "--hard", "--quiet", pre_merge])
-            deferred.append(
-                DeferredIssue(
-                    tid=tid,
-                    ref=ref,
-                    head=head,
-                    reason="merge conflict against main",
-                    detail=(m.stdout + "\n" + m.stderr).strip()[-1500:],
+            # If an unverified batch is sitting on HEAD, check whether `ref`
+            # merges cleanly onto real `batch_base` in memory. If so, the
+            # conflict is only with an unverified (possibly failing) batch
+            # member: flush the batch first and retry against real `main`.
+            if batch:
+                mt = git(
+                    repo,
+                    ["merge-tree", "--write-tree", batch_base, ref],
+                    check=False,
                 )
-            )
-            continue
+                if mt.returncode == 0:
+                    log(
+                        f"  [{repo_name}] wt/{tid} conflicts only with pending batch "
+                        f"(clean on {batch_base[:8]}); flushing batch and retrying"
+                    )
+                    flush_batch()
+                    if main_broken:
+                        break
+                    pre_merge = rev_parse(repo, "main") or ""
+                    m = git(
+                        repo,
+                        ["merge", "--no-ff", "--no-edit", "-m", f"merge wt/{tid} into main", ref],
+                        check=False,
+                    )
+            if m.returncode != 0:
+                git(repo, ["merge", "--abort"], check=False)
+                git(repo, ["reset", "--hard", "--quiet", pre_merge])
+                deferred.append(
+                    DeferredIssue(
+                        tid=tid,
+                        ref=ref,
+                        head=head,
+                        reason="merge conflict against main",
+                        detail=(m.stdout + "\n" + m.stderr).strip()[-1500:],
+                    )
+                )
+                continue
         msha = rev_parse(repo, "HEAD") or ""
         batch.append((tid, ref, msha))
         if len(batch) >= BATCH_SIZE:
