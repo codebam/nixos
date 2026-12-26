@@ -8,11 +8,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798290965,
-        "narHash": "sha256-/JQ3e0UFDL3AMVgE1pUf9AAIlqO33KUZtce6S+hpShI=",
+        "lastModified": 1798305664,
+        "narHash": "sha256-lpaJ4PPL05gXgudeqL/5ywJuL/whn013joQQJiwPHL8=",
         "owner": "codebam",
         "repo": "artery",
-        "rev": "e18b370de8a6dec8f06fb3fef118d9a58d81dc7d",
+        "rev": "5edeb6a5590c8fab61ff385567050a21a5653e8e",
         "type": "github"
       },
       "original": {
@@ -352,11 +352,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798289353,
-        "narHash": "sha256-x+Q5oQcCWX39nn7Mf5HdPndlmorTZNNuQuFeBEk4O/o=",
+        "lastModified": 1798305786,
+        "narHash": "sha256-kRsxuwOJUknt00e9gDdyQN3KnF/ZkQyR8f0aFEe4ylc=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "1d72dad181d9413455b90e8fa876a21a63c9d4ae",
+        "rev": "27ee5cc19dfa92e1c290856a5d75ef253e48238b",
         "type": "github"
       },
       "original": {
@@ -824,11 +824,11 @@
         "tinted-zed": "tinted-zed"
       },
       "locked": {
-        "lastModified": 1798241621,
-        "narHash": "sha256-zd/L+cAfFntSCH21UnCclwcpSAkP8e6x6fn4SF0v+38=",
+        "lastModified": 1798304031,
+        "narHash": "sha256-rFdp0X81n+HKbLali+Lnt+LwqnzIj0Pwu1ZR85QLv3M=",
         "owner": "danth",
         "repo": "stylix",
-        "rev": "a8619dc492ca595b21330e3b0b0ff2bc6fe1a5a8",
+        "rev": "ce3f08697e0f79d97bb4b45552e2667ad097e622",
         "type": "github"
       },
       "original": {
