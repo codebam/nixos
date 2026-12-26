@@ -105,8 +105,12 @@
       };
     };
     # Discord Phoenix + Sunbird, configured through the Home Manager module.
+    # Temporarily pinned to 1b87ff8186: upstream 44d32cfde5 ("plugins: update
+    # Sunbird") broke nixcord's external-launcher.patch against
+    # crates/ui-desktop/src/lib.rs (Hunk #1 FAILED at 561). Drop the rev pin
+    # once upstream fixes the patch.
     nixcord = {
-      url = "github:4evy/nixcord";
+      url = "github:4evy/nixcord/1b87ff818652c09ed04ee02eec95c546bc851aef";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         home-manager.follows = "home-manager";
