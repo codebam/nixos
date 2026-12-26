@@ -540,6 +540,18 @@ in
                   proxy_read_timeout 3600s;
                 '';
               };
+              # Read-only Tailnet share for ~/Downloads/share (served by miniserve
+              # as codebam on loopback so /home/codebam stays mode 700).
+              "= /share".return = "301 /share/";
+              "/share/" = {
+                proxyPass = "http://127.0.0.1:8088/share/";
+                extraConfig = ''
+                  ${tailnetAllow}
+                  proxy_buffering off;
+                  proxy_read_timeout 3600s;
+                  add_header Access-Control-Allow-Origin "*" always;
+                '';
+              };
             };
         };
       };
@@ -1133,6 +1145,23 @@ in
   users.groups = {
     llama-cpp.gid = 590;
     navidrome.gid = 591;
+  };
+
+  systemd.services.share-server = {
+    description = "Read-only HTTP server for ~/Downloads/share (proxied at /share/ over Tailscale)";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "local-fs.target" ];
+    serviceConfig = {
+      User = "codebam";
+      Group = "users";
+      ExecStart = "${pkgs.miniserve}/bin/miniserve --interfaces 127.0.0.1 --port 8088 --route-prefix share --title Share /home/codebam/Downloads/share";
+      Restart = "on-failure";
+      RestartSec = 5;
+      NoNewPrivileges = true;
+      PrivateTmp = true;
+      ProtectSystem = "strict";
+      ProtectHome = "read-only";
+    };
   };
 
 }
