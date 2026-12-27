@@ -128,10 +128,12 @@ in
             "${modifier}+shift+p" = "output 'DP-1' toggle; output 'DP-3' toggle";
             "${modifier}+shift+u" = "exec ${pkgs.playerctl}/bin/playerctl play-pause";
             "XF86AudioPlay" = "exec ${pkgs.playerctl}/bin/playerctl play-pause";
+            "XF86AudioPause" = "exec ${pkgs.playerctl}/bin/playerctl play-pause";
             "${modifier}+shift+y" = "exec ${pkgs.playerctl}/bin/playerctl previous";
             "XF86AudioPrev" = "exec ${pkgs.playerctl}/bin/playerctl previous";
             "${modifier}+shift+i" = "exec ${pkgs.playerctl}/bin/playerctl next";
             "XF86AudioNext" = "exec ${pkgs.playerctl}/bin/playerctl next";
+            "XF86AudioStop" = "exec ${pkgs.playerctl}/bin/playerctl stop";
             "XF86Macro1" = "exec ${pkgs.playerctl}/bin/playerctl next";
             "shift+XF86Macro1" = "exec ${pkgs.playerctl}/bin/playerctl previous";
             "${modifier}+m" = "exec ${(pkgs.writeShellScript "toggle-mic-monitor" ''

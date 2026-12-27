@@ -206,9 +206,13 @@ let
   # definition, so the two cannot drift.
   terminalCommand = "ghostty";
 
-  # The microphone mute binding, shared by the Mod4 chord and the deck's Alt
-  # mirror for the same reason.
-  micMute = "exec ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+  playerctl = "${pkgs.playerctl}/bin/playerctl";
+  wpctl = "${pkgs.wireplumber}/bin/wpctl";
+  brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
+
+  # The microphone mute binding, shared by the Mod4 chord, XF86AudioMicMute,
+  # and the deck's Alt mirror so all three agree on one mute state.
+  micMute = "exec ${wpctl} set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
 
   # The deck's session `startup`, wrapped.
   #
@@ -439,6 +443,25 @@ in
       # binds_override appends/overrides keybindings on top of built-in defaults
       # without suppressing the default keymap.
       binds_override = {
+        # Media playback keys (and Sway-matching Y/U/I + Macro1 chords).
+        "XF86AudioPlay" = "exec ${playerctl} play-pause";
+        "XF86AudioPause" = "exec ${playerctl} play-pause";
+        "XF86AudioPrev" = "exec ${playerctl} previous";
+        "XF86AudioNext" = "exec ${playerctl} next";
+        "XF86AudioStop" = "exec ${playerctl} stop";
+        "XF86Macro1" = "exec ${playerctl} next";
+        "Shift+XF86Macro1" = "exec ${playerctl} previous";
+        "Mod4+Shift+u" = "exec ${playerctl} play-pause";
+        "Mod4+Shift+y" = "exec ${playerctl} previous";
+        "Mod4+Shift+i" = "exec ${playerctl} next";
+        # Audio volume, mute, and backlight keys (matching home/sway.nix 1%
+        # steps with explicit store paths so every host resolves them).
+        "XF86AudioRaiseVolume" = "exec ${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 1%+";
+        "XF86AudioLowerVolume" = "exec ${wpctl} set-volume @DEFAULT_AUDIO_SINK@ 1%-";
+        "XF86AudioMute" = "exec ${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle";
+        "XF86AudioMicMute" = micMute;
+        "XF86MonBrightnessUp" = "exec ${brightnessctl} set +1%";
+        "XF86MonBrightnessDown" = "exec ${brightnessctl} set 1%-";
         # Mute or unmute the microphone. wpctl talks to wireplumber, which is
         # what the bar's mic module and sway's push-to-talk binding already use,
         # so all three agree on one mute state.
