@@ -48,6 +48,7 @@
     ./obsidian-backup.nix
     ./restic-backup.nix
     ./obsidian-vault-sync.nix
+    ./hyperliquid-agent.nix
   ];
 
   # Persistent Hetzner cx53 host: compute role for cron scheduling (desktop
