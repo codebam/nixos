@@ -174,6 +174,13 @@
     };
     udisks2.enable = true;
     gnome.gnome-keyring.enable = true;
+    # gnome-keyring drags in gcr-ssh-agent (its enable now defaults to
+    # gnome-keyring.enable), which asserts against
+    # yubikey-agent below: only one SSH agent can be installed at a time.
+    # SSH_AUTH_SOCK points at yubikey-agent everywhere (home/programs.nix,
+    # home/shell-common.nix), so the GCR agent is dead weight -- keep only
+    # the keyring's secret-service daemon.
+    gnome.gcr-ssh-agent.enable = false;
     pcscd.enable = true;
     # Uses pkgs.yubikey-agent (v0.2.0 overlay from pkgs/yubikey-agent.nix) for
     # post-quantum hybrid SSH keys. Also enables pcscd and starts the user
