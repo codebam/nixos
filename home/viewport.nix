@@ -251,6 +251,10 @@ in
   xdg.configFile."viewport/config.json".text = builtins.toJSON (
     {
       layout = "scrolling";
+      # Switching to the workspace already focused returns to the one before
+      # it instead -- sway's workspace_auto_back_and_forth, which the deck's
+      # Alt+<n> mirrors depend on just as much as the built-in Mod4 chords.
+      workspace_auto_back_and_forth = true;
       rules = [
         # Don't capture OBS Studio
         {
