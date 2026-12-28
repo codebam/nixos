@@ -90,7 +90,7 @@ in
           # fixture dry-run CLI (--config/--enable/--dry-run/--fixture) and no
           # live provider; the unit stays disabled and must not be started
           # until that live entrypoint and its contract blockers land.
-          ExecStart = "${pilotPython}/bin/python3 -B -m bot.pilot_runner --live-config /etc/tradingbot-pilot/pilot.json --state-dir /var/lib/tradingbot-pilot";
+          ExecStart = "${pilotPython}/bin/python3 -B -m bot.pilot_live --live-config /etc/tradingbot-pilot/pilot.json --state-dir /var/lib/tradingbot-pilot";
           Restart = "on-failure";
           RestartSec = "10s";
           UMask = "0077";
