@@ -1454,6 +1454,23 @@ in
       # chats refuse member gateways whose approvals.mode is "off" because
       # a remote turn must never run without an approval path.
       approvals.mode = "smart";
+      # Narrow unattended approvals for the default (interactive manager)
+      # profile: exact git commands only. Hermes's `approval/floors.py` matches
+      # a command_allowlist entry by exact command text (or as a glob only
+      # when the entry carries `*?[`), so these entries approve only these
+      # literal commands; force-push, branch deletion, and any other command
+      # stay gated. Specialists keep their own `branchPublishAllowlist` below
+      # and do not inherit this list.
+      command_allowlist = [
+        "git push origin main"
+        "git push origin master"
+        "git fetch origin"
+        "git status -sb"
+        "git diff --check"
+        "git log -1 --oneline"
+        "git ls-remote origin refs/heads/main"
+        "git ls-remote origin refs/heads/master"
+      ];
       # Allowlist above is the whole access policy: drop unknown DMs silently.
       unauthorized_dm_behavior = "ignore";
       # Primary profile stays unconfined (`local`); sandboxed work uses the
