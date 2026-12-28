@@ -13,26 +13,31 @@
 #   key and no shared multi-provider .env is linked or mounted, so every model
 #   call fails closed on a missing credential. Never pass `--safe-mode` or
 #   `--ignore-user-config` to `hermes-trader` (they strip MCP/profile config).
-# - Frozen offline `--snapshot` disables ALL market-data network fetches in the
-#   MCP child, and its fixed past `fetched_ms` makes `propose_trade` reject with
-#   `STALE_SNAPSHOT` instead of simulating fills. Only `--state-dir` under the
-#   profile's private `paper-state/` is writable for local paper state.
+# - Runtime MCP fetches live public market data from Hyperliquid
+#   `https://api.hyperliquid.xyz/info` with dynamic universe discovery (no
+#   `--snapshot` and no `--allowlist`, hence no HYPE pin/preference). Only public
+#   read-only info requests and local paper-only proposals are possible. Runtime
+#   `--state-dir` is the profile's private `paper-state/` directory.
+# - The frozen HYPE offline snapshot below is NEVER passed to the runtime MCP
+#   server; it is only referenced by the offline smoke test command below (with a
+#   separate throwaway `--state-dir` so smoke runs never touch runtime state).
 # - `gateway.enable = false` and `schedule = null` create no auto-start unit or
 #   timer (`hermes-profiles.nix` hardcodes WantedBy on schedule timers).
 # - Never mount `hyperliquid-agent-private-key` or pass a wallet/trading key;
 #   `nixosServerPersistent.hyperliquidAgent.enable` stays at its false default.
 #
 # Reproducible offline profile smoke (zero LLM, zero DeepSeek calls, zero network
-# because of the rendered frozen `--snapshot` plus an isolated `unshare -rn` netns;
-# uses the official `mcp` Python SDK from the pinned Hermes environment and the
-# exact rendered config.yaml built by the nixos-server toplevel):
+# because the test-only `--snapshot` disables MCP network fetches and `unshare -rn`
+# provides an isolated netns; uses the official `mcp` Python SDK from the pinned
+# Hermes environment and the rendered config.yaml from the nixos-server toplevel):
 #
 #   TOP=$(nix build --no-link --print-out-paths .#nixosConfigurations.nixos-server.config.system.build.toplevel)
 #   CFG=$(nix-store -qR "$TOP" | grep -- '-hermes-profile-trader-config.yaml$')
 #   HERMES_PY=$(nix-store -qR "$TOP" | grep -- '-hermes-agent-env$')/bin/python3
+#   SNAP=$(nix-store -qR "$TOP" | grep -- '-trader-mcp-offline-snapshot.json$')
 #   PROBE=$(mktemp --suffix=.py)
 #   cat > "$PROBE" <<'EOF'
-#   import asyncio, sys, yaml
+#   import asyncio, json, shutil, sys, tempfile, yaml
 #   from mcp import ClientSession, StdioServerParameters
 #   from mcp.client.stdio import stdio_client
 #
@@ -43,23 +48,34 @@
 #   assert list(cfg["mcp_servers"]) == ["trader"]
 #   assert cfg["fallback_providers"] == [] and cfg["custom_providers"] == []
 #   srv = cfg["mcp_servers"]["trader"]
-#   params = StdioServerParameters(command=srv["command"], args=srv["args"],
+#   assert "--snapshot" not in srv["args"] and "--allowlist" not in srv["args"]
+#   smoke_state = tempfile.mkdtemp(prefix="trader-mcp-smoke-state-")
+#   args = list(srv["args"])
+#   i = args.index("--state-dir") + 1
+#   args[i] = smoke_state
+#   args += ["--snapshot", sys.argv[2], "--allowlist", "HYPE/USDC"]
+#   params = StdioServerParameters(command=srv["command"], args=args,
 #     cwd=srv["cwd"], env=srv["env"])
 #   async def main():
-#     async with stdio_client(params) as (r, w):
-#       async with ClientSession(r, w) as s:
-#         init = await s.initialize()
-#         tools = [t.name for t in (await s.list_tools()).tools]
-#         assert len(tools) == 11 and set(tools) == expected, tools
-#         res = await s.call_tool("get_risk_status", {})
-#         is_err = getattr(res, "isError", getattr(res, "is_error", False))
-#         assert not is_err
-#         sc = getattr(res, "structuredContent", None) or getattr(res, "structured_content", None)
-#         assert sc["paper_only"] is True and sc["live_trading_enabled"] is False
-#         print("SMOKE_OK", init.server_info.name, len(tools))
+#     try:
+#       async with stdio_client(params) as (r, w):
+#         async with ClientSession(r, w) as s:
+#           init = await s.initialize()
+#           tools = [t.name for t in (await s.list_tools()).tools]
+#           assert len(tools) == 11 and set(tools) == expected, tools
+#           ov = await s.call_tool("get_market_overview", {})
+#           assert not getattr(ov, "isError", getattr(ov, "is_error", False))
+#           res = await s.call_tool("get_risk_status", {})
+#           is_err = getattr(res, "isError", getattr(res, "is_error", False))
+#           assert not is_err
+#           sc = getattr(res, "structuredContent", None) or getattr(res, "structured_content", None)
+#           assert sc["paper_only"] is True and sc["live_trading_enabled"] is False
+#           print("SMOKE_OK", init.server_info.name, len(tools))
+#     finally:
+#       shutil.rmtree(smoke_state, ignore_errors=True)
 #   asyncio.run(main())
 #   EOF
-#   unshare -rn env -i PATH=/run/current-system/sw/bin:/usr/bin:/bin HOME=/tmp "$HERMES_PY" "$PROBE" "$CFG"
+#   unshare -rn env -i PATH=/run/current-system/sw/bin:/usr/bin:/bin HOME=/tmp "$HERMES_PY" "$PROBE" "$CFG" "$SNAP"
 #   rm -f "$PROBE"
 
 {
@@ -91,7 +107,8 @@ let
   ];
 
   # Minimal valid `trader-mcp-snapshot-v1` frozen fixture for HYPE/USDC (@107).
-  # Pure JSON in /nix/store: no secret, read-only inside bwrap, zero network.
+  # Test-only: kept in the store closure via home.file so the offline smoke can
+  # reference it without profile activation, never wired into runtime MCP args.
   offlineSnapshot = pkgs.writeText "trader-mcp-offline-snapshot.json" (
     builtins.toJSON {
       format = "trader-mcp-snapshot-v1";
@@ -139,6 +156,8 @@ let
 in
 {
   config = lib.mkIf isPersistentServer {
+    home.file.".local/share/trader-mcp/offline-snapshot.json".source = offlineSnapshot;
+
     services.hermes.profiles.trader = {
       enable = true;
       provider = "deepseek";
@@ -267,10 +286,6 @@ in
               "bot.trader_mcp"
               "--state-dir"
               stateDir
-              "--snapshot"
-              "${offlineSnapshot}"
-              "--allowlist"
-              "HYPE/USDC"
               "--starting-usdc"
               "17.10"
               "--max-output-bytes"
