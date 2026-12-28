@@ -8,11 +8,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798410650,
-        "narHash": "sha256-5xrvWq6QBT5DK6fT4t6Dk7q5EX0zMyvnKpTEtwE5+bY=",
+        "lastModified": 1798485596,
+        "narHash": "sha256-muk1RFFTnSAGjkXR/SAeC8C+utSfcLe9zx4uf8PFfEM=",
         "owner": "codebam",
         "repo": "artery",
-        "rev": "d01422e25849c3047419db3870c31218b73e2ca6",
+        "rev": "761714de207015b404f60612447dc2a06142dbc9",
         "type": "github"
       },
       "original": {
