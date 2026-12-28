@@ -50,6 +50,7 @@
     ./obsidian-vault-sync.nix
     ./hyperliquid-agent.nix
     ./tradingbot-monitor.nix
+    ./tradingbot-pilot.nix
   ];
 
   # Persistent Hetzner cx53 host: compute role for cron scheduling (desktop
