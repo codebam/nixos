@@ -970,7 +970,10 @@ let
     );
 in
 {
-  imports = [ ./hermes-profiles.nix ];
+  imports = [
+    ./hermes-profiles.nix
+    ./trader.nix
+  ];
 
   # Fully declarative Hermes: every host runs the Nix-built package pinned in
   # flake.nix (upstream main lock rev), with settings, MCP servers, SOUL.md, sops
