@@ -60,6 +60,12 @@
   # Public :22 is closed now that tailnet SSH (tailscale0 trusted interface)
   # is verified; OpenSSH stays enabled for tailnet access with the key-only
   # settings in server/configuration/services.nix.
+  # Perpetuals pilot: enable the isolated tradingbot-pilot.service (owner-approved
+  # 14-day experimental pilot: 50 USDC of 56.50 with 6.50 excluded reserve,
+  # integer 2-5x isolated leverage, max two positions, 30% UTC-day and peak
+  # loss halts, US$0.05/day US$0.50 lifetime inference cap).
+  nixosServerPersistent.tradingbotPilot.enable = true;
+
   services = {
     hermes = {
       role = "compute";
