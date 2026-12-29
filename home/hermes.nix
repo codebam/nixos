@@ -356,6 +356,16 @@ let
     `tool_describe` and invoke via `tool_call` if deferred) by calling
     `tools.shell.exec({ command: "...", cwd: "..." })` or
     `tools.terminal({ command: "..." })`.
+    File operations: the direct `file` toolset (`read_file`, `write_file`,
+    `patch`, `search_files`) is disabled on every profile. Do all file reads,
+    searches, edits, creates, and deletes through `psychoscript_execute`:
+    `const f = await tools.read_file({ path: "/abs/file" });`,
+    `const hits = await tools.search_files({ pattern: "...", path: "..." });`,
+    `const r = await tools.patch({ path: "/abs/file", old_string: "...", new_string: "..." });`,
+    `const w = await tools.write_file({ path: "/abs/new", content: "..." });`,
+    and `await tools.shell.exec({ command: "rm -- /abs/file" });` for deletes.
+    Use `tools.patch` for every edit (fuzzy matching, syntax guards, unified
+    diff) -- never sed/awk/heredoc rewrites -- and read the target file first.
   '';
 
   delegationPolicy = ''
@@ -614,12 +624,12 @@ let
           $base
           | del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["file", "web", "skills", "tool_search", "psychoscript"],
-              "gui": ["file", "web", "skills", "tool_search", "psychoscript"],
-              "telegram": ["file", "web", "skills", "tool_search", "psychoscript"]
+              "cli": ["web", "skills", "tool_search", "psychoscript"],
+              "gui": ["web", "skills", "tool_search", "psychoscript"],
+              "telegram": ["web", "skills", "tool_search", "psychoscript"]
             }
           | .agent.disabled_toolsets = [
-              "terminal", "browser", "vision", "computer_use", "image_gen", "tts",
+              "terminal", "file", "browser", "vision", "computer_use", "image_gen", "tts",
               "memory", "session_search", "skills_hub", "delegation", "cronjob"
             ]
           | .agent.reasoning_effort = "high"
@@ -633,12 +643,12 @@ let
         yq '
           del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["file", "web", "skills", "tool_search", "psychoscript"],
-              "gui": ["file", "web", "skills", "tool_search", "psychoscript"],
-              "telegram": ["file", "web", "skills", "tool_search", "psychoscript"]
+              "cli": ["web", "skills", "tool_search", "psychoscript"],
+              "gui": ["web", "skills", "tool_search", "psychoscript"],
+              "telegram": ["web", "skills", "tool_search", "psychoscript"]
             }
           | .agent.disabled_toolsets = [
-              "terminal", "browser", "vision", "computer_use", "image_gen", "tts",
+              "terminal", "file", "browser", "vision", "computer_use", "image_gen", "tts",
               "memory", "session_search", "skills_hub", "delegation", "cronjob"
             ]
           | .agent.reasoning_effort = "high"
@@ -831,9 +841,14 @@ let
     - Board workflow settings on this host: `review` is human/manager-gated
       (`review_dispatch: false`) and `triage` is manual parking
       (`auto_decompose: false`).
-    - Dispatch with `hermes kanban dispatch` via `terminal` (the gateway
+    - Dispatch with `hermes kanban dispatch` via `psychoscript_execute`
+      (`tools.shell.exec({ command: "hermes kanban dispatch" })`; the gateway
       dispatcher also picks tasks up automatically), follow with `kanban_show`
       / `kanban_list`, and return the worker's verified result concisely.
+    - Direct file tools are disabled: read, search, and patch files through
+      `psychoscript_execute` (`tools.read_file`, `tools.search_files`,
+      `tools.patch`, `tools.write_file`; `tools.shell.exec` for `rm`/`mv`).
+      Use `tools.patch` for edits.
     - If a request spans multiple specialists, decompose one wave at a time
       (passing artifact paths rather than guessed prose) and combine their
       summaries briefly.
@@ -1115,14 +1130,15 @@ in
         # `skills` toolset is enabled via the platform_toolsets allowlist below
         # (cli/gui/telegram) -- `disabled_toolsets` alone cannot enable it,
         # because a set allowlist excludes every unlisted toolset, skill_manage
-        # included. `skills_hub` (the remote hub) and direct `terminal` remain
-        # disabled (`terminal` is replaced by `psychoscript`); everything else
-        # (file, browser, vision, image_gen, tts, memory, session_search,
-        # tool_search, psychoscript) is enabled via disabled_toolsets + the
-        # allowlist.
+        # included. `skills_hub` (the remote hub), direct `terminal`, and the
+        # `file` toolset remain disabled (`terminal` and `file` are replaced by
+        # `psychoscript`); everything else (browser, vision, image_gen, tts,
+        # memory, session_search, tool_search, psychoscript) is enabled via
+        # disabled_toolsets + the allowlist.
         disabled_toolsets = [
           "skills_hub"
           "terminal"
+          "file"
         ];
       };
       display = {
@@ -1168,7 +1184,6 @@ in
           "delegation"
           "computer_use"
           "memory"
-          "file"
           "browser"
           "vision"
           "image_gen"
@@ -1184,7 +1199,6 @@ in
           "delegation"
           "computer_use"
           "memory"
-          "file"
           "browser"
           "vision"
           "image_gen"
@@ -1862,6 +1876,7 @@ in
           reasoning_effort = "high";
           disabled_toolsets = [
             "terminal"
+            "file"
           ];
           coding_instructions = workerPolicy + delegationPolicy + commitTrailerPolicy;
         };
@@ -2053,7 +2068,6 @@ in
           platform_toolsets = {
             cli = [
               "web"
-              "file"
               "skills"
               "tool_search"
               "psychoscript"
@@ -2063,6 +2077,7 @@ in
             reasoning_effort = "medium";
             disabled_toolsets = [
               "terminal"
+              "file"
               "browser"
               "vision"
               "computer_use"
@@ -2083,7 +2098,7 @@ in
           Capture (URL or text note):
           1. Fetch the URL with `web_extract` (or `web_search` if needed).
           2. Produce a concise summary in 3-5 bullets with 2-5 lowercase `#tags`.
-          3. Create a NEW dated file `${notesDir}/Intake/YYYY-MM-DD-HHMM-<slug>.md` (vault-relative `Intake/YYYY-MM-DD-HHMM-<slug>.md`; create `Intake/` with `obsidian_create_directory` if absent) using the `obsidian` MCP note-creation tool when available (`obsidian_create_note`), falling back to `write_file`. Include YAML frontmatter `title`, `created` (`YYYY-MM-DD`), `source` (URL or `note`), and `tags`, then the summary/key points.
+          3. Create a NEW dated file `${notesDir}/Intake/YYYY-MM-DD-HHMM-<slug>.md` (vault-relative `Intake/YYYY-MM-DD-HHMM-<slug>.md`; create `Intake/` with `obsidian_create_directory` if absent) using the `obsidian` MCP note-creation tool when available (`obsidian_create_note`), falling back to `psychoscript_execute` (`await tools.write_file({ path, content })` — direct file tools are disabled). Include YAML frontmatter `title`, `created` (`YYYY-MM-DD`), `source` (URL or `note`), and `tags`, then the summary/key points.
           4. Never append to a shared inbox file and never overwrite an existing Intake file.
           5. Reply exactly one line: `Archived: <title> -> Intake/<filename> [#tag1 #tag2]`.
 
@@ -2121,7 +2136,6 @@ in
           platform_toolsets = {
             cli = [
               "web"
-              "file"
               "skills"
               "tool_search"
               "psychoscript"
@@ -2131,6 +2145,7 @@ in
             reasoning_effort = "medium";
             disabled_toolsets = [
               "terminal"
+              "file"
               "browser"
               "computer_use"
               "image_gen"
@@ -2172,7 +2187,6 @@ in
           command_allowlist = branchPublishAllowlist;
           platform_toolsets = {
             cli = [
-              "file"
               "skills"
               "tool_search"
               "psychoscript"
@@ -2181,6 +2195,7 @@ in
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
               "terminal"
+              "file"
               "web"
               "browser"
               "computer_use"
@@ -2271,7 +2286,6 @@ in
           ];
           platform_toolsets = {
             cli = [
-              "file"
               "skills"
               "tool_search"
               "psychoscript"
@@ -2280,6 +2294,7 @@ in
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
               "terminal"
+              "file"
               "web"
               "browser"
               "computer_use"
@@ -2295,6 +2310,7 @@ in
           Execution rules:
           - Work ONLY inside the card's worktree; never touch another worktree or the main checkout.
           - You MAY and SHOULD edit source files, run the narrow test gate for what you changed, and commit.
+          - Direct file tools are disabled: read, search, and patch files through `psychoscript_execute` (`tools.read_file`, `tools.search_files`, `tools.patch`, `tools.write_file`; `tools.shell.exec` for `mkdir`/`mv`/`rm`). Use `tools.patch` for edits.
           - Read the card body before editing; it names the files, the finding and the acceptance test.
           - Run only narrow gates that cover your change (`cargo test -p <crate> <module>`,
             `node tests/<suite>.test.js <module>`). Never whole-suite sweeps, never `cargo clean`
@@ -2368,7 +2384,6 @@ in
           ];
           platform_toolsets = {
             cli = [
-              "file"
               "skills"
               "tool_search"
               "psychoscript"
@@ -2377,6 +2392,7 @@ in
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
               "terminal"
+              "file"
               "web"
               "browser"
               "computer_use"
@@ -2392,6 +2408,7 @@ in
           Execution rules:
           - Work ONLY inside the card's worktree or assigned directory; respect the card's file fence.
           - Reproduce or cite exact `file:line` root causes before applying defensive hardening patches.
+          - Direct file tools are disabled: read, search, and patch files through `psychoscript_execute` (`tools.read_file`, `tools.search_files`, `tools.patch`, `tools.write_file`; `tools.shell.exec` for `mkdir`/`mv`/`rm`). Use `tools.patch` for edits.
           - Verify every fix with narrow unit/security regression tests (`blood check --all-errors`,
             `blood test -k ...`, `npm test`, or targeted test commands specified in the card).
           - Commit with `git commit --no-verify`, one coherent commit per card, with the
@@ -2428,7 +2445,6 @@ in
           platform_toolsets = {
             cli = [
               "browser"
-              "file"
               "vision"
               "computer_use"
               "web"
@@ -2440,6 +2456,7 @@ in
           agent = specialistBaseConfig.agent // {
             disabled_toolsets = [
               "terminal"
+              "file"
               "image_gen"
               "tts"
               "delegation"
@@ -2566,7 +2583,7 @@ in
                 | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
               | (.platform_toolsets | select(tag == "!!map") | .[] | select(tag == "!!seq" and length > 0)) |= (
-                  map(select(. != "terminal"))
+                  map(select(. != "terminal" and . != "file"))
                   | if any_c(. == "tool_search") then . else . + ["tool_search"] end
                   | if any_c(. == "psychoscript") then . else . + ["psychoscript"] end
                 )
