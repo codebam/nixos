@@ -1334,6 +1334,7 @@ let
   # dsh, pi, opencode and qwen global instruction files, so the default --
   # verify, commit atomically, push, deploy after CI -- cannot drift per harness.
   followThrough = import ./follow-through.nix;
+  buildGuidance = import ./build-guidance.nix;
 
   # ripwire's use-when blurb, copied verbatim from the packaged binary's own
   # `ripwire wrap opencode` output (v0.6.10): the CLI-first protocol both
@@ -1727,6 +1728,7 @@ in
         ${followThrough.guidance}
 
         ${commitTrailer.guidance}
+        ${lib.optionalString isDesktop buildGuidance.guidance}
       '';
     };
   };

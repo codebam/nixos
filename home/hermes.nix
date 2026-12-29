@@ -302,6 +302,7 @@ let
   cfCli = import ./cf.nix;
   commitTrailer = import ./commit-trailer.nix;
   followThrough = import ./follow-through.nix;
+  buildGuidance = import ./build-guidance.nix;
 
   xerjGuidance = "\n\n" + xerj.guidanceMcpSearchOnly;
   obsidianGuidance = lib.optionalString isDesktop ("\n\n" + obsidianMcp.guidance);
@@ -332,24 +333,25 @@ let
     `cargo test -p <crate> <module>` or `node tests/<file>.test.js <module>`.
     Never run whole-suite sweeps (`cargo test --workspace`, `npm test`,
     `cargo clippy --all-targets`) and never loop over every shell module.
-    Cargo target dir: every checkout builds into its own `target/`
-    (cargo's default). NEVER share one target directory between the
-    main checkout and a worktree, or between two worktrees: cargo's
-    unit hash for workspace crates is checkout-independent, so a shared
-    directory lets mtime freshness link one tree's rlib into another
-    (that poisoned the merge-train gate with E0004 at apply.rs:339 when
-    a worker had an uncommitted Request variant). If CARGO_TARGET_DIR
-    is set in your environment pointing outside the checkout you are
-    in, unset it for that command; never pass `--target-dir` to another
-    checkout. Repo AGENTS.md/docs that still mandate a shared dir are
-    stale -- ignore them. On `Blocking waiting for file lock on build
-    directory`, wait and retry. Stale worktree targets are reclaimed by
-    the daily sweep-targets timer; sccache reuses unchanged compiles
-    across worktrees (CARGO_INCREMENTAL=0 keeps worker compiles
-    cacheable). NEVER run `cargo clean` against the main checkout's
-    target and never touch source mtimes to force rebuilds: that nukes
-    the artifacts the merge train is waiting on and defeats the cache.
-    Commit gates: commit with `git commit --no-verify`. Do not run the repo's
+    Cargo target dir: every checkout builds into its own target
+    directory (cargo's default `target/`). NEVER share one target
+    directory between the main checkout and a worktree, or between two
+    worktrees: cargo's unit hash for workspace crates is
+    checkout-independent, so a shared directory lets mtime freshness
+    link one tree's rlib into another (that poisoned the merge-train
+    gate with E0004 at apply.rs:339 when a worker had an uncommitted
+    Request variant). If CARGO_TARGET_DIR is set in your environment
+    pointing outside the checkout you are in, unset it for that
+    command; never pass `--target-dir` to another checkout. Repo
+    AGENTS.md/docs that still mandate a shared dir are stale -- ignore
+    them. On `Blocking waiting for file lock on build directory`, wait
+    and retry. Stale worktree targets are reclaimed by the daily
+    sweep-targets timer; sccache reuses unchanged compiles across
+    worktrees (CARGO_INCREMENTAL=0 keeps worker compiles cacheable).
+    NEVER run `cargo clean` against the main checkout's target and
+    never touch source mtimes to force rebuilds: that nukes the
+    artifacts the merge train is waiting on and defeats the cache.
+    ${lib.optionalString isDesktop buildGuidance.guidance}Commit gates: commit with `git commit --no-verify`. Do not run the repo's
     pre-commit hook, whole-repo formatters, or repo-wide linters.
     Terminal execution: the direct `terminal` tool is disabled; execute shell
     commands through `psychoscript_execute` (discover via `tool_search` /
@@ -1689,12 +1691,15 @@ in
       Environment=XERJ_URL=${xerj.url}
       Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${terminalLocalMemoryMaxMb}
       Environment=CARGO_BUILD_JOBS=${cargoBuildJobs}
-      # No CARGO_TARGET_DIR on purpose: every checkout (the main checkout
-      # and each .worktrees/t_*) must build into its own target/. Cargo
-      # hashes a workspace member's path relative to the workspace root, so
-      # a shared directory gives every checkout the same artifact name and
-      # mtime freshness then links another tree's rlib into this one
-      # (2026-12-23: a worker's uncommitted `Request::SessionLockQuery`
+      # No global CARGO_TARGET_DIR on purpose: every checkout (the main
+      # checkout and each .worktrees/t_*) must build into its own target
+      # directory. Workers on nixos-desktop set a unique
+      # CARGO_TARGET_DIR=/build/targets/<repo>-<unique> per checkout (the
+      # /build tmpfs), while the main checkout's target/ stays on disk.
+      # Cargo hashes a workspace member's path relative to the workspace
+      # root, so a shared directory gives every checkout the same artifact
+      # name and mtime freshness then links another tree's rlib into this
+      # one (2026-12-23: a worker's uncommitted `Request::SessionLockQuery`
       # poisoned the merge-train gate in the main checkout with E0004 at
       # apply.rs:339). The merge train's own unit still builds into the
       # main checkout's target/. Stale worktree targets are reclaimed by
@@ -2315,8 +2320,10 @@ in
           - Run only narrow gates that cover your change (`cargo test -p <crate> <module>`,
             `node tests/<suite>.test.js <module>`). Never whole-suite sweeps, never `cargo clean`
             against the main target, never touch source mtimes. Each checkout builds into its
-            own `target/` (cargo's default) -- never point `CARGO_TARGET_DIR` at the main
-            checkout or another worktree.
+            own target directory; on nixos-desktop use a unique
+            `CARGO_TARGET_DIR=/build/targets/<repo>-<unique>` and `TMPDIR=/build/tmp` (the
+            `/build` tmpfs), and still never point `CARGO_TARGET_DIR` at the main checkout or
+            another worktree.
           - Commit with `git commit --no-verify`, one coherent commit per card, with the
             Assisted-by trailer required by your instructions.
           - Push only your own `wt/<task-id>` branch. Never push `main`.
