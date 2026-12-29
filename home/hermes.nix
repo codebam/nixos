@@ -1049,7 +1049,7 @@ in
       ];
       model = {
         base_url = "";
-        default = "google/gemini-helium";
+        default = "deepseek/deepseek-v4.1-flash-1214";
         provider = "nous";
       };
       fallback = {
@@ -1058,14 +1058,6 @@ in
         on_usage_window = true;
       };
       fallback_providers = [
-        {
-          provider = "gemini-prepaid";
-          model = "gemini-helium";
-        }
-        {
-          provider = "openrouter";
-          model = "google/gemini-helium";
-        }
         {
           provider = "qwen-token-plan";
           model = "deepseek-v4.1-flash-1214";
