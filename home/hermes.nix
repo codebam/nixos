@@ -1667,6 +1667,12 @@ in
       [Service]
       WorkingDirectory=${config.home.homeDirectory}
       Environment=SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt
+      # hermes-memory-xerj reads XERJ_URL when an agent initializes; its
+      # built-in default is the desktop tunnel port 9210, which nothing
+      # listens on at the hub, so xerj_memory_* calls failed with
+      # "Connection refused". Point every gateway-spawned Hermes process at
+      # this host's client URL (hub 9200, desktop tunnel 9210).
+      Environment=XERJ_URL=${xerj.url}
       Environment=TERMINAL_LOCAL_MEMORY_MAX_MB=${terminalLocalMemoryMaxMb}
       Environment=CARGO_BUILD_JOBS=${cargoBuildJobs}
       # No CARGO_TARGET_DIR on purpose: every checkout (the main checkout
@@ -2463,6 +2469,8 @@ in
     sessionVariables = lib.mkIf hasHermes {
       HERMES_HOME = hermesHome;
       SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
+      # Same XERJ client URL for interactive `hermes` CLI runs outside the gateway unit.
+      XERJ_URL = xerj.url;
     };
 
     # The skills backup tool from the let block: an operator tool, not an agent
