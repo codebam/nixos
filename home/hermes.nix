@@ -170,7 +170,9 @@ let
   emberSttPlugin = inputs.hermes-ember-stt.packages.${pkgs.stdenv.hostPlatform.system}.default;
   xerjMemoryPlugin = pkgs.python314Packages.buildPythonPackage {
     pname = "hermes-memory-xerj";
-    version = "0.1.0";
+    # Read the version from the pinned upstream pyproject so the derivation
+    # metadata can never drift from the wheel it builds.
+    version = (builtins.fromTOML (builtins.readFile "${inputs.hermes-memory-xerj}/pyproject.toml")).project.version;
     pyproject = true;
     src = inputs.hermes-memory-xerj;
     build-system = [ pkgs.python314Packages.setuptools ];
