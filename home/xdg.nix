@@ -2,10 +2,26 @@
   config,
   lib,
   pkgs,
+  osConfig,
   ...
 }:
 
 let
+  # Helium is installed only where the host carries it in
+  # environment.systemPackages (currently nixos-desktop,
+  # desktop/configuration/programs.nix). The other hosts keep chromium as
+  # their default browser, so the mime handler never names a .desktop that is
+  # not installed.
+  defaultBrowser =
+    if
+      builtins.any (
+        p: builtins.isAttrs p && (p.pname or null) == "helium"
+      ) osConfig.environment.systemPackages
+    then
+      "helium.desktop"
+    else
+      "chromium.desktop";
+
   # xdg-open hands the handler a file:// URI with percent-escapes, not a path.
   # Decoding is `%XX` -> `\xXX` fed through printf %b; '+' is left alone, it is
   # only a space in query strings.
@@ -41,15 +57,16 @@ in
     };
     mimeApps = {
       enable = true;
-      # Helium is the default browser (helium.desktop, installed by
-      # pkgs/helium.nix). Naming a non-existent .desktop here fails silently --
-      # xdg-mime falls through to the generic handler list, where another
-      # installed browser claiming http/https/text/html wins.
+      # Helium is the default browser where it is installed (helium.desktop,
+      # pkgs/helium.nix); every other host keeps chromium.desktop. Naming a
+      # non-existent .desktop here fails silently -- xdg-mime falls through to
+      # the generic handler list, where another installed browser claiming
+      # http/https/text/html wins.
       defaultApplications = {
-        "text/html" = "helium.desktop";
-        "x-scheme-handler/http" = "helium.desktop";
-        "x-scheme-handler/https" = "helium.desktop";
-        "x-scheme-handler/about" = "helium.desktop";
+        "text/html" = defaultBrowser;
+        "x-scheme-handler/http" = defaultBrowser;
+        "x-scheme-handler/https" = defaultBrowser;
+        "x-scheme-handler/about" = defaultBrowser;
         "inode/directory" = "term-folder.desktop";
       };
     };
