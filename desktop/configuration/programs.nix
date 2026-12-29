@@ -18,7 +18,11 @@
 
   # Local AI source-code security scanner for auditing program source; desktop
   # only so the other hosts never carry the standalone binary.
-  environment.systemPackages = [ pkgs.openhack ];
+  # Helium browser is desktop-only as well (packaged from its release .deb).
+  environment.systemPackages = [
+    pkgs.openhack
+    pkgs.helium
+  ];
 
   programs.steam.extraPackages = with pkgs; [
     gamescope_git

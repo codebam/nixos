@@ -36,6 +36,11 @@ rec {
   # official standalone release binary, desktop-only. See pkgs/openhack.nix.
   openhack = pkgs.callPackage ./openhack.nix { };
 
+  # Private web browser based on Chromium/ungoogled-chromium
+  # (github:imputnet/helium-linux), packaged from its official release .deb.
+  # See pkgs/helium.nix.
+  helium = pkgs.callPackage ./helium.nix { };
+
   # Zero-dependency C++23 CLI + MCP server that hands coding agents a ranked,
   # deterministic call-graph map of a repo. All deps vendored in-tree, so the
   # build needs no network; the binary installs with `--component ripwire`, and

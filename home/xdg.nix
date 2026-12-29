@@ -41,15 +41,15 @@ in
     };
     mimeApps = {
       enable = true;
-      # Firefox is the default browser (firefox.desktop, installed by the
-      # programs.firefox home module). Naming a non-existent .desktop here
-      # fails silently -- xdg-mime falls through to the generic handler list,
-      # where another installed browser claiming http/https/text/html wins.
+      # Helium is the default browser (helium.desktop, installed by
+      # pkgs/helium.nix). Naming a non-existent .desktop here fails silently --
+      # xdg-mime falls through to the generic handler list, where another
+      # installed browser claiming http/https/text/html wins.
       defaultApplications = {
-        "text/html" = "chromium.desktop";
-        "x-scheme-handler/http" = "chromium.desktop";
-        "x-scheme-handler/https" = "chromium.desktop";
-        "x-scheme-handler/about" = "chromium.desktop";
+        "text/html" = "helium.desktop";
+        "x-scheme-handler/http" = "helium.desktop";
+        "x-scheme-handler/https" = "helium.desktop";
+        "x-scheme-handler/about" = "helium.desktop";
         "inode/directory" = "term-folder.desktop";
       };
     };

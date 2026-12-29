@@ -188,6 +188,7 @@ the Android Linux Terminal VM (aarch64 Debian).
 │   ├── dsh-tool-viewport.nix    # Viewport control plugin declarations (`mcp-viewport` consumes its src/)
 │   ├── email-mcp.nix            # stdio->Streamable HTTP MCP bridge for Agentic Inbox
 │   ├── google-calendar-mcp.nix  # Google Calendar MCP server
+│   ├── helium.nix               # Helium browser from its upstream release .deb (desktop only)
 │   ├── mcp-viewport.nix + mcp-viewport/ # MCP stdio Viewport control server + server.mjs/test.mjs
 │   ├── obsidian-mcp.nix         # Obsidian MCP server
 │   ├── openface.nix             # OpenFace CLI (BitTorrent v2 archival, HF cache seeding)
@@ -236,7 +237,7 @@ nix build github:codebam/nixos?dir=pkgs#xerj-model-bundle   # data bundle, no ma
 ```
 
 Other verified runnable attributes (`meta.mainProgram` set): `antigravity-cli`
-(`agy`), `cf`, `google-calendar-mcp`, `obsidian-mcp`, `openhack`, `openface`,
+(`agy`), `cf`, `google-calendar-mcp`, `helium`, `obsidian-mcp`, `openhack`, `openface`,
 `pinentry-auto`, `ripwire`, `usplit`, `xerj`, `yubikey-agent`; `playwright-mcp`
 inherits nixpkgs' wrapper. Non-runnable/plugin/data attributes need
 `nix build`: `xerj-model-bundle`, `email-mcp`, `dsh-tool-viewport`,
