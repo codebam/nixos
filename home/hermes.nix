@@ -2612,6 +2612,26 @@ in
         ''
       );
 
+      # The config merge is add/override-only, so a providers.llama-cpp.models
+      # key that a previous config declared survives after the declarative map
+      # shrinks (removed local presets kept showing in Hermes's model picker).
+      # Reset that map to exactly the declared ids after the merge;
+      # hermesSandboxProfile re-derives the sandbox profile from this file.
+      hermesLlamaModelPrune = lib.mkIf hasHermes (
+        lib.hm.dag.entryAfter [ "writeBoundary" "hermesAgentSetup" ] ''
+          cfg="$HOME/.hermes/config.yaml"
+          if [ -f "$cfg" ]; then
+            run ${pkgs.yq-go}/bin/yq -i '
+              .providers["llama-cpp"].models |= with_entries(select(${
+                lib.concatMapStringsSep " or " (m: ".key == \"${m}\"") (
+                  builtins.attrNames config.services.hermes.settings.providers."llama-cpp".models
+                )
+              }))
+            ' "$cfg"
+          fi
+        ''
+      );
+
       # The official `google` model-provider plugin (provides the
       # `google-ai-ultra` OAuth picker row) lives as a Hermes-managed writable
       # copy under the default profile's plugins dir. Expose that directory to
@@ -2643,6 +2663,7 @@ in
             "hermesAgentSetup"
             "hermesPluginsEnable"
             "hermesGeminiPostpaid"
+            "hermesLlamaModelPrune"
           ]
           ''
             run ${lib.getExe sandboxProfileSync}
