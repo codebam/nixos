@@ -1122,10 +1122,6 @@ in
       };
       fallback_providers = [
         {
-          provider = "custom:subq";
-          model = "subq-savant-latest";
-        }
-        {
           provider = "qwen-token-plan";
           model = "deepseek-v4.1-flash-1214";
         }
@@ -1375,8 +1371,8 @@ in
           {
             name = "workhorse";
             description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: Qwen Token Plan DeepSeek, direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Qwen4 35B-A3B.";
-            provider = "nous";
-            model = "deepseek/deepseek-v4.1-flash-1214";
+            provider = "custom:subq";
+            model = "subq-savant-latest";
             fallback_providers = [
               {
                 provider = "qwen-token-plan";
@@ -1407,12 +1403,16 @@ in
             model = "k3.2-flash";
             fallback_providers = [
               {
-                provider = "nous";
-                model = "deepseek/deepseek-v4.1-flash-1214";
-              }
-              {
                 provider = "qwen-token-plan";
                 model = "deepseek-v4.1-flash-1214";
+              }
+              {
+                provider = "custom:subq";
+                model = "subq-savant-latest";
+              }
+              {
+                provider = "nous";
+                model = "deepseek/deepseek-v4.1-flash-1214";
               }
               {
                 provider = "deepseek";
@@ -1438,30 +1438,18 @@ in
                 provider = "openrouter";
                 model = "google/gemini-helium";
               }
-              {
-                provider = "qwen-token-plan";
-                model = "deepseek-v4.1-flash-1214";
-              }
-              {
-                provider = "openrouter";
-                model = "deepseek/deepseek-v4.1-flash-1214";
-              }
-              {
-                provider = "nano-gpt";
-                model = "deepseek/deepseek-v4-flash-latest";
-              }
-              {
-                provider = "deepseek";
-                model = "deepseek-flash";
-              }
             ];
           }
           {
             name = "frontier";
             description = "USER-APPROVAL-ONLY frontier worker: Gemini 4 Neon via Nous (AA v5.1 59, flat 1M context) for architecture, UI polish, and stubborn bugs; fallbacks: Google Prepaid Neon, OpenRouter Neon, Google Prepaid Helium, OpenRouter Helium, then DeepSeek chain.";
-            provider = "nous";
-            model = "google/gemini-4-neon";
+            provider = "openai-codex";
+            model = "astra-6.3";
             fallback_providers = [
+              {
+                provider = "nous";
+                model = "google/gemini-4-neon";
+              }
               {
                 provider = "gemini-prepaid";
                 model = "gemini-4-neon";
@@ -1477,22 +1465,6 @@ in
               {
                 provider = "openrouter";
                 model = "google/gemini-helium";
-              }
-              {
-                provider = "qwen-token-plan";
-                model = "deepseek-v4.1-flash-1214";
-              }
-              {
-                provider = "openrouter";
-                model = "deepseek/deepseek-v4.1-flash-1214";
-              }
-              {
-                provider = "nano-gpt";
-                model = "deepseek/deepseek-v4-flash-latest";
-              }
-              {
-                provider = "deepseek";
-                model = "deepseek-flash";
               }
             ];
           }
