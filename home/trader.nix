@@ -258,7 +258,6 @@ in
             "catalog"
             "clarify"
             "code_execution"
-            "delegation"
             "kanban"
             "discord"
             "discord_admin"
@@ -270,11 +269,26 @@ in
         };
 
         platform_toolsets = {
-          cli = [ "mcp-trader" ];
-          cron = [ "mcp-trader" ];
-          api_server = [ "mcp-trader" ];
-          gui = [ "mcp-trader" ];
-          telegram = [ "mcp-trader" ];
+          cli = [
+            "mcp-trader"
+            "delegation"
+          ];
+          cron = [
+            "mcp-trader"
+            "delegation"
+          ];
+          api_server = [
+            "mcp-trader"
+            "delegation"
+          ];
+          gui = [
+            "mcp-trader"
+            "delegation"
+          ];
+          telegram = [
+            "mcp-trader"
+            "delegation"
+          ];
         };
 
         mcp_servers = {

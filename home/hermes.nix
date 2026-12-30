@@ -630,13 +630,13 @@ let
           $base
           | del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["web", "skills", "tool_search", "psychoscript"],
-              "gui": ["web", "skills", "tool_search", "psychoscript"],
-              "telegram": ["web", "skills", "tool_search", "psychoscript"]
+              "cli": ["web", "skills", "delegation", "tool_search", "psychoscript"],
+              "gui": ["web", "skills", "delegation", "tool_search", "psychoscript"],
+              "telegram": ["web", "skills", "delegation", "tool_search", "psychoscript"]
             }
           | .agent.disabled_toolsets = [
               "terminal", "file", "browser", "vision", "computer_use", "image_gen", "tts",
-              "memory", "session_search", "skills_hub", "delegation", "cronjob"
+              "memory", "session_search", "skills_hub", "cronjob"
             ]
           | .agent.reasoning_effort = "high"
           | .terminal = ($base.terminal * ($cur.terminal // {}))
@@ -649,13 +649,13 @@ let
         yq '
           del(.mcp_servers)
           | .platform_toolsets = {
-              "cli": ["web", "skills", "tool_search", "psychoscript"],
-              "gui": ["web", "skills", "tool_search", "psychoscript"],
-              "telegram": ["web", "skills", "tool_search", "psychoscript"]
+              "cli": ["web", "skills", "delegation", "tool_search", "psychoscript"],
+              "gui": ["web", "skills", "delegation", "tool_search", "psychoscript"],
+              "telegram": ["web", "skills", "delegation", "tool_search", "psychoscript"]
             }
           | .agent.disabled_toolsets = [
               "terminal", "file", "browser", "vision", "computer_use", "image_gen", "tts",
-              "memory", "session_search", "skills_hub", "delegation", "cronjob"
+              "memory", "session_search", "skills_hub", "cronjob"
             ]
           | .agent.reasoning_effort = "high"
           | .terminal.backend = "bubblewrap"
@@ -2202,6 +2202,7 @@ in
             cli = [
               "web"
               "skills"
+              "delegation"
               "tool_search"
               "psychoscript"
             ];
@@ -2216,7 +2217,6 @@ in
               "computer_use"
               "image_gen"
               "tts"
-              "delegation"
               "cronjob"
             ];
           };
@@ -2270,6 +2270,7 @@ in
             cli = [
               "web"
               "skills"
+              "delegation"
               "tool_search"
               "psychoscript"
             ];
@@ -2283,7 +2284,6 @@ in
               "computer_use"
               "image_gen"
               "tts"
-              "delegation"
             ];
           };
         };
@@ -2321,6 +2321,7 @@ in
           platform_toolsets = {
             cli = [
               "skills"
+              "delegation"
               "tool_search"
               "psychoscript"
             ];
@@ -2334,7 +2335,6 @@ in
               "computer_use"
               "image_gen"
               "tts"
-              "delegation"
             ];
           };
         };
@@ -2424,6 +2424,7 @@ in
           platform_toolsets = {
             cli = [
               "skills"
+              "delegation"
               "tool_search"
               "psychoscript"
             ];
@@ -2437,7 +2438,6 @@ in
               "computer_use"
               "image_gen"
               "tts"
-              "delegation"
             ];
           };
         };
@@ -2524,6 +2524,7 @@ in
           platform_toolsets = {
             cli = [
               "skills"
+              "delegation"
               "tool_search"
               "psychoscript"
             ];
@@ -2537,7 +2538,6 @@ in
               "computer_use"
               "image_gen"
               "tts"
-              "delegation"
             ];
           };
         };
@@ -2588,6 +2588,7 @@ in
               "computer_use"
               "web"
               "skills"
+              "delegation"
               "tool_search"
               "psychoscript"
             ];
@@ -2598,7 +2599,6 @@ in
               "file"
               "image_gen"
               "tts"
-              "delegation"
               "cronjob"
             ];
           };
