@@ -1070,14 +1070,16 @@ in
         {
           # SubQ Savant subscription (https://docs.subq.ai). The OpenAI-compatible
           # chat endpoint is https://api.subq.ai/v1; Savant always reasons and
-          # defaults to `high`, and 1.5 has a 4M-token context with image input.
-          # Static model list: /v1/models also lists Snap models that only work
-          # on the Decisions API, so discovery would offer unusable ids here.
+          # defaults to `high`, and has a 4M-token context with image input.
+          # The default uses the `-latest` alias so new Savant releases need no
+          # config edit. Static model list: /v1/models also lists Snap models
+          # that only work on the Decisions API, so discovery would offer
+          # unusable ids here.
           name = "subq";
           base_url = "https://api.subq.ai/v1";
           key_env = "SUBQ_API_KEY";
           api_mode = "chat_completions";
-          model = "subq-savant-1.5";
+          model = "subq-savant-latest";
           discover_models = false;
           extra_body = {
             reasoning_effort = "high";
@@ -1104,10 +1106,14 @@ in
           };
         }
       ];
+      # Manager/chat route only: SubQ Savant (`subq-savant-latest`, 4M context,
+      # subscription) is the default and leads the fallback chain ahead of the
+      # DeepSeek routes. Delegation routes below intentionally keep their own
+      # models.
       model = {
         base_url = "";
-        default = "deepseek/deepseek-v4.1-flash-1214";
-        provider = "nous";
+        default = "subq-savant-latest";
+        provider = "custom:subq";
       };
       fallback = {
         # Opt in to fallback_providers on Nous daily usage-window 402 (#161288)
@@ -1115,6 +1121,10 @@ in
         on_usage_window = true;
       };
       fallback_providers = [
+        {
+          provider = "custom:subq";
+          model = "subq-savant-latest";
+        }
         {
           provider = "qwen-token-plan";
           model = "deepseek-v4.1-flash-1214";
