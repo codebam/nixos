@@ -172,7 +172,9 @@ let
     pname = "hermes-memory-xerj";
     # Read the version from the pinned upstream pyproject so the derivation
     # metadata can never drift from the wheel it builds.
-    version = (builtins.fromTOML (builtins.readFile "${inputs.hermes-memory-xerj}/pyproject.toml")).project.version;
+    version =
+      (builtins.fromTOML (builtins.readFile "${inputs.hermes-memory-xerj}/pyproject.toml"))
+      .project.version;
     pyproject = true;
     src = inputs.hermes-memory-xerj;
     build-system = [ pkgs.python314Packages.setuptools ];
