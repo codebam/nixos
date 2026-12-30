@@ -173,26 +173,6 @@
         "type": "github"
       }
     },
-    "ember-stt": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797923194,
-        "narHash": "sha256-LmcSeY80jTSmpSY7Ox5bi6oLgoT89xSjDTaV6sn6IQU=",
-        "owner": "codebam",
-        "repo": "ember-stt",
-        "rev": "1288a3b21dbb8e9633adff6fd8a30d58dc9e5a88",
-        "type": "github"
-      },
-      "original": {
-        "owner": "codebam",
-        "repo": "ember-stt",
-        "type": "github"
-      }
-    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -363,26 +343,6 @@
         "owner": "NousResearch",
         "ref": "main",
         "repo": "hermes-agent",
-        "type": "github"
-      }
-    },
-    "hermes-ember-stt": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797981066,
-        "narHash": "sha256-voNxl/qXmDZ8DCcN3jcmse7sjy7LDSgQO5fMmlfyuw8=",
-        "owner": "codebam",
-        "repo": "hermes-ember-stt",
-        "rev": "286ec0f52f5d102918a305a61643ba4106874b3e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "codebam",
-        "repo": "hermes-ember-stt",
         "type": "github"
       }
     },
@@ -725,9 +685,7 @@
         "chaotic": "chaotic",
         "curseforge": "curseforge",
         "disko": "disko",
-        "ember-stt": "ember-stt",
         "hermes-agent": "hermes-agent",
-        "hermes-ember-stt": "hermes-ember-stt",
         "hermes-memory-xerj": "hermes-memory-xerj",
         "home-manager": "home-manager",
         "lanzaboote": "lanzaboote",

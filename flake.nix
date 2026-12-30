@@ -78,14 +78,6 @@
       url = "github:codebam/sops-pass";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    ember-stt = {
-      url = "github:codebam/ember-stt";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    hermes-ember-stt = {
-      url = "github:codebam/hermes-ember-stt";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     hermes-memory-xerj = {
       url = "github:codebam/hermes-memory-xerj";
       flake = false;

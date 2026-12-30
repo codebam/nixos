@@ -283,8 +283,6 @@ as root `flake.lock` (`checks.x86_64-linux.lock-sync` enforces it); sync with:
 | `nix-index-database` | `nix-community/nix-index-database` | follows nixpkgs |
 | `lsfg-vk-flake` | `pabloaul/lsfg-vk-flake` @ `62aadfc844b2` (Aug 2025 pin) | Steam Deck only |
 | `sops-pass` | `codebam/sops-pass` | follows nixpkgs |
-| `ember-stt` | `codebam/ember-stt` | follows nixpkgs |
-| `hermes-ember-stt` | `codebam/hermes-ember-stt` | follows nixpkgs |
 | `viewport` | `codebam/viewport` | follows nixpkgs, rust-overlay, `lanzaboote/crane`, `stylix/systems`; lock rev `1601fdef4b0e` |
 | `nixcord` | `4evy/nixcord` (Discord Phoenix + Sunbird HM module) | follows nixpkgs, home-manager, `nixcord/nixpkgs-packages` |
 | `curseforge` | `spitfire05/curseforge-appimage-nix` | follows nixpkgs; desktop only |

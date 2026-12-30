@@ -1,0 +1,31 @@
+name: tinyasr
+version: 1.0.0
+description: "Local GGUF speech-to-text via audio.cpp TinyASR (63M params, 23 languages) with live streaming transcription."
+author: Sean Behan (codebam)
+kind: backend
+requires_hermes: ">=0.22.0"
+config_schema:
+  binary:
+    type: str
+    default: "audiocpp_cli"
+    description: "Path to the audiocpp_cli binary (audio.cpp)."
+  model_path:
+    type: str
+    default: ""
+    description: "TinyASR GGUF file path; empty auto-discovers the Pirate Face Hugging Face cache."
+  language:
+    type: str
+    default: "en"
+    description: "Language code from the selected TinyASR pack (en, ru, uk, ...)."
+  threads:
+    type: int
+    default: 4
+    description: "CPU threads for audio.cpp inference."
+  interval:
+    type: float
+    default: 0.6
+    description: "Minimum seconds between live partial transcriptions."
+  timeout:
+    type: int
+    default: 120
+    description: "Per-transcription timeout in seconds."

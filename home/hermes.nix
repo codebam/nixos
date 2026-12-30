@@ -124,6 +124,14 @@ let
     cp ${./hermes-plugins/psychoscript/search.py} $out/search.py
     cp ${./hermes-plugins/psychoscript/README.md} $out/README.md
   '';
+  # Local `tinyasr` plugin: local audio.cpp TinyASR GGUF transcription provider
+  # with live streaming (replaces the OpenRouter-backed ember-stt provider).
+  # Source: home/hermes-plugins/tinyasr/.
+  tinyasrPlugin = pkgs.runCommand "tinyasr" { } ''
+    mkdir -p $out
+    cp ${./hermes-plugins/tinyasr/plugin.yaml} $out/plugin.yaml
+    cp ${./hermes-plugins/tinyasr/__init__.py} $out/__init__.py
+  '';
   # Upstream Hermes Agent as a real store path, pinned to the upstream main
   # lock rev in flake.nix (rolled every 4h by hermes-main-build on nixos-server).
   # Every fleet host runs this package; there is no writable
@@ -167,7 +175,6 @@ let
           (builtins.elemAt nums 2) >= 8;
     in
     if geFloor then parsed else "1.0.8";
-  emberSttPlugin = inputs.hermes-ember-stt.packages.${pkgs.stdenv.hostPlatform.system}.default;
   xerjMemoryPlugin = pkgs.python314Packages.buildPythonPackage {
     pname = "hermes-memory-xerj";
     # Read the version from the pinned upstream pyproject so the derivation
@@ -272,8 +279,8 @@ let
     bubblewrapPlugin
     advancedDelegationPlugin
     kanbanAssigneeGuardPlugin
-    emberSttPlugin
     psychoscriptPlugin
+    tinyasrPlugin
   ];
   # Viewport cron fleet scripts: declarative copies in home/hermes-scripts/,
   # copied into ~/.hermes/scripts by hermesAgentSetup below (rm -f then
@@ -612,7 +619,7 @@ let
       ln -sfn ${lib.escapeShellArg "${advancedDelegationPlugin}"} "$pdir/plugins/nix-managed-advanced-delegation"
       ln -sfn ${lib.escapeShellArg "${kanbanAssigneeGuardPlugin}"} "$pdir/plugins/nix-managed-kanban-assignee-guard"
       ln -sfn ${lib.escapeShellArg "${psychoscriptPlugin}"} "$pdir/plugins/nix-managed-psychoscript"
-      ln -sfn ${lib.escapeShellArg "${emberSttPlugin}"} "$pdir/plugins/nix-managed-ember-stt"
+      ln -sfn ${lib.escapeShellArg "${tinyasrPlugin}"} "$pdir/plugins/nix-managed-tinyasr"
 
       if [ -f "$base_env" ]; then
         tmp_env=$(mktemp "$pdir/.env.XXXXXX")
@@ -1159,19 +1166,19 @@ in
           model = "qwen4-35b-a3b";
         }
       ];
-      # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
-      # venv on both hosts and the model is pre-fetched into the HuggingFace Hub
-      # cache (~/.cache/huggingface/hub), so first dictation never blocks on a
-      # download. ctranslate2 ships no ROCm backend, so pin cpu/int8 rather than
-      # device="auto" (which probes CUDA, fails to load the CUDA runtime here,
-      # then falls back). `small` on the desktop for accuracy; `base` on the
-      # server, whose root filesystem is tight on space. Standalone dictation
-      # Voice uses the native hermes-ember-stt plugin (inputs.hermes-ember-stt,
-      # OpenRouter Muse Ember 1.1 Responses API, zero pip deps); standalone
-      # dictation uses inputs.ember-stt. Local Whisper stays as fallback.
+      # Local audio.cpp TinyASR GGUF STT (the native `tinyasr` plugin in
+      # home/hermes-plugins/tinyasr reads the GGUF that pirateface fetched into
+      # the HuggingFace cache). `streaming = true` enables live transcription:
+      # the plugin re-runs TinyASR over the growing PCM buffer for partial
+      # transcripts and once over the full utterance when the user stops. Local
+      # faster-whisper stays configured as the fallback (the `stt-whisper`
+      # extra is installed in the PM venv and the model pre-fetched into the
+      # HuggingFace cache; ctranslate2 has no ROCm backend, so pin cpu/int8;
+      # `small` on desktop, `base` on the tight-root server).
       stt = {
         enabled = true;
-        provider = "ember-stt";
+        provider = "tinyasr";
+        streaming = true;
         language = "en";
         local = {
           model = if isDesktop then "small" else "base";
@@ -1548,12 +1555,14 @@ in
         cpu_seconds = 600;
         max_procs = 256;
       };
-      plugins.entries.ember-stt.settings = {
-        model = "meta/muse-ember-1.1";
-        reasoning_effort = "minimal";
-        temperature = 0.2;
-        timeout = 180;
-        glossary = "NixOS, Nix, flake, Home Manager, Hermes, Kanban, Voxtype, DeepSeek, OpenRouter, PipeWire, PulseAudio, PortAudio, Whisper, Tailscale, Cloudflare, viewport, sops-pass, seanbehan.ca, codebam.ca, nixos-server, nixos-desktop, nixos-laptop, nixos-steamdeck, OpenCode, opencode-go, muse-ember, deepseek-v4.1-flash, wt/, CARGO_TARGET_DIR, XDG_RUNTIME_DIR";
+      plugins.entries.tinyasr.settings = {
+        # Nix store path: the gateway PATH does not include the audio.cpp package.
+        binary = "${pkgs.audio-cpp}/bin/audiocpp_cli";
+        language = "en";
+        threads = 4;
+        # Live partial cadence; long dictations scale this up internally.
+        interval = 0.6;
+        timeout = 120;
       };
       # Kanban dispatcher concurrency: host-wide cap on running workers
       # (24 ephemeral server / 12 persistent server / 18 desktop; scopes
@@ -2751,7 +2760,8 @@ in
                 | map(select(. != "hermes-genui"))
                 | if any_c(. == "kanban-assignee-guard") then . else . + ["kanban-assignee-guard"] end
                 | if any_c(. == "psychoscript") then . else . + ["psychoscript"] end
-                | if any_c(. == "ember-stt") then . else . + ["ember-stt"] end
+                | map(select(. != "ember-stt"))
+                | if any_c(. == "tinyasr") then . else . + ["tinyasr"] end
                 | if any_c(. == "kanban") then . else . + ["kanban"] end)
               | (.platform_toolsets | select(tag == "!!map") | .[] | select(tag == "!!seq" and length > 0)) |= (
                   map(select(. != "terminal" and . != "file"))
@@ -2759,7 +2769,7 @@ in
                   | if any_c(. == "psychoscript") then . else . + ["psychoscript"] end
                 )
               | del(.stt.providers.ember-audio)
-              | del(.plugins.entries.ember-stt.settings.key_file)
+              | del(.plugins.entries.ember-stt)
               | del(.mcp_servers.memory)
               | del(.mcp_servers."email-mcp")
               | del(.mcp_servers."google-calendar")

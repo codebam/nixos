@@ -1,29 +1,21 @@
-{
-  inputs,
-  osConfig,
-  pkgs,
-  ...
-}:
+{ pkgs, ... }:
 let
-  emberDictate = import ./ember-dictate-package.nix {
-    inherit inputs pkgs;
-    openrouterKeyFile = osConfig.sops.secrets.openrouter-api-key.path;
-  };
+  emberDictate = import ./ember-dictate-package.nix { inherit pkgs; };
 in
 {
   # Standalone push-to-talk dictation (VoxType replacement): ember-dictate
-  # records from the default PipeWire/Pulse source, transcribes and cleans up
-  # in one Ember step (inputs.ember-stt), types the result at the cursor and
-  # always copies it to the clipboard. No Hermes involvement; state is a
-  # flock-guarded pidfile + per-session wav in $XDG_RUNTIME_DIR.
+  # records from the default PipeWire/Pulse source and live-transcribes with
+  # local TinyASR (audio.cpp + atrezonator/TinyASR-GGUF, model fetched by
+  # pirateface into the HuggingFace cache), typing committed words at the
+  # cursor as they are recognized and copying the final text to the clipboard.
+  # No Hermes or cloud STT involvement; state is a flock-guarded pidfile +
+  # per-session raw PCM in $XDG_RUNTIME_DIR.
   #
   # Triggers:
   # - Mod4+c toggles recording (keyboard chord, bound in home/viewport.nix).
   #
   # Typing goes through wtype on Wayland, with ydotool as fallback; ydotoold
-  # holds /dev/uinput and runs bound to the graphical session. A keybind- or
-  # service-spawned process inherits no OPENROUTER_API_KEY, so the script
-  # falls back to reading the sops secret file path (never stored in the store).
+  # holds /dev/uinput and runs bound to the graphical session.
   home.packages = [ emberDictate ];
 
   systemd.user.services.ydotool = {

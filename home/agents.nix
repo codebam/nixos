@@ -1179,8 +1179,6 @@ let
     viewport-vulkan = "${config.home.homeDirectory}/Documents/git/viewport-vulkan";
     sops-pass = "${config.home.homeDirectory}/Documents/git/sops-pass";
     sops-pass-mobile = "${config.home.homeDirectory}/Documents/git/sops-pass-mobile";
-    ember-stt = "${config.home.homeDirectory}/Documents/git/ember-stt";
-    hermes-ember-stt = "${config.home.homeDirectory}/Documents/git/hermes-ember-stt";
     hermes-skills = "${config.home.homeDirectory}/Documents/git/hermes-skills";
     mailflare = "${config.home.homeDirectory}/Documents/git/mailflare";
     agentic-inbox = "${config.home.homeDirectory}/Documents/git/agentic-inbox";
