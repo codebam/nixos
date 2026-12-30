@@ -969,6 +969,24 @@ let
               max = "xhigh";
             };
           }
+          {
+            _launch = true;
+            contextWindow = 245760; # 256k ctx less 16k output headroom
+            id = "nemotron-cascade-3-30b-a3b";
+            input = [ "text" ];
+            maxTokens = 65536;
+            name = "Nemotron Cascade 3 30B-A3B (Q4_K_S, 256k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "xhigh";
+              max = "xhigh";
+            };
+          }
         ];
       };
 

@@ -1008,6 +1008,12 @@ in
         # with `pf download` into the shared HF cache (HF_HUB_CACHE); the
         # snapshot is the standard blobs/snapshots layout.
         qwen4GgufDir = "/var/cache/llama-server/hf-hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda";
+        # bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF Q4_K_S: NVIDIA
+        # NemotronH hybrid (Mamba + MoE + attention, 52 layers, 128 experts
+        # with 6 active, 1M native ctx), text-only, no mmproj and no MTP head.
+        # Q4_K_S is 22.45 GB; Q4_K_M (24.73 GB) alone filled 23.75 GiB of the
+        # 24 GiB VRAM at 32k ctx, leaving no room for context.
+        nemotronGgufDir = "/var/cache/llama-server/hf-hub/models--bartowski--Nemotron-Labs-Cascade-3-30B-A3B-GGUF/snapshots/c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5";
         llamaPresets = pkgs.writeText "llama-models.ini" ''
           version = 1
 
@@ -1036,6 +1042,12 @@ in
           override-tensor = per_layer_token_embd=CPU
           spec-type = draft-mtp
           spec-draft-n-max = 2
+          load-on-startup = false
+
+          [nemotron-cascade-3-30b-a3b]
+          model = ${nemotronGgufDir}/Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_S.gguf
+          ctx-size = 262144
+          parallel = 1
           load-on-startup = false
         '';
 
