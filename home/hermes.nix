@@ -2382,8 +2382,8 @@ in
       # is the same model policy with edit rights confined to its own worktree.
       fixer = {
         enable = true;
-        provider = "nous";
-        model = "deepseek/deepseek-v4.1-flash-1214";
+        provider = "custom:subq";
+        model = "subq-savant-latest";
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
