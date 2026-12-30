@@ -1068,9 +1068,10 @@ in
           };
         }
         {
-          # SubQ Savant subscription (https://docs.subq.ai). The OpenAI-compatible
-          # chat endpoint is https://api.subq.ai/v1; Savant always reasons and
-          # defaults to `high`, and has a 4M-token context with image input.
+          # SubQ Savant subscription (https://docs.subq.ai). Uses the Responses
+          # API endpoint (https://docs.subq.ai/endpoints/responses-api/) via
+          # Hermes api_mode codex_responses; Savant always reasons and has a
+          # 4M-token context with image input.
           # The default uses the `-latest` alias so new Savant releases need no
           # config edit. Static model list: /v1/models also lists Snap models
           # that only work on the Decisions API, so discovery would offer
@@ -1078,26 +1079,42 @@ in
           name = "subq";
           base_url = "https://api.subq.ai/v1";
           key_env = "SUBQ_API_KEY";
-          api_mode = "chat_completions";
+          api_mode = "codex_responses";
           model = "subq-savant-latest";
           discover_models = false;
-          extra_body = {
-            reasoning_effort = "high";
-          };
+          # No extra_body: Responses controls effort via reasoning.effort
+          # (set per-model by agent.reasoning_overrides below), and Hermes
+          # merges extra_body verbatim, so a Chat Completions
+          # reasoning_effort field would be a stray invalid top-level field.
           models = {
             "subq-savant-1.5" = {
+              reasoning_efforts = [
+                "low"
+                "high"
+                "max"
+              ];
               context_length = 4000000;
               supports_reasoning = true;
               supports_tools = true;
               supports_vision = true;
             };
             "subq-savant-1.4" = {
+              reasoning_efforts = [
+                "low"
+                "high"
+                "max"
+              ];
               context_length = 4000000;
               supports_reasoning = true;
               supports_tools = true;
               supports_vision = true;
             };
             "subq-savant-latest" = {
+              reasoning_efforts = [
+                "low"
+                "high"
+                "max"
+              ];
               context_length = 4000000;
               supports_reasoning = true;
               supports_tools = true;
@@ -1173,6 +1190,13 @@ in
         # Specialists keep their own `high`/`medium` tiers (see
         # specialistBaseConfig and the per-profile overrides).
         reasoning_effort = "low";
+        # Responses API effort is reasoning.effort, not the removed Chat
+        # Completions extra_body field; pin Savant to high per model slug.
+        reasoning_overrides = {
+          "subq-savant-latest" = "high";
+          "subq-savant-1.5" = "high";
+          "subq-savant-1.4" = "high";
+        };
         # Skills self-improvement re-enabled (2026-12-13): creation nudges every
         # 5 tool-iters; curator consolidates daily with no idle gate. The
         # `skills` toolset is enabled via the platform_toolsets allowlist below
@@ -1901,6 +1925,14 @@ in
         # latency across routine worker runs.
         agent = {
           reasoning_effort = "high";
+          # Inherited by every specialist (per-profile `agent // {}` merges
+          # keep this key): pin SubQ Savant to high on the Responses API
+          # when a profile routes to custom:subq, matching the default.
+          reasoning_overrides = {
+            "subq-savant-latest" = "high";
+            "subq-savant-1.5" = "high";
+            "subq-savant-1.4" = "high";
+          };
           disabled_toolsets = [
             "terminal"
             "file"
