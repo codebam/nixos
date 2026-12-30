@@ -2016,6 +2016,68 @@ in
               gemini-postpaid = config.services.hermes.settings.providers.gemini-postpaid;
             };
           plugins.enabled = specialistBaseConfig.plugins.enabled ++ [ "google" ];
+          # Pin the toolset allowlist explicitly. Without one the profile falls
+          # through to the full platform composite, which includes the
+          # `code_execution` toolset (the Python `execute_code` tool). The
+          # assistant routes code/terminal/file work through `psychoscript`
+          # like the manager profile; `terminal` and `file` are excluded here
+          # and in specialistBaseConfig.agent.disabled_toolsets (applied last).
+          platform_toolsets = {
+            cli = [
+              "web"
+              "skills"
+              "delegation"
+              "todo"
+              "memory"
+              "session_search"
+              "connections"
+              "clarify"
+              "cronjob"
+              "browser"
+              "vision"
+              "image_gen"
+              "tts"
+              "computer_use"
+              "tool_search"
+              "psychoscript"
+            ];
+            gui = [
+              "web"
+              "skills"
+              "delegation"
+              "todo"
+              "memory"
+              "session_search"
+              "connections"
+              "clarify"
+              "cronjob"
+              "browser"
+              "vision"
+              "image_gen"
+              "tts"
+              "computer_use"
+              "tool_search"
+              "psychoscript"
+            ];
+            telegram = [
+              "web"
+              "skills"
+              "delegation"
+              "todo"
+              "memory"
+              "session_search"
+              "connections"
+              "clarify"
+              "cronjob"
+              "browser"
+              "vision"
+              "image_gen"
+              "tts"
+              "computer_use"
+              "tool_search"
+              "psychoscript"
+            ];
+          };
           mcp_servers = {
             ${emailMcp.name} = {
               command = emailMcp.runner;
