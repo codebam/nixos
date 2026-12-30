@@ -315,29 +315,39 @@ in
         MemoryDenyWriteExecute = lib.mkForce false;
       };
 
-      # OpenFace's own zero-copy HF-cache seeder. Unlike Transmission's static
-      # .torrent files, this re-checks openface.co every sync-interval and
-      # promotes newly indexed repos automatically. Runs as
-      # llama-cpp so it can read the preserved GGUF cache; state/symlinks live
-      # under /var/cache/llama-server/openface-seed. Coexists with
-      # transmission.service, which is purely for music seeding.
-      openface-seed = {
-        description = "OpenFace zero-copy Hugging Face cache seeder";
+      # Pirate Face Smart Seeding node: pledges a disk budget and keeps the
+      # model files the swarm needs most (ranked by scarcity and demand)
+      # downloaded and seeded from its own directory, re-planning about every
+      # 45 minutes; higher-priority files may evict lower-priority ones within
+      # the budget. Unlike OpenFace's seed-hf-cache it does not seed the
+      # llama-cpp HF cache in place: seeded files live under
+      # /var/cache/pirateface/seed, the pf cache/index under /var/lib/pirateface
+      # (both preserved across the root wipe). Runs as llama-cpp for the shared
+      # model cache ownership; coexists with transmission.service, which is
+      # purely for music seeding. PIRATEFACE_KEY (pfct_... from
+      # pirateface.co/settings) is not needed to download or seed; adding it
+      # only announces the account's seeding tracker (seeding points).
+      pirateface-smart-seed = {
+        description = "Pirate Face Smart Seeding node";
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
         wantedBy = [ "multi-user.target" ];
         environment = {
-          OPENFACE_NO_UPDATE_CHECK = "1";
+          PF_CACHE = "/var/lib/pirateface";
+          PIRATEFACE_SEEDS = "/var/cache/pirateface/links";
+          HF_HUB_CACHE = "/var/cache/llama-server/hf-hub";
+          PF_LISTEN = "0.0.0.0:6881,[::]:6881";
         };
         serviceConfig = {
           User = "llama-cpp";
           Group = "llama-cpp";
-          WorkingDirectory = "/var/cache/llama-server";
-          ExecStart = "${lib.getExe pkgs.openface} seed-hf-cache --api https://openface.co --cache-dir /var/cache/llama-server/hf-hub --out /var/cache/llama-server/openface-seed --listen-port 6881 --sync-interval 90s --seed";
+          WorkingDirectory = "/var/cache/pirateface";
+          ExecStart = "${lib.getExe pkgs.pirateface} smart-seed --budget 100G --dir /var/cache/pirateface/seed --max-up 5 --name nixos-desktop";
           Restart = "on-failure";
-          RestartSec = "10s";
-          StateDirectory = "openface-seed";
-          CacheDirectory = "openface-seed";
+          RestartSec = "30s";
+          TimeoutStopSec = "120s";
+          StateDirectory = "pirateface";
+          CacheDirectory = "pirateface";
         };
       };
     };
@@ -1011,8 +1021,8 @@ in
         # the local preserved cache path with `-00002-of-00002.gguf` symlinked
         # to `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`.
         gsqRcoDir = "/var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF";
-        # OpenFace-pulled HF cache snapshot (hf-hub, preserved under
-        # /var/cache/llama-server) for Muse Glimmer 1.5 30B INT4 + DFlash-2.
+        # HF cache snapshot (hf-hub, preserved under /var/cache/llama-server)
+        # for Muse Glimmer 1.5 30B INT4 + DFlash-2.
         museGlimmerDir = "/var/cache/llama-server/hf-hub/models--meta-models--Muse-Glimmer-1.5-30B-GGUF/snapshots/916bf4e6737f6e99751310a7d4c569f21da516aa";
         llamaPresets = pkgs.writeText "llama-models.ini" ''
           version = 1

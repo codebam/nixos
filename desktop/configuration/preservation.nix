@@ -45,6 +45,19 @@ in
           user = "llama-cpp";
           group = "llama-cpp";
         }
+        # Pirate Face Smart Seeding node (pirateface-smart-seed): the seeded
+        # files live under /var/cache/pirateface and the pf cache/index under
+        # /var/lib/pirateface; both must survive the boot-time root wipe.
+        {
+          directory = "/var/cache/pirateface";
+          user = "llama-cpp";
+          group = "llama-cpp";
+        }
+        {
+          directory = "/var/lib/pirateface";
+          user = "llama-cpp";
+          group = "llama-cpp";
+        }
         # Easy Anti-Cheat Linux v2 installer copies its updatable binary to
         # /usr/local/bin/easyanticheat_eos and checks its own unit files in
         # /usr/lib/systemd/system to decide whether the service is installed.

@@ -115,9 +115,10 @@ rec {
   # home/hermes.nix so every Hermes host gets `hermes-kanban-view` on PATH.
   hermes-kanban-view = pkgs.callPackage ./hermes-kanban-view.nix { };
 
-  # OpenFace CLI (github:openface-ai/openface): deterministic BitTorrent v2
-  # archival, zero-copy HF cache seeding, and drop-in HF_ENDPOINT proxy.
-  openface = pkgs.callPackage ./openface.nix { };
+  # Pirate Face CLI (github:pirateface/pirateface_cli): BitTorrent download
+  # and seeding of Hugging Face models; provides `pf` and runs the smart-seed
+  # daemon that replaced openface-seed (python313: upstream requires <3.14).
+  pirateface = pkgs.callPackage ./pirateface.nix { };
 
   # Rebuild sequoia-sq against OpenSSL 3.5+ instead of nixpkgs' default Nettle
   # 3.10 backend so OpenPGP v6 post-quantum algorithms (ML-DSA-65+Ed25519 and

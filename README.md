@@ -191,9 +191,9 @@ the Android Linux Terminal VM (aarch64 Debian).
 │   ├── helium.nix               # Helium browser from its upstream release .deb (desktop only)
 │   ├── mcp-viewport.nix + mcp-viewport/ # MCP stdio Viewport control server + server.mjs/test.mjs
 │   ├── obsidian-mcp.nix         # Obsidian MCP server
-│   ├── openface.nix             # OpenFace CLI (BitTorrent v2 archival, HF cache seeding)
 │   ├── openhack.nix             # OpenHack security scanner (desktop only)
 │   ├── pinentry-auto.nix        # Terminal-aware pinentry
+│   ├── pirateface.nix           # Pirate Face CLI (BitTorrent HF model seeding; pf + smart-seed)
 │   ├── playwright-mcp.nix       # Playwright MCP wrapped to a Chromium-only browser farm
 │   ├── ripwire.nix              # C++23 codebase-map CLI + MCP server
 │   ├── sq-git-gpg.nix           # git gpg.program shim delegating to sequoia-sq
@@ -237,7 +237,7 @@ nix build github:codebam/nixos?dir=pkgs#xerj-model-bundle   # data bundle, no ma
 ```
 
 Other verified runnable attributes (`meta.mainProgram` set): `antigravity-cli`
-(`agy`), `cf`, `google-calendar-mcp`, `helium`, `obsidian-mcp`, `openhack`, `openface`,
+(`agy`), `cf`, `google-calendar-mcp`, `helium`, `obsidian-mcp`, `openhack`, `pirateface`,
 `pinentry-auto`, `ripwire`, `usplit`, `xerj`, `yubikey-agent`; `playwright-mcp`
 inherits nixpkgs' wrapper. Non-runnable/plugin/data attributes need
 `nix build`: `xerj-model-bundle`, `email-mcp`, `dsh-tool-viewport`,
@@ -335,7 +335,7 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
 - **Local AI**: `llama-server` (`llama-cpp-vulkan`, Vulkan-only) in router mode
   on `0.0.0.0:8080` with `openFirewall = false`, tailnet `:8080` allowlist +
   Tailscale Serve HTTPS `:8443`, bearer auth `llama-cpp-api-key`;
-  `openface-seed` cache seeder
+  `pirateface-smart-seed` cache seeder
 - **Networking**: Tailscale, IVPN, NetworkManager/iwd, systemd-resolved (DoT)
 - **Gaming**: Steam (Gamescope, Proton CachyOS, `extest` on Steam Deck only); Steam firewall holes closed
 - **GPU**: OpenRGB
