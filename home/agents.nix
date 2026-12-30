@@ -950,77 +950,20 @@ let
         models = [
           {
             _launch = true;
-            contextWindow = 376832; # 384k per-slot ctx (768k / 2 slots) less 16k output headroom
-            id = "qwen4-35b-a3b-gsq-rco";
+            contextWindow = 245760; # 256k ctx less 16k output headroom
+            id = "qwen4-35b-a3b";
             input = [
               "text"
               "image"
             ];
             maxTokens = 131072;
-            name = "Qwen4 35B-A3B GSQ-RCO (IQ3_XXS, 384k x2)";
+            name = "Qwen4 35B-A3B (UD-IQ4_XS, 256k)";
             reasoning = true;
             thinkingLevelMap = {
               off = "off";
               minimal = "low";
               low = "low";
               medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 262144; # 256k per-slot ctx (1M / 4 slots)
-            id = "qwen4-35b-a3b-gsq-rco-iq2s";
-            input = [
-              "text"
-              "image"
-            ];
-            maxTokens = 131072;
-            name = "Qwen4 35B-A3B GSQ-RCO (IQ2_S, 256k x4)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "off";
-              minimal = "low";
-              low = "low";
-              medium = "high";
-              high = "high";
-              xhigh = "xhigh";
-              max = "xhigh";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 131072; # 144k ctx less 16k output headroom
-            id = "nanbeige4.3-3b-dflash2";
-            input = [ "text" ];
-            maxTokens = 65536;
-            name = "Nanbeige4.3 3B (Q8_0 + DFlash2, 144k)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "none";
-              minimal = "high";
-              low = "high";
-              medium = "high";
-              high = "high";
-              xhigh = "high";
-              max = "high";
-            };
-          }
-          {
-            _launch = true;
-            contextWindow = 278528; # 288k ctx less 16k output headroom
-            id = "muse-glimmer-1.5-30b";
-            input = [ "text" ];
-            maxTokens = 65536;
-            name = "Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 288k)";
-            reasoning = true;
-            thinkingLevelMap = {
-              off = "low";
-              minimal = "low";
-              low = "low";
-              medium = "medium";
               high = "high";
               xhigh = "xhigh";
               max = "xhigh";

@@ -379,8 +379,8 @@ let
     multi-provider fallbacks) and `workhorse` (Nous
     `deepseek/deepseek-v4.1-flash-1214`, flat 1M context) are the defaults
     for subagents. `intelligent` (Nous `google/gemini-helium`),
-    `frontier` (Nous `google/gemini-4-neon`), and `local` (Qwen4 RCO
-    IQ2s on nixos-desktop) must NEVER be selected autonomously - use them
+    `frontier` (Nous `google/gemini-4-neon`), and `local` (Qwen4 35B-A3B
+    UD-IQ4_XS on nixos-desktop) must NEVER be selected autonomously - use them
     only when the user explicitly asks for that route in the current
     conversation, or has approved that specific task for that route. If a
     task seems to need one, ask first; do not route and report after.
@@ -1097,7 +1097,7 @@ in
         }
         {
           provider = "llama-cpp";
-          model = "muse-glimmer-1.5-30b";
+          model = "qwen4-35b-a3b";
         }
       ];
       # Local faster-whisper STT. The `stt-whisper` extra is installed in the PM
@@ -1300,7 +1300,7 @@ in
         backends.model_map.options = [
           {
             name = "quick";
-            description = "Fast everyday worker: Muse Ember 1.1 via Nous (`meta/muse-ember-1.1`); fallbacks: Qwen Token Plan DeepSeek, direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Muse Glimmer 1.5.";
+            description = "Fast everyday worker: Muse Ember 1.1 via Nous (`meta/muse-ember-1.1`); fallbacks: Qwen Token Plan DeepSeek, direct DeepSeek, OpenRouter DeepSeek, NanoGPT, local Qwen4 35B-A3B.";
             provider = "nous";
             model = "meta/muse-ember-1.1";
             fallback_providers = [
@@ -1322,13 +1322,13 @@ in
               }
               {
                 provider = "llama-cpp";
-                model = "muse-glimmer-1.5-30b";
+                model = "qwen4-35b-a3b";
               }
             ];
           }
           {
             name = "workhorse";
-            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: Qwen Token Plan DeepSeek, direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Muse Glimmer 1.5.";
+            description = "Everyday agentic coding, terminal work, and multi-step tool loops (flat 1M context); fallbacks: Qwen Token Plan DeepSeek, direct DeepSeek, OpenRouter DeepSeek, NanoGPT DeepSeek, local Qwen4 35B-A3B.";
             provider = "nous";
             model = "deepseek/deepseek-v4.1-flash-1214";
             fallback_providers = [
@@ -1350,7 +1350,7 @@ in
               }
               {
                 provider = "llama-cpp";
-                model = "muse-glimmer-1.5-30b";
+                model = "qwen4-35b-a3b";
               }
             ];
           }
@@ -1455,9 +1455,9 @@ in
           # silently leak the task. If llama.cpp is down, fail cleanly.
           {
             name = "local";
-            description = "USER-APPROVAL-ONLY private local worker: Muse Glimmer 1.5 30B (INT4 Q4_K + DFlash, 288k) via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
+            description = "USER-APPROVAL-ONLY private local worker: Qwen4 35B-A3B (UD-IQ4_XS, 256k) via llama.cpp on nixos-desktop; zero cloud cost, no external data leaves the tailnet.";
             provider = "llama-cpp";
-            model = "muse-glimmer-1.5-30b";
+            model = "qwen4-35b-a3b";
           }
         ];
       };

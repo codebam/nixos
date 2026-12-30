@@ -285,18 +285,11 @@ in
       };
     };
 
+    # /var/cache/llama-server/hf-hub is the shared Hugging Face cache
+    # (HF_HUB_CACHE): `pf download` writes model snapshots there in the
+    # standard blobs/snapshots layout, so no per-model symlink trees are needed.
     tmpfiles.rules = [
       "d /var/cache/llama-server/hf-hub 0755 llama-cpp llama-cpp -"
-      "d /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed 0755 llama-cpp llama-cpp -"
-      "d /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram 0755 llama-cpp llama-cpp -"
-      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf"
-      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
-      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/mmproj-Qwen4-35B-A3B-BF16.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/mmproj-Qwen4-35B-A3B-BF16.gguf"
-      "L+ /var/cache/llama-server/hf-hub/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/snapshots/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram/Qwen4-35B-A3B-ngram-BF16.gguf - - - - /var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF/ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
-      "d /var/cache/llama-server/hf-hub/models--aj9o9--Nanbeige4.3-3B-Dflash2-GGUF/snapshots/909c7d3e732447c0a3778921f06c2c4e38438283 0755 llama-cpp llama-cpp -"
-      "L+ /var/cache/llama-server/hf-hub/models--aj9o9--Nanbeige4.3-3B-Dflash2-GGUF/snapshots/909c7d3e732447c0a3778921f06c2c4e38438283/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf - - - - /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf"
-      "d /var/cache/llama-server/hf-hub/models--Nanbeige--Nanbeige4.3-3B-GGUF/snapshots/fe50591c889c2beeb957f0bc39a9bec23783846f 0755 llama-cpp llama-cpp -"
-      "L+ /var/cache/llama-server/hf-hub/models--Nanbeige--Nanbeige4.3-3B-GGUF/snapshots/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q8_0.gguf - - - - /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf"
     ];
 
     services = {
@@ -995,35 +988,26 @@ in
     hardware.openrgb = {
       enable = true;
     };
-    # Local llama-server (Vulkan/RADV) in router mode serving Qwen4-35B-A3B
-    # 3-bit variants on 0.0.0.0:8080 with `models-max = 1` (auto-swapping in
-    # VRAM on demand, 30m idle sleep). `lazy-mode = auto` keeps the PLE/engram
-    # table on disk/page cache (never in VRAM), while ~18.0 GiB core MoE
-    # weights + `parallel = 1` + `q4_0` KV + Flash Attention fit 256k ctx
-    # (`262144`) on the 7900 XTX with ~2.6 GiB VRAM headroom alongside Viewport
-    # + Chrome. The GSQ-RCO IQ3_XXS preset puts only 13.07 GiB (14.03 GB) on
-    # GPU (BF16 token embedding + BF16 n-gram table stay in RAM/page cache),
-    # freeing ~5.0 GiB VRAM so it runs at 768k total ctx (`786432`) with
-    # `parallel = 2` (`384k` per slot under `kv_unified = false`, ~6.2 GiB KV
-    # at ~8.1 MiB/1k + ~60 MiB extra DeltaNet state) with ~1.1+ GiB headroom
-    # even under heavy desktop VRAM use.
-    # Previously `524288` + `parallel = 2` on the 18 GiB quant left only
-    # ~560 MiB free (while still capping each slot at 262k with
-    # `kv_unified = false`), causing RADV to evict buffers to GTT (~31-47 t/s
-    # decode, ~27-45 t/s prefill) on desktop VRAM spikes. `spec-type =
-    # ngram-mod` drafts repeated code/paths/JSON keys from context at zero VRAM
-    # cost, and `ubatch-size = 1024` speeds up tool-result prefill.
+    # Local llama-server (Vulkan/RADV) in router mode serving the most popular
+    # Qwen4-35B-A3B GGUF (unsloth/Qwen4-35B-A3B-GGUF) on 0.0.0.0:8080 with
+    # `models-max = 1` (auto-swapping in VRAM on demand, 30m idle sleep), at
+    # UD-IQ4_XS: the quant Unsloth recommends for a 24 GiB GPU like the 7900
+    # XTX. Shard 1 holds the 35B core weights (~20.5 GB) and shard 2 the 20B-
+    # param engram (~11.5 GB); `lazy-mode = auto` (engram tensors > 4 GiB)
+    # reads its rows from disk on demand and `override-tensor =
+    # per_layer_token_embd=CPU` pins the engram to CPU memory, so it never
+    # takes VRAM. The MTP head is built into every Qwen4 GGUF, so `spec-type =
+    # draft-mtp` drafts with it (`spec-draft-n-max = 2` is the model card recommendation),
+    # and `ubatch-size = 1024` speeds up tool-result prefill. Model files
+    # fetched with `pf download` live in the shared HF cache (HF_HUB_CACHE) in
+    # the standard blobs/snapshots layout.
     llama-cpp =
       let
-        # ISTA-DASLab GSQ-RCO IQ3_XXS (3.25 bpw, 13.07 GiB on GPU). The repo
-        # ships shard 2 (the shared n-gram table) under `ngram/` rather than
-        # alongside `-00001-of-00002.gguf`, so `hf-repo` cannot resolve it; use
-        # the local preserved cache path with `-00002-of-00002.gguf` symlinked
-        # to `ngram/Qwen4-35B-A3B-ngram-BF16.gguf`.
-        gsqRcoDir = "/var/cache/llama-server/models--ISTA-DASLab--Qwen4-35B-A3B-GSQ-RCO-GGUF";
-        # HF cache snapshot (hf-hub, preserved under /var/cache/llama-server)
-        # for Muse Glimmer 1.5 30B INT4 + DFlash-2.
-        museGlimmerDir = "/var/cache/llama-server/hf-hub/models--meta-models--Muse-Glimmer-1.5-30B-GGUF/snapshots/916bf4e6737f6e99751310a7d4c569f21da516aa";
+        # unsloth/Qwen4-35B-A3B-GGUF UD-IQ4_XS: the most popular Qwen4-35B-A3B
+        # GGUF repo at the quant Unsloth recommends for 24 GiB GPUs. Fetched
+        # with `pf download` into the shared HF cache (HF_HUB_CACHE); the
+        # snapshot is the standard blobs/snapshots layout.
+        qwen4GgufDir = "/var/cache/llama-server/hf-hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda";
         llamaPresets = pkgs.writeText "llama-models.ini" ''
           version = 1
 
@@ -1038,61 +1022,20 @@ in
           cache-type-v = q4_0
           n-gpu-layers = 999
           no-mmproj-offload = true
-          spec-type = ngram-mod
           sleep-idle-seconds = 1800
           temp = 1.0
           top-p = 0.95
           top-k = 20
           jinja = true
 
-          [qwen4-35b-a3b-gsq-rco]
-          model = ${gsqRcoDir}/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
-          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
-          ctx-size = 786432
-          parallel = 2
-          load-on-startup = false
-
-          [qwen4-35b-a3b-gsq-rco-iq2s]
-          model = ${gsqRcoDir}/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf
-          mmproj = ${gsqRcoDir}/mmproj-Qwen4-35B-A3B-BF16.gguf
-          ctx-size = 1048576
-          parallel = 4
-          load-on-startup = false
-
-          # Nanbeige4.3-3B (Looped Transformer, 44 effective layers) paired with
-          # its official DFlash2 block-diffusion draft (block_size = 8 -> n-max = 7;
-          # llama-server defaults to 3). Q8_0 KV cache on both target and draft
-          # fits 144k ctx in ~21.4 GiB VRAM (~2.6 GiB headroom on the 7900 XTX);
-          # 160k would leave under 1 GiB free.
-          [nanbeige4.3-3b-dflash2]
-          model = /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Q8_0.gguf
-          model-draft = /var/cache/llama-server/Nanbeige4.3-3B/Nanbeige4.3-3B-Dflash2-Q4_K_M.gguf
-          spec-type = draft-dflash2
-          spec-draft-n-max = 7
-          n-gpu-layers-draft = 999
-          cache-type-k = q8_0
-          cache-type-v = q8_0
-          cache-type-k-draft = q8_0
-          cache-type-v-draft = q8_0
-          ctx-size = 147456
-          load-on-startup = false
-
-          # Muse Glimmer 1.5 30B INT4 Q4_K with its bundled DFlash-2 drafter.
-          # Upstream llama.cpp v1.1.1 predates vision PR #35153, so the
-          # muse-glimmer-1.5 mmproj is omitted and the preset is text-only.
-          # Q8_0 KV fits 288k ctx in ~21.3 GiB VRAM (~2.7 GiB headroom on the
-          # 7900 XTX); 384k pushes past 22.9 GiB and starts spilling to GTT.
-          # Top-k 64 is the model card's recommended sampling value.
-          [muse-glimmer-1.5-30b]
-          model = ${museGlimmerDir}/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
-          model-draft = ${museGlimmerDir}/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
-          spec-type = draft-dflash
-          spec-draft-n-max = 15
-          n-gpu-layers-draft = 999
-          cache-type-k = q8_0
-          cache-type-v = q8_0
-          ctx-size = 294912
-          top-k = 64
+          [qwen4-35b-a3b]
+          model = ${qwen4GgufDir}/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+          mmproj = ${qwen4GgufDir}/mmproj-BF16.gguf
+          ctx-size = 262144
+          parallel = 1
+          override-tensor = per_layer_token_embd=CPU
+          spec-type = draft-mtp
+          spec-draft-n-max = 2
           load-on-startup = false
         '';
 
