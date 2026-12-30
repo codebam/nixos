@@ -1427,8 +1427,8 @@ in
           {
             name = "intelligent";
             description = "USER-APPROVAL-ONLY mid-tier escalation: Gemini Helium via Nous (flat 1M context) for hard reasoning, long-context synthesis, and decks; fallbacks: Google Prepaid Helium, then OpenRouter, then DeepSeek chain (never to Neon).";
-            provider = "nous";
-            model = "google/gemini-helium";
+            provider = "custom:subq";
+            model = "subq-savant-latest";
             fallback_providers = [
               {
                 provider = "gemini-prepaid";
@@ -2247,8 +2247,8 @@ in
 
       scout = {
         enable = true;
-        provider = "nous";
-        model = "google/gemini-helium";
+        provider = "custom:subq";
+        model = "subq-savant-latest";
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
@@ -2300,8 +2300,8 @@ in
 
       steward = {
         enable = true;
-        provider = "nous";
-        model = "google/gemini-helium";
+        provider = "custom:subq";
+        model = "subq-savant-latest";
         sandbox = false;
         plugins = [
           kanbanAssigneeGuardPlugin
