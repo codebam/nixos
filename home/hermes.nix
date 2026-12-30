@@ -2001,6 +2001,50 @@ in
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
+        # The profile sync wipes and re-links this list on every activation, so
+        # an empty declaration leaves the profile with zero skills (skill_view
+        # returns "not found", available_skills []). Give the assistant the
+        # manager's active skill library plus the personal-assistant skills
+        # (email, Obsidian, calendar/docs) the manager hides via skills.disabled.
+        skills = [
+          "autonomous-ai-agents/computer-use"
+          "autonomous-ai-agents/declarative-hermes-config"
+          "autonomous-ai-agents/hermes-agent"
+          "autonomous-ai-agents/hermes-data-ops"
+          "autonomous-ai-agents/nixos-mcp-server-wiring"
+          "devops/agy-single-dispatch"
+          "devops/cloudflare-ops"
+          "devops/ephemeral-cloud-compute"
+          "devops/kanban-orchestration"
+          "devops/sdlc-review"
+          "email/email-inbox-triage"
+          "email/himalaya"
+          "note-taking/obsidian"
+          "productivity/document-to-action-items"
+          "productivity/google-workspace"
+          "productivity/meeting-action-items"
+          "productivity/weekly-review-planning"
+          "research/arxiv"
+          "research/competitor-news-monitor"
+          "research/grounded-citations"
+          "research/llm-token-budgeting"
+          "research/nixos-news-digest"
+          "security/sops-v3-decrypt"
+          "software-development/ai-sdk-v6-tool-typing"
+          "software-development/codebase-inspection"
+          "software-development/dogfood"
+          "software-development/github"
+          "software-development/llama-cpp"
+          "software-development/matrix-workers"
+          "software-development/nixos-flake-maintenance"
+          "software-development/npm-deps-hash-replication"
+          "software-development/requesting-code-review"
+          "software-development/simplify-code"
+          "software-development/spike"
+          "software-development/systematic-debugging"
+          "software-development/test-driven-development"
+          "software-development/viewport"
+        ];
         config = specialistBaseConfig // {
           # Assistant is an interactive profile, not just a worker: give it the
           # manager's full provider/model catalog so /model can switch to every
