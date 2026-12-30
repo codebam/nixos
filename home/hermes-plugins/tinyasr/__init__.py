@@ -310,12 +310,24 @@ class TinyAsrStreamSession(TranscriptionStreamSession):
         self._partial = ""
         self._last_run = 0.0
         self._last_bytes = 0
+        # Partial inference runs in its own thread so the host's audio worker
+        # never blocks on a subprocess and can drain its PCM queue immediately
+        # when the utterance ends (finalize has a fixed 20 s budget).
+        self._stop = threading.Event()
+        self._worker: Optional[threading.Thread] = None
 
     def push_audio(self, chunk: bytes) -> None:
         if not chunk:
             return
         with self._lock:
             self._pcm.extend(chunk)
+            if self._worker is None:
+                self._worker = threading.Thread(
+                    target=self._partial_loop,
+                    name="tinyasr-live-partial",
+                    daemon=True,
+                )
+                self._worker.start()
 
     def _transcribe_pcm(self, pcm: bytes) -> dict[str, Any]:
         try:
@@ -326,31 +338,39 @@ class TinyAsrStreamSession(TranscriptionStreamSession):
         except Exception as exc:
             return _error(f"{type(exc).__name__}: {exc}")
 
-    def partial_transcript(self) -> str:
-        with self._lock:
-            data = bytes(self._pcm)
-        if len(data) < BYTES_PER_SECOND // 4:  # less than 0.25 s of audio
-            return self._partial
-        now = time.monotonic()
+    def _interval(self, duration: float) -> float:
         try:
             base_interval = float(self._provider._setting("interval", DEFAULT_INTERVAL))
         except (TypeError, ValueError):
             base_interval = DEFAULT_INTERVAL
-        duration = len(data) / BYTES_PER_SECOND
         # Keep CPU bounded on long dictations: long buffers get re-run less often.
-        interval = max(base_interval, duration / 10.0)
-        if now - self._last_run < interval:
+        return max(base_interval, duration / 10.0)
+
+    def _partial_loop(self) -> None:
+        while not self._stop.wait(0.05):
+            with self._lock:
+                data = bytes(self._pcm)
+            if len(data) < BYTES_PER_SECOND // 4:  # less than 0.25 s of audio
+                continue
+            if len(data) - self._last_bytes < BYTES_PER_SECOND // 4:
+                continue
+            now = time.monotonic()
+            duration = len(data) / BYTES_PER_SECOND
+            if now - self._last_run < self._interval(duration):
+                continue
+            self._last_run = now
+            self._last_bytes = len(data)
+            result = self._transcribe_pcm(data)
+            if result.get("success") and result.get("transcript"):
+                with self._lock:
+                    self._partial = str(result["transcript"])
+
+    def partial_transcript(self) -> str:
+        with self._lock:
             return self._partial
-        if len(data) - self._last_bytes < BYTES_PER_SECOND // 4:
-            return self._partial
-        self._last_run = now
-        self._last_bytes = len(data)
-        result = self._transcribe_pcm(data)
-        if result.get("success") and result.get("transcript"):
-            self._partial = str(result["transcript"])
-        return self._partial
 
     def finalize(self) -> dict[str, Any]:
+        self._stop.set()
         with self._lock:
             data = bytes(self._pcm)
         if len(data) < BYTES_PER_SECOND // 10:  # less than 0.1 s: nothing said
