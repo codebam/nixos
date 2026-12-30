@@ -49,6 +49,13 @@
             # FetchContent unless GGML_VULKAN_SHADERC_SOURCE_DIR is supplied;
             # nixpkgs omitted that flag, breaking sandboxed Vulkan builds.
             # Feed the exact sources.json tarballs offline (zero IFD).
+            #
+            # nixpkgs' derivation is the v1.2.0 tag; this override pins
+            # llama.cpp master instead (v1.2.0 + post-release commits).
+            # buildNumber/buildCommit are what `llama-server --version`,
+            # /props and the web UI report; upstream takes them from git
+            # (rev-list --count HEAD, short sha), which a tarball lacks, so
+            # the package's let-bound constants are rewritten here too.
             llama-cpp-vulkan =
               let
                 vulkanShadercSrc = prev.runCommand "llama-cpp-vulkan-shaderc-src" { } ''
@@ -84,10 +91,25 @@
                 rocmSupport = false;
               }).overrideAttrs
                 (old: {
+                  version = "1.2.0-unstable-2026-12-30";
+                  src = prev.fetchFromGitHub {
+                    owner = "ggml-org";
+                    repo = "llama.cpp";
+                    rev = "533fce6b4d613fcd1dc9ed64510d41608aee9cb7";
+                    hash = "sha256-nONA8bRDbV09cq46pIOJvYD2ElUfJWtJF9wi4TAR2jM=";
+                  };
                   nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ prev.python3 ];
-                  cmakeFlags = (old.cmakeFlags or [ ]) ++ [
-                    (lib.cmakeFeature "GGML_VULKAN_SHADERC_SOURCE_DIR" "${vulkanShadercSrc}")
-                  ];
+                  cmakeFlags =
+                    map (
+                      flag:
+                      if lib.hasPrefix "-DLLAMA_BUILD_NUMBER" flag then
+                        lib.cmakeFeature "LLAMA_BUILD_NUMBER" "13811"
+                      else if lib.hasPrefix "-DLLAMA_BUILD_COMMIT" flag then
+                        lib.cmakeFeature "LLAMA_BUILD_COMMIT" "533fce6"
+                      else
+                        flag
+                    ) (old.cmakeFlags or [ ])
+                    ++ [ (lib.cmakeFeature "GGML_VULKAN_SHADERC_SOURCE_DIR" "${vulkanShadercSrc}") ];
                 });
 
             # yt-dlp needs a JS runtime to solve YouTube's nsig challenge, and
