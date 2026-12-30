@@ -2377,6 +2377,10 @@ in
         ];
         envFile = osConfig.sops.templates."hermes-profile-fixer-env".path;
         config = specialistBaseConfig // {
+          # The deferred tool_call envelope caused repeated malformed-JSON
+          # protocol violations on fixer cards; keep its small toolset eager so
+          # psychoscript_execute and kanban_* are called directly.
+          tools.tool_search.enabled = "off";
           command_allowlist = branchPublishAllowlist;
           mcp_servers = {
             ${xerj.name} = {
