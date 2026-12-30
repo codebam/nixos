@@ -254,6 +254,12 @@ in
       };
       github-token = { };
       kimi-api-key = { };
+      # SubQ Savant subscription key for the `custom:subq` provider in
+      # home/hermes.nix; exported as SUBQ_API_KEY by the hermes-env templates.
+      subq-api-key = {
+        owner = "codebam";
+        mode = "0400";
+      };
     }
     # Tailscale OAuth client, mounted on the desktop (the provisioning host)
     # so tailscale-prune-nixos-server (desktop/home.nix) can mint a
@@ -302,6 +308,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
@@ -343,6 +350,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
@@ -360,6 +368,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";
@@ -375,6 +384,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
           # Optional read-only GitHub PAT for private repo/PR triage (no write/deploy scopes):
           # GH_TOKEN=<placeholder:hermes-scout-gh-token>
@@ -392,6 +402,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           # Optional scoped alerting / monitoring credentials:
           # STEWARD_ALERT_WEBHOOK=<placeholder:hermes-steward-alert-webhook>
         '';
@@ -411,6 +422,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
         '';
         owner = "codebam";
         group = "users";
@@ -420,6 +432,7 @@ in
       "hermes-profile-security-env" = {
         content = ''
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
@@ -438,6 +451,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";

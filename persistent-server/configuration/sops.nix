@@ -61,6 +61,8 @@ in
       opencode-go-api-key-2 = agentSecret;
       nanogpt-api-key = agentSecret;
       kimi-api-key = agentSecret;
+      # SubQ Savant subscription key (custom:subq in home/hermes.nix).
+      subq-api-key = agentSecret;
       llama-api-key = agentSecret;
       email-api-key = agentSecret;
       google-calendar-oauth = agentSecret;
@@ -155,6 +157,7 @@ in
           OPENCODE_GO_API_KEY=${config.sops.placeholder.opencode-go-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
@@ -179,6 +182,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
           GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
           GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
@@ -196,6 +200,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";
@@ -211,6 +216,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";
@@ -226,6 +232,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
         '';
         owner = "codebam";
         group = "users";
@@ -240,6 +247,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
         '';
         owner = "codebam";
         group = "users";
@@ -249,6 +257,7 @@ in
       "hermes-profile-security-env" = {
         content = ''
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
           NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
@@ -267,6 +276,7 @@ in
           OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
           QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
           KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
           TAVILY_API_KEY=${config.sops.placeholder.tavily-api-key}
         '';
         owner = "codebam";

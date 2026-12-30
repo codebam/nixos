@@ -1067,6 +1067,42 @@ in
             };
           };
         }
+        {
+          # SubQ Savant subscription (https://docs.subq.ai). The OpenAI-compatible
+          # chat endpoint is https://api.subq.ai/v1; Savant always reasons and
+          # defaults to `high`, and 1.5 has a 4M-token context with image input.
+          # Static model list: /v1/models also lists Snap models that only work
+          # on the Decisions API, so discovery would offer unusable ids here.
+          name = "subq";
+          base_url = "https://api.subq.ai/v1";
+          key_env = "SUBQ_API_KEY";
+          api_mode = "chat_completions";
+          model = "subq-savant-1.5";
+          discover_models = false;
+          extra_body = {
+            reasoning_effort = "high";
+          };
+          models = {
+            "subq-savant-1.5" = {
+              context_length = 4000000;
+              supports_reasoning = true;
+              supports_tools = true;
+              supports_vision = true;
+            };
+            "subq-savant-1.4" = {
+              context_length = 4000000;
+              supports_reasoning = true;
+              supports_tools = true;
+              supports_vision = true;
+            };
+            "subq-savant-latest" = {
+              context_length = 4000000;
+              supports_reasoning = true;
+              supports_tools = true;
+              supports_vision = true;
+            };
+          };
+        }
       ];
       model = {
         base_url = "";
