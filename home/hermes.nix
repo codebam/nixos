@@ -122,8 +122,19 @@ let
     cp ${./hermes-plugins/psychoscript/__init__.py} $out/__init__.py
     cp ${./hermes-plugins/psychoscript/vm.py} $out/vm.py
     cp ${./hermes-plugins/psychoscript/search.py} $out/search.py
+    cp ${./hermes-plugins/psychoscript/tool_display.py} $out/tool_display.py
     cp ${./hermes-plugins/psychoscript/README.md} $out/README.md
   '';
+  # Hermes has no public plugin hook for tool-row previews, so the PsychoScript
+  # command preview is wired into the host display layer (agent.display preview
+  # builders + tools.tool_labels) through a lazy sitecustomize on PYTHONPATH -
+  # the same sealed-venv shadowing approach as sounddevicePatched below.
+  # tool_display.py does the static JS extraction; sitecustomize.py patches the
+  # host modules the first time Hermes imports them.
+  psychoscriptDisplaySitecustomize = pkgs.writeTextDir "sitecustomize.py" (
+    builtins.replaceStrings [ "@module@" ] [ "${psychoscriptPlugin}/tool_display.py" ]
+      (builtins.readFile ./hermes-display/sitecustomize.py)
+  );
   # Local `tinyasr` plugin: local audio.cpp TinyASR GGUF transcription provider
   # with live streaming (replaces the OpenRouter-backed ember-stt provider).
   # Source: home/hermes-plugins/tinyasr/.
@@ -207,6 +218,7 @@ let
           wrapProgram "$bin" \
             --suffix PYTHONPATH : "${sounddevicePatched}" \
             --suffix PYTHONPATH : "${xerjMemoryPlugin}/${pkgs.python314.sitePackages}" \
+            --suffix PYTHONPATH : "${psychoscriptDisplaySitecustomize}" \
             --suffix LD_LIBRARY_PATH : "${lib.getLib pkgs.portaudio}/lib"
         fi
       done
@@ -1826,6 +1838,11 @@ in
           Description = "Hermes Agent Gateway";
           After = [ "network-online.target" ];
           Wants = [ "network-online.target" ];
+          # Home Manager uses sd-switch to apply unit changes; reload sends
+          # SIGUSR1 (ExecReload), which drains the running turn before the
+          # gateway restarts. The default stop/start kills an active session
+          # mid-turn when a deployment changes hermesPkg.
+          X-SwitchMethod = "reload";
         };
         Service = {
           Type = "simple";

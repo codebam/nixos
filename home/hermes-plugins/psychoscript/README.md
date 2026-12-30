@@ -16,6 +16,7 @@ Pure Python, zero external dependencies.
 - Resumable stack VM with flat serialized environments and build-hash-pinned snapshots (`to_bytes` / `from_bytes`).
 - Auto-parses JSON string tool outputs into native objects/arrays inside scripts.
 - Field-weighted BM25 tool search (name > namespace > description > params).
+- Static display previews (`tool_display.py`): extracts shell commands (and, when none, other tool calls) from a program so Hermes tool rows read e.g. `nix flake prefetch ...` instead of `Psychoscript Execute`. Pure text analysis; it never executes the program.
 
 ## Disclosure
 
