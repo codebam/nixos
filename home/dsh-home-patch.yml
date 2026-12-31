@@ -201,12 +201,6 @@
               low: low
               high: high
               max: max
-    - id: llm-pi-ai-deepseek
-      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
-      config:
-        provider: deepseek
-        displayName: DeepSeek
-        apiKeyEnv: DEEPSEEK_API_KEY
     - id: llm-pi-ai-openrouter
       name: '@deepseek-ai/dsh-llm-pi-ai/provider'
       config:
