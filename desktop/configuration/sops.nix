@@ -329,6 +329,25 @@ in
         restartUnits = [ "home-manager-codebam.service" ];
       };
 
+      # Model API keys for the DeepSeek Harness web UI (home/dsh.nix). Narrower
+      # than hermes-env so unrelated fleet tokens never reach the dsh process.
+      "dsh-env" = {
+        content = ''
+          SUBQ_API_KEY=${config.sops.placeholder.subq-api-key}
+          KIMI_API_KEY=${config.sops.placeholder.kimi-api-key}
+          QWEN_TOKEN_PLAN_API_KEY=${config.sops.placeholder.qwen-api-key}
+          DEEPSEEK_API_KEY=${config.sops.placeholder.deepseek-api-key}
+          OPENROUTER_API_KEY=${config.sops.placeholder.openrouter-api-key}
+          NANOGPT_API_KEY=${config.sops.placeholder.nanogpt-api-key}
+          LLAMA_API_KEY=${config.sops.placeholder.llama-api-key}
+          GEMINI_API_KEY=${config.sops.placeholder.google-aistudio-api-key}
+          GOOGLE_CLOUD_API_KEY=${config.sops.placeholder.gemini-platform-api-key}
+        '';
+        owner = "codebam";
+        group = "users";
+        mode = "0400";
+      };
+
       # Scoped per-profile .env templates for the declarative specialist profiles
       # in home/hermes.nix (`services.hermes.profiles.<name>`). Symlinked at
       # ~/.hermes/profiles/<name>/.env and loaded via systemd EnvironmentFile so
