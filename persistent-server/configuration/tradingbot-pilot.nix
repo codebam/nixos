@@ -76,6 +76,15 @@ in
       # contract is evaluable before opt-in; wantedBy, credential templates and
       # env wiring are only attached when the default-off enable option is
       # flipped.
+      # Sanitized, world-readable pilot status for the read-only monitor. The
+      # monitor runs as a separate DynamicUser and cannot traverse
+      # /run/private (0700 root) or read the pilot's 0700 state directory.
+      # 0777 (not sticky) so a restarted DynamicUser UID can replace the file;
+      # the directory holds only the public pilot_status.json.
+      systemd.tmpfiles.rules = [
+        "d /run/tradingbot-pilot-status 0777 root root -"
+      ];
+
       systemd.services.tradingbot-pilot = {
         description = "Isolated perpetuals pilot runner (default-off, dry-run first)";
         after = [ "network-online.target" ];
@@ -107,13 +116,6 @@ in
           # Private per-service state, owned by the dynamic UID and mode 0700.
           StateDirectory = "tradingbot-pilot";
           StateDirectoryMode = "0700";
-
-          # Sanitized, world-readable pilot status for the read-only monitor
-          # (a separate DynamicUser cannot read the 0700 state dir). Kept after
-          # exit so a halted pilot still reports its latch to the dashboard.
-          RuntimeDirectory = "tradingbot-pilot";
-          RuntimeDirectoryMode = "0755";
-          RuntimeDirectoryPreserve = "yes";
 
           # Read-only root filesystem (only StateDirectory is writable), no
           # home and no access to the private repo checkout or the raw SOPS
