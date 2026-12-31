@@ -81,6 +81,15 @@ in
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
         wantedBy = lib.optional cfg.enable "multi-user.target";
+        # The runner deliberately exits 2 on a fail-closed latch (hard stop /
+        # unknown inference cost / expiry). Without a start limit,
+        # Restart=on-failure turns a permanent latch into a crash loop every
+        # RestartSec; cap retries so transient failures still recover while a
+        # latched halt settles instead of spinning.
+        unitConfig = {
+          StartLimitIntervalSec = 600;
+          StartLimitBurst = 5;
+        };
         serviceConfig = {
           Type = "simple";
           DynamicUser = true;
@@ -98,6 +107,13 @@ in
           # Private per-service state, owned by the dynamic UID and mode 0700.
           StateDirectory = "tradingbot-pilot";
           StateDirectoryMode = "0700";
+
+          # Sanitized, world-readable pilot status for the read-only monitor
+          # (a separate DynamicUser cannot read the 0700 state dir). Kept after
+          # exit so a halted pilot still reports its latch to the dashboard.
+          RuntimeDirectory = "tradingbot-pilot";
+          RuntimeDirectoryMode = "0755";
+          RuntimeDirectoryPreserve = "yes";
 
           # Read-only root filesystem (only StateDirectory is writable), no
           # home and no access to the private repo checkout or the raw SOPS
