@@ -185,6 +185,7 @@ the Android Linux Terminal VM (aarch64 Debian).
 │   ├── agent-overview.nix       # tmux agent dashboard
 │   ├── antigravity-cli.nix      # Google Antigravity CLI (`agy`, closed-source Go binary)
 │   ├── cf.nix + cf/             # Cloudflare agentic CLI (`cf`) + vendored package-lock.json
+│   ├── dsh.nix + dsh/          # DeepSeek Harness (`dsh`) CLI + web UI, built from the GitHub release tag
 │   ├── dsh-tool-viewport.nix    # Viewport control plugin declarations (`mcp-viewport` consumes its src/)
 │   ├── email-mcp.nix            # stdio->Streamable HTTP MCP bridge for Agentic Inbox
 │   ├── google-calendar-mcp.nix  # Google Calendar MCP server
@@ -237,7 +238,7 @@ nix build github:codebam/nixos?dir=pkgs#xerj-model-bundle   # data bundle, no ma
 ```
 
 Other verified runnable attributes (`meta.mainProgram` set): `antigravity-cli`
-(`agy`), `cf`, `google-calendar-mcp`, `helium`, `obsidian-mcp`, `openhack`, `pirateface`,
+(`agy`), `cf`, `dsh`, `google-calendar-mcp`, `helium`, `obsidian-mcp`, `openhack`, `pirateface`,
 `pinentry-auto`, `ripwire`, `usplit`, `xerj`, `yubikey-agent`; `playwright-mcp`
 inherits nixpkgs' wrapper. Non-runnable/plugin/data attributes need
 `nix build`: `xerj-model-bundle`, `email-mcp`, `dsh-tool-viewport`,
@@ -322,6 +323,10 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
   (`/navidrome`) behind loopback nginx + Tailscale Serve HTTPS at
   `https://nixos-desktop.tail7d7a2.ts.net/...` (no public vhost); Transmission
   is loopback RPC + open peer port, not proxied
+- **DeepSeek Harness web UI**: `dsh-web` user service on `nixos-server` and
+  `nixos-desktop` (loopback `127.0.0.1:3080`), mounted at `/dsh/` behind
+  Tailscale Serve (plain HTTP :80 and HTTPS :443) + loopback nginx; first-visit
+  tokenized URL from `dsh-web-url`
 - **Search**: SearXNG on 127.0.0.1:8081 (JSON API for agents)
 - **FlareSolverr**: Podman container (loopback) for interstitial solving
 - **Cloudflare tunnel**: desktop tunnel `hermes-telegram` serves only
@@ -374,8 +379,9 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
   `google-calendar-oauth` sops secret (fallback
   `~/.config/google-calendar-mcp/gcp-oauth.keys.json`). Outbound mail is sent
   only after an explicit authorization for that exact message -- a standing
-  rule in the agent prompts. (OpenCode, OpenCode Desktop, and dsh were removed
-  on 2026-12-19.)
+  rule in the agent prompts. (OpenCode and OpenCode Desktop were removed on
+  2026-12-19. DeepSeek Harness (`dsh`) runs on nixos-desktop and nixos-server
+  with its web UI at `/dsh/`.)
 - **Sandbox**: only explicit bubblewrap paths are sandboxed: the Hermes
   `sandbox` profile (official `bubblewrap` terminal backend, no personal MCP)
   and the `archiver`/`watcher` specialist profiles (`sandbox = true` bwrap

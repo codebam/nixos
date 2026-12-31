@@ -43,8 +43,8 @@ broader file is dropped before a more specific one when the budget is hit.
   profile (official `bubblewrap` terminal backend) and the `archiver`/`watcher`
   specialist profiles (`sandbox = true`, bwrap wrappers) confine commands and
   strip host credentials. Do not describe the default Hermes profile,
-  `scout`/`steward`/`fixer`, or `agy` as sandboxed. (OpenCode and dsh are no
-  longer installed or configured in this flake.)
+  `scout`/`steward`/`fixer`, or `agy` as sandboxed. (OpenCode is no longer
+  installed in this flake; dsh is installed on nixos-desktop and nixos-server.)
 - **On nixos-desktop, build scratch is the `/build` tmpfs** (50% of RAM,
   `noswap`, wiped at reboot; other hosts have no `/build`). Give each
   checkout/worktree its own `CARGO_TARGET_DIR=/build/targets/<repo>-<unique>`
@@ -84,8 +84,9 @@ broader file is dropped before a more specific one when the budget is hit.
   `home.nix` owns packages and user files; `hermes.nix` + `hermes-profiles.nix`
   own Hermes Agent, profiles, MCP servers, and instruction files; `agents.nix`
   owns Antigravity CLI (`agy`) config/daemon, XERJ daemon/autoindex, and the
-  shared Hermes provider catalogs. (OpenCode, dsh, pi, Qwen Code, Claude Code,
-  and Codex were removed on 2026-12-19.)
+  shared Hermes provider catalogs; `dsh.nix` owns DeepSeek Harness (`dsh`) and
+  its `dsh-web` user service (nixos-desktop and nixos-server only). (OpenCode,
+  pi, Qwen Code, Claude Code, and Codex were removed on 2026-12-19.)
 - `pkgs/` — local derivations, defined once in `pkgs/default.nix` and exposed
   two ways: the parent flake's `packages` / `overlays.default` outputs, and a
   standalone `pkgs/flake.nix` (`github:codebam/nixos?dir=pkgs`) whose only
