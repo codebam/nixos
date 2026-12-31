@@ -3,7 +3,7 @@
   tinyasr,
 }:
 pkgs.writeShellApplication {
-  name = "ember-dictate";
+  name = "tinyasr-dictate";
   runtimeInputs = with pkgs; [
     coreutils
     ffmpeg
@@ -21,9 +21,9 @@ pkgs.writeShellApplication {
             set -eu
             mode="''${1:-toggle}"
             state_dir="''${XDG_RUNTIME_DIR:-/tmp}"
-            pidfile="$state_dir/ember-dictate.pid"
-            lockfile="$state_dir/ember-dictate.lock"
-            logfile="$state_dir/ember-dictate.log"
+            pidfile="$state_dir/tinyasr-dictate.pid"
+            lockfile="$state_dir/tinyasr-dictate.lock"
+            logfile="$state_dir/tinyasr-dictate.log"
             rec_pid=""
             rec_start=""
             rec_pcm=""
@@ -109,8 +109,8 @@ pkgs.writeShellApplication {
               fi
               rm -f "$pidfile"
               # Sweep only captures old enough that no live transcriber reads them.
-              find "$state_dir" -maxdepth 1 -name 'ember-dictate-rec-*' -mmin +120 -delete 2>/dev/null || true
-              pcmfile=$(mktemp "$state_dir/ember-dictate-rec-XXXXXX.pcm")
+              find "$state_dir" -maxdepth 1 -name 'tinyasr-dictate-rec-*' -mmin +120 -delete 2>/dev/null || true
+              pcmfile=$(mktemp "$state_dir/tinyasr-dictate-rec-XXXXXX.pcm")
               readyfile="$pcmfile.ready"
               stop="$pcmfile.stop"
               out="$pcmfile.txt"
@@ -174,7 +174,7 @@ pkgs.writeShellApplication {
               fi
               rm -f "$rec_pcm" "$rec_pcm.ready" "$stopfile" "$outfile"
               [ -n "''${text:-}" ] || return 0
-              printf '%s' "$text" > "$state_dir/ember-dictate-last.txt"
+              printf '%s' "$text" > "$state_dir/tinyasr-dictate-last.txt"
               printf '%s' "$text" | ${pkgs.wl-clipboard}/bin/wl-copy || true
             }
             cancel_action() {
@@ -209,10 +209,10 @@ pkgs.writeShellApplication {
               stop) stop_action ;;
               cancel) cancel_action ;;
               text)
-                output_dir="''${2:?usage: ember-dictate text <wav-file>}"
+                output_dir="''${2:?usage: tinyasr-dictate text <wav-file>}"
                 "$TINYASR" transcribe "$output_dir"
                 ;;
-              *) echo "usage: ember-dictate [toggle|start|stop|cancel|text <wav>]" >&2; exit 2 ;;
+              *) echo "usage: tinyasr-dictate [toggle|start|stop|cancel|text <wav>]" >&2; exit 2 ;;
             esac
   '';
 }

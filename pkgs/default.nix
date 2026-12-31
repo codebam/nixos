@@ -117,11 +117,11 @@ rec {
 
   # audio.cpp (github:0xShug0/audio.cpp): C++/ggml audio inference runtime,
   # built with only the tinyasr family -- the local GGUF ASR behind
-  # ember-stt/ember-dictate. See pkgs/audio-cpp.nix.
+  # the Hermes tinyasr provider and tinyasr-dictate. See pkgs/audio-cpp.nix.
   audio-cpp = pkgs.callPackage ./audio-cpp.nix { };
 
   # TinyASR speech-to-text wrapper (pkgs/tinyasr/tinyasr.py) used by the
-  # standalone ember-dictate app for batch and live transcription.
+  # standalone tinyasr-dictate app for batch and live transcription.
   tinyasr = pkgs.callPackage ./tinyasr.nix { inherit audio-cpp; };
 
   # Pirate Face CLI (github:pirateface/pirateface_cli): BitTorrent download

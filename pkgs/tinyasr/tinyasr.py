@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TinyASR (audio.cpp GGUF) transcription helper.
 
-Used by the standalone ember-dictate app and runnable on its own:
+Used by the standalone tinyasr-dictate app and runnable on its own:
 
   tinyasr transcribe <wav> [--language en] [--out FILE]
   tinyasr dictate-live <pcm> <out> <stop-file> [--language en] [--interval 0.6]

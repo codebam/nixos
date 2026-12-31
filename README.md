@@ -163,9 +163,9 @@ the Android Linux Terminal VM (aarch64 Debian).
 │   ├── agents.nix               # Antigravity CLI (agy) config/daemon, XERJ daemon, Hermes provider catalogs
 │   ├── hermes.nix               # Hermes Agent gateway/profiles/plugins/Bot Desktop/sandbox profile
 │   ├── hermes-profiles.nix      # Declarative Hermes specialist profiles
-│   ├── ember-dictate.nix        # Push-to-talk dictation wrapper + ydotool unit
-│   ├── ember-dictate-app.nix    # ember-dictate shell app
-│   ├── ember-dictate-package.nix # Ember STT package wiring
+│   ├── tinyasr-dictate.nix      # Push-to-talk dictation wrapper + ydotool unit
+│   ├── tinyasr-dictate-app.nix  # tinyasr-dictate shell app
+│   ├── tinyasr-dictate-package.nix # TinyASR package wiring
 │   ├── merge-train.nix + merge-train.sh + merge-train-all.sh # Kanban merge train
 │   ├── sweep-targets.nix + sweep-targets.py # Stale cargo target/ sweep
 │   ├── viewport-jobs.nix        # Nightly Viewport fuzz/mutant timers (nixos-server)

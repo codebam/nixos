@@ -1,6 +1,6 @@
 # Local TinyASR CLI (pkgs/tinyasr/tinyasr.py) backed by audio.cpp's
 # audiocpp_cli and the Pirate Face-fetched TinyASR GGUF. Used by the standalone
-# ember-dictate app for batch and live dictation; the Hermes `tinyasr` plugin
+# tinyasr-dictate app for batch and live dictation; the Hermes `tinyasr` plugin
 # talks to audiocpp_cli directly.
 {
   lib,

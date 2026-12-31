@@ -1,5 +1,5 @@
 { pkgs }:
-import ./ember-dictate-app.nix {
+import ./tinyasr-dictate-app.nix {
   inherit pkgs;
   inherit (pkgs) tinyasr;
 }
