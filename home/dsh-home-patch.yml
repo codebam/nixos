@@ -470,6 +470,13 @@
             contextWindow: 1048576
             maxTokens: 65536
             input: [ text, image ]
+# Task-board plugin (installed via `dsh plugin --profile web add
+# @linxin666/dsh-client-ui-task-board`): its parent-card dispatcher defaults to
+# the `liangshen` preset, which dsh 0.4.1 does not ship; use the shipped `ptc`
+# preset instead.
+- id: ui-task-board
+  config:
+    parentDispatchPreset: ptc
 - id: agent-default-model
   config:
     provider: subq
