@@ -326,7 +326,10 @@ Nix implementation replaced by Lix, bringing `nixpkgs-review`, `nix-eval-jobs`,
 - **DeepSeek Harness web UI**: `dsh-web` user service on `nixos-server` and
   `nixos-desktop` (loopback `127.0.0.1:3080`), mounted at `/dsh/` behind
   Tailscale Serve (plain HTTP :80 and HTTPS :443) + loopback nginx; first-visit
-  tokenized URL from `dsh-web-url`
+  tokenized URL from `dsh-web-url`. Providers, default model, and auxiliary
+  model mirror the Hermes model config declaratively via
+  `home/dsh-home-patch.yml` (`$DSH_HOME/cordis.patch.yml`) with API keys
+  from the sops `dsh-env` template.
 - **Search**: SearXNG on 127.0.0.1:8081 (JSON API for agents)
 - **FlareSolverr**: Podman container (loopback) for interstitial solving
 - **Cloudflare tunnel**: desktop tunnel `hermes-telegram` serves only
