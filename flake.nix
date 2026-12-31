@@ -434,6 +434,7 @@
                 users.codebam.imports = [
                   ./server/home.nix
                   ./home/agents.nix
+                  ./home/dsh.nix
                   ./home/hermes.nix
                   ./home/rewrite.nix
                   ./home/gcp-cloud-build.nix

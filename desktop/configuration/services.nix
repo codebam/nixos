@@ -523,6 +523,19 @@ in
                   client_max_body_size 100m;
                 '';
               };
+              # DeepSeek Harness web UI (home/dsh.nix), proxied under /dsh/.
+              # The app emits relative ./ links, so bare /dsh must redirect.
+              "= /dsh".return = "301 /dsh/";
+              "/dsh/" = {
+                proxyPass = "http://127.0.0.1:3080/";
+                proxyWebsockets = true;
+                extraConfig = ''
+                  ${tailnetAllow}
+                  proxy_buffering off;
+                  proxy_cache off;
+                  proxy_read_timeout 3600s;
+                '';
+              };
               # Local Hermes Webapp gateway (home/hermes.nix), served under
               # /hermes/ with webapp.public_url matching this MagicDNS name.
               # X-Forwarded-Prefix is required so the SPA and login URLs mount

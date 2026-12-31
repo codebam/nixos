@@ -26,6 +26,7 @@ _:
     ./home.nix
     ./programs.nix
     ./agents.nix
+    ./dsh.nix
     ./hermes.nix
     ./tinyasr-dictate.nix
     # /rewrite: one prompt-improver across all harnesses

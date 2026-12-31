@@ -43,7 +43,12 @@
         "AF_INET6"
         "AF_NETLINK"
       ];
-      ExecStartPre = "-${lib.getExe' config.services.tailscale.package "tailscale"} serve --https=443 --set-path /dsh/ off";
+      ExecStartPre = [
+        "-${lib.getExe' config.services.tailscale.package "tailscale"} serve --https=443 --set-path /dsh/ off"
+        # Also serve plain HTTP on :80 so the literal http://<host>.<tailnet>.ts.net/dsh
+        # URL works alongside HTTPS; both reach the same loopback nginx.
+        "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --http=80 http://127.0.0.1:80"
+      ];
       ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=443 http://127.0.0.1:80";
     };
   };

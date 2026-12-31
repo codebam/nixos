@@ -79,6 +79,9 @@
           RemainAfterExit = true;
           Restart = "on-failure";
           RestartSec = 5;
+          # Also serve plain HTTP on :80 so http://<host>.<tailnet>.ts.net/dsh
+          # works alongside HTTPS; both reach the same loopback nginx.
+          ExecStartPre = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --http=80 http://127.0.0.1:80";
           ExecStart = "${lib.getExe' config.services.tailscale.package "tailscale"} serve --bg --yes --https=443 http://127.0.0.1:80";
         };
       };
