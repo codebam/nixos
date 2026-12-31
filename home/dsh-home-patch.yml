@@ -479,3 +479,29 @@
     model:
       provider: openrouter
       model: meta/muse-ember-1.1
+# Mirror Hermes delegation routes (home/hermes.nix): the models its quick /
+# workhorse / security / local routes and fallback chain reach, where dsh has a
+# route. `nous`/`openai-codex` (Hermes quick and frontier primaries) are not
+# pi-ai providers, so workhorse (SubQ Savant) is the default here.
+- id: subagent-model-selection-settings
+  config:
+    enabled: true
+    allowParentModel: true
+    allowedModels:
+      - provider: subq
+        model: subq-savant-latest
+      - provider: kimi-coding-plan
+        model: k3.2-flash
+      - provider: qwen-token-plan
+        model: deepseek-v4.1-flash-1214
+      - provider: deepseek-official
+        model: deepseek-flash
+      - provider: openrouter
+        model: deepseek/deepseek-v4.1-flash-1214
+      - provider: nano-gpt
+        model: deepseek/deepseek-v4-flash-latest
+      - provider: llama-cpp
+        model: qwen4-35b-a3b
+    defaultModel:
+      provider: subq
+      model: subq-savant-latest
