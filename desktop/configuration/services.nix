@@ -1049,6 +1049,16 @@ in
           ctx-size = 262144
           parallel = 1
           load-on-startup = false
+          ; NVIDIA's official Cascade-3 sampling: temp 1.0, top-p 0.95,
+          ; top-k/min-p/repeat-penalty off (model card vLLM override and
+          ; eval setup; official GGUF packings use the same values).
+          ; Pinned per-model: the [*] top-k 20 is qwen4 tuning and this
+          ; build's default min-p 0.05 would otherwise apply.
+          temp = 1.0
+          top-p = 0.95
+          top-k = 0
+          min-p = 0.0
+          repeat-penalty = 1.0
         '';
 
         # Export HF_TOKEN from sops before exec'ing llama-server so gated repos
