@@ -120,8 +120,11 @@ pkgs.writeShellApplication {
               # pidfile, so a stop issued immediately after start can never hit
               # SIG_IGN. Raw 16 kHz mono s16le PCM keeps the live transcriber able
               # to read the growing capture without a WAV header to rewrite.
+              # -flush_packets 1: without it ffmpeg buffers the raw PCM in AVIO
+              # until exit, so the live transcriber sees a zero-byte file until
+              # the user stops recording and no partial text is typed.
               ${pkgs.python3}/bin/python3 -c 'import os,signal,sys; signal.signal(signal.SIGINT,signal.SIG_DFL); signal.signal(signal.SIGTERM,signal.SIG_DFL); signal.pthread_sigmask(signal.SIG_UNBLOCK,{signal.SIGINT,signal.SIGTERM}); open(sys.argv[1],"w").write("ready"); os.execv(sys.argv[2],sys.argv[2:])' \
-                "$readyfile" ${pkgs.ffmpeg}/bin/ffmpeg -y -v error -f pulse -i default -ac 1 -ar 16000 -c:a pcm_s16le -f s16le "$pcmfile" </dev/null >>"$logfile" 2>&1 9>&- &
+                "$readyfile" ${pkgs.ffmpeg}/bin/ffmpeg -y -v error -f pulse -i default -ac 1 -ar 16000 -c:a pcm_s16le -f s16le -flush_packets 1 "$pcmfile" </dev/null >>"$logfile" 2>&1 9>&- &
               new_pid=$!
               for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100; do
                 [ -f "$readyfile" ] && break
