@@ -132,8 +132,9 @@ let
   # tool_display.py does the static JS extraction; sitecustomize.py patches the
   # host modules the first time Hermes imports them.
   psychoscriptDisplaySitecustomize = pkgs.writeTextDir "sitecustomize.py" (
-    builtins.replaceStrings [ "@module@" ] [ "${psychoscriptPlugin}/tool_display.py" ]
-      (builtins.readFile ./hermes-display/sitecustomize.py)
+    builtins.replaceStrings [ "@module@" ] [ "${psychoscriptPlugin}/tool_display.py" ] (
+      builtins.readFile ./hermes-display/sitecustomize.py
+    )
   );
   # Local `tinyasr` plugin: local audio.cpp TinyASR GGUF transcription provider
   # with live streaming (replaces the OpenRouter-backed ember-stt provider).
