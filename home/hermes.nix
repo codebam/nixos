@@ -1967,6 +1967,9 @@ in
           coding_instructions = workerPolicy + delegationPolicy + commitTrailerPolicy;
         };
         skills.creation_nudge_interval = 5;
+        # Named delegation routes (quick/workhorse/security/intelligent/
+        # frontier/local) for every specialist that can delegate.
+        delegation = config.services.hermes.settings.delegation;
         curator = {
           consolidate = true;
           interval_hours = 24;
@@ -2054,6 +2057,7 @@ in
           }
         ];
         plugins.enabled = [
+          "advanced-delegation"
           "kanban-assignee-guard"
           "psychoscript"
         ];
@@ -2075,6 +2079,7 @@ in
         sandbox = false;
         envFile = osConfig.sops.templates."hermes-profile-assistant-env".path;
         plugins = [
+          advancedDelegationPlugin
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
@@ -2236,6 +2241,7 @@ in
         sandbox = true;
         sandboxWritablePaths = [ notesDir ];
         plugins = [
+          advancedDelegationPlugin
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
@@ -2310,6 +2316,7 @@ in
         model = "subq-savant-latest";
         sandbox = false;
         plugins = [
+          advancedDelegationPlugin
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
@@ -2363,6 +2370,7 @@ in
         model = "subq-savant-latest";
         sandbox = false;
         plugins = [
+          advancedDelegationPlugin
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
@@ -2417,6 +2425,7 @@ in
         model = "subq-savant-latest";
         sandbox = false;
         plugins = [
+          advancedDelegationPlugin
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
@@ -2533,6 +2542,7 @@ in
         model = "k3.2-flash";
         sandbox = false;
         plugins = [
+          advancedDelegationPlugin
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
@@ -2628,6 +2638,7 @@ in
         sandbox = true;
         sandboxAllowDisplay = true;
         plugins = [
+          advancedDelegationPlugin
           kanbanAssigneeGuardPlugin
           psychoscriptPlugin
         ];
