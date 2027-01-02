@@ -781,6 +781,20 @@ let
         return result
 
     merged = deep_merge(existing, nix)
+
+    # `model` carries the active route only. A stale per-model snapshot written
+    # by the Settings page (`model.context_length` / `model.supports_vision`)
+    # survives the merge and wins over every `custom_providers[].models.<id>`
+    # entry at agent startup, pinning the main model to the previous model's
+    # window (e.g. 1M instead of SubQ Savant's 4M). Drop the snapshot unless
+    # this Nix config declares it.
+    merged_model = merged.get("model")
+    declared_model = nix.get("model") if isinstance(nix.get("model"), dict) else {}
+    if isinstance(merged_model, dict):
+        for key in ("context_length", "supports_vision"):
+            if key not in declared_model:
+                merged_model.pop(key, None)
+
     with open(config_path, "w") as f:
         yaml.dump(merged, f)
   '';
@@ -1148,7 +1162,11 @@ in
       # DeepSeek routes. Delegation routes below intentionally keep their own
       # models.
       model = {
-        base_url = "";
+        # Name the SubQ endpoint here so context-window auto-detection (and the
+        # dashboard's /api/model/info probe) can route-match custom_providers and
+        # pick up the per-model 4M context_length. Do NOT add model.context_length
+        # here: a top-level override wins over the per-model entry at agent startup.
+        base_url = "https://api.subq.ai/v1";
         default = "subq-savant-latest";
         provider = "custom:subq";
       };
