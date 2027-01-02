@@ -119,6 +119,11 @@ rec {
   # home/hermes.nix so every Hermes host gets `hermes-kanban-view` on PATH.
   hermes-kanban-view = pkgs.callPackage ./hermes-kanban-view.nix { };
 
+  # YouTube live chat in the terminal (github:codebam/ytlive, private repo).
+  # Reads any public livestream over InnerTube and sends messages with the
+  # browser's existing YouTube cookies. Installed in home/home.nix.
+  ytlive = pkgs.callPackage ./ytlive.nix { };
+
   # audio.cpp (github:0xShug0/audio.cpp): C++/ggml audio inference runtime,
   # built with only the tinyasr family -- the local GGUF ASR behind
   # the Hermes tinyasr provider and tinyasr-dictate. See pkgs/audio-cpp.nix.

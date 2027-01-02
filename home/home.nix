@@ -246,6 +246,9 @@ in
       # Pirate Face CLI (pkgs/pirateface.nix): `pf` downloads and seeds
       # Hugging Face models over BitTorrent (pirateface.co); replaces openface.
       pirateface
+      # YouTube live chat TUI (pkgs/ytlive.nix): read any public livestream and
+      # send messages with the browser's YouTube sign-in.
+      ytlive
       python3
     ];
 
