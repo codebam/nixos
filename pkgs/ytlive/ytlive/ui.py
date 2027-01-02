@@ -513,7 +513,8 @@ class App:
             self.status_message = ""
             parts = []
             if self.conn_state == "connected":
-                parts.append("connected")
+                backend = getattr(self.session, "backend_name", "")
+                parts.append("connected" + (" [" + backend + "]" if backend else ""))
             elif self.conn_state == "chat ended":
                 parts.append("chat ended")
             elif self.conn_state == "reconnecting":

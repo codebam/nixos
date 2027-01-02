@@ -42,7 +42,7 @@ stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "YouTube live chat in the terminal (read + send via browser session)";
+    description = "YouTube live chat in the terminal (YouTube Data API + InnerTube, read + send)";
     homepage = "https://github.com/codebam/ytlive";
     mainProgram = "ytlive";
     platforms = lib.platforms.unix;

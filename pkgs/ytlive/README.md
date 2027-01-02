@@ -2,19 +2,21 @@
 
 YouTube live chat in your terminal. Connect to any public livestream by its
 watch link, its `@handle/live` URL, or just an `@handle`, read chat live,
-and send messages from the TUI using the YouTube login your browser already has.
+and send messages from the TUI.
 
-No YouTube Data API key, no Google Cloud project, no OAuth consent screen, and
-the read side uses no quota-metered API at all.
+Default backend is the **official YouTube Data API v3** using your Google Cloud
+project: an API key reads chat, and an OAuth 2.0 token (`youtube.force-ssl`)
+sends it. If no API key is configured it falls back to YouTube's public
+InnerTube web API with browser cookies for sending.
 
 ```
- ytlive » The Sun - LIVE: ... | 12:00:01 | 2.7K watching
+ ytlive » The Sun - LIVE: ... 
  @alice: hello from the terminal
  [MOD] @bob: this is a mod message
  ★ @carol [$5.00]: super chat text
  · Welcome to live chat! Remember to guard your privacy.
  > hello world_
- connected | sending as @you (11/200)
+ connected [YouTube Data API] | sending as codebam (11/200)
 ```
 
 ## Usage
@@ -35,6 +37,28 @@ instead of opening the TUI, which is handy for piping or testing:
 ytlive --print @SkyNews
 ```
 
+### Options
+
+```
+usage: ytlive [-h] [--backend {auto,data,innertube}] [--api-key KEY]
+               [--oauth-client FILE] [--login] [--logout] [--poll-interval SECONDS]
+               [--cookies SOURCE] [--top-chat] [--print] [--no-color] [--version] [target]
+
+  --backend {auto,data,innertube}   auto (Data API when an API key is configured, else InnerTube),
+                                     data, or innertube
+  --api-key KEY                    YouTube Data API key (or YTLIVE_API_KEY / YOUTUBE_API_KEY)
+  --oauth-client FILE               Google OAuth client_secret JSON for sending
+  --login                            Sign in with Google OAuth for sending via the YouTube Data API
+  --logout                           Delete the saved OAuth token
+  --poll-interval SECONDS          Minimum seconds between Data API polls (0 = YouTube's
+                                     pollingIntervalMillis); raise it to stretch the daily quota
+  --cookies SOURCE                 InnerTube/browser-cookie source: auto, chrome, chromium, brave,
+                                     edge, firefox, or a Netscape cookies.txt path
+  --top-chat                       Show YouTube's filtered Top chat instead of all messages
+  --print                           Print messages to stdout instead of opening the TUI
+  --no-color                        Disable colors in the TUI
+```
+
 ### Keys in the TUI
 
 | Key | Action |
@@ -45,58 +69,74 @@ ytlive --print @SkyNews
 | Up / Down, PgUp / PgDn | scroll chat history |
 | Home / End | jump to the top / bottom |
 | Esc | jump to the latest messages |
-| Ctrl-R | re-read browser cookies and re-check sign-in |
+| Ctrl-R | re-read credentials and re-check sign-in |
 | Ctrl-L | redraw |
 | Ctrl-C | quit |
 
-### Options
+## YouTube Data API backend (your GCP project)
 
+The Data API backend is selected automatically when an API key is configured
+(`--api-key`, `YTLIVE_API_KEY`, `YOUTUBE_API_KEY`, or `api_key` in
+`~/.config/ytlive/config.json`), or forced with `--backend data`.
+
+What it calls:
+
+| Step | Endpoint | Quota |
+| --- | --- | --- |
+| Resolve `@handle` | `channels.list?part=id&forHandle=@handle` | 1 unit |
+| Find current live stream for a channel | `search.list?part=id&channelId=...&eventType=live&type=video` | 1 call of the separate 100/day `search.list` allowance |
+| Read title/channel/activeLiveChatId | `videos.list?part=snippet,liveStreamingDetails&id=VIDEO_ID` | 1 unit |
+| Poll chat | `liveChat/messages.list?part=snippet,authorDetails&liveChatId=...&pageToken=...` | 5 units |
+| Send a message | `liveChat/messages.insert?part=snippet` (OAuth) | 20 units |
+
+The default GCP quota is 10,000 units per day (resets midnight US/Pacific) plus
+100 `search.list` calls per day. Polling at YouTube's `pollingIntervalMillis`
+(typically ~2s) uses 5 units per poll, so 10,000 units is about 65 minutes of
+continuous reading; pass `--poll-interval 15` to make it last many hours. The
+API key costs 1 unit per connect for a direct video URL.
+
+### Credentials
+
+- **API key (reading):** stored as `api_key` in `~/.config/ytlive/config.json`
+  (mode 0600) or supplied with `--api-key` / `YTLIVE_API_KEY` / `YOUTUBE_API_KEY`.
+- **OAuth (sending):** `ytlive --login` runs Google's installed-app loopback flow
+  with PKCE (state + code verifier, no client-side secret logging) and stores a
+  refreshable token at `~/.config/ytlive/token.json` (mode 0600). The token is
+  refreshed automatically; `ytlive --logout` deletes it. The OAuth client is read
+  from `oauth_client` in `~/.config/ytlive/config.json` or `--oauth-client FILE`
+  (a downloaded `client_secret_*.json` works directly).
+- Scope requested: `https://www.googleapis.com/auth/youtube.force-ssl`.
+
+Config example (`~/.config/ytlive/config.json`):
+
+```json
+{
+  "api_key": "AIza...",
+  "oauth_client": {
+    "client_id": "<project-number>-<hash>.apps.googleusercontent.com",
+    "client_secret": "GOCSPX-..."
+  }
+}
 ```
-usage: ytlive [-h] [--cookies SOURCE] [--top-chat] [--print] [--no-color] [--version] [target]
 
-  --cookies SOURCE   auto (default), chrome, chromium, brave, edge, firefox,
-                       or a path to a Netscape cookies.txt file
-  --top-chat         show YouTube's filtered Top chat instead of all messages
-  --print             print messages to stdout instead of opening the TUI
-  --no-color          disable colors in the TUI
-```
+On this machine the config uses the `spottube` API key from project
+`sean-behan` (YouTube Data API already enabled) and the Desktop OAuth client
+from project `hermes-calendar-510021` (YouTube Data API enabled for it). The
+login token was created with `ytlive --login` for swb1998@gmail.com.
 
-## Reading chat
+## InnerTube fallback backend
 
-Reading works without any account. ytlive fetches the public watch page,
-reads the live-chat continuation token and the page's public InnerTube API key
-out of `ytInitialData`/`ytcfg`, and polls
-`youtubei/v1/live_chat/get_live_chat`. The first response carries working
-feed tokens for Top chat and Live chat, and ytlive switches to the unfiltered
-Live chat feed unless `--top-chat` is given. `@handle/live` and channel URLs
-are resolved from the page's canonical link, so the `@Username/live` form works
-for whichever stream the channel currently has on air (and reports a clear
-"not live right now" error when there is none).
+With no API key configured (or `--backend innertube`), ytlive reads chat from
+the public watch page and YouTube's InnerTube endpoint
+`youtubei/v1/live_chat/get_live_chat`, resolving `@handle/live` via the page's
+canonical link. No account or API key is needed. Sending uses browser cookies:
+Chrome / Chromium / Brave / Edge OSCrypt v10 cookies decrypted with the system
+keyring (`secret-tool` from libsecret) or Firefox cookies, newest profile first
+until one is signed in; `--cookies PATH` accepts a Netscape `cookies.txt`.
+Each signed send uses a fresh `SAPISIDHASH` authorization header.
 
-Because this is InnerTube rather than the Data API, there is no daily 10,000-unit
-quota to burn: polling follows the `timeoutMs` YouTube returns (usually 10s).
-
-## Sending messages
-
-YouTube's own web client signs each send with the browser's session cookies
-(`SAPISIDHASH`). ytlive does the same instead of asking you to create a Google
-Cloud OAuth client:
-
-- It finds Chrome / Chromium / Brave / Edge / Firefox cookies on this machine,
-  decrypts Chromium's OSCrypt v10 values with the key from the system keyring
-  (via `secret-tool` from libsecret), and keeps them in memory only.
-- It tries browser profiles newest-first until one is actually still signed in
-to YouTube.
-- It opens the signed-in `/live_chat?v=VIDEO` page to get YouTube's own send
-parameters (and to notice restrictions such as subscribers-only or members-only
-chat), then POSTs `youtubei/v1/live_chat/send_message` with a fresh
-`SAPISIDHASH` authorization header.
-- If the browser is not signed in, the TUI still reads chat and shows
-`read-only: Sign in to chat.` in the status bar.
-- `--cookies PATH` accepts a Netscape `cookies.txt` export as well (and
-`--cookies chrome|chromium|brave|edge|firefox` limits which browser is read).
-
-No password is ever asked for or stored, and no token is written to disk.
+The first chat response carries feed tokens for Top chat and Live chat; ytlive
+switches to the unfiltered Live chat feed unless `--top-chat` is given.
 
 ## Install on this NixOS machine
 
@@ -108,7 +148,9 @@ ytlive https://www.youtube.com/@username/live
 ```
 
 The Nix wrapper puts `secret-tool` (libsecret) on `PATH` so Chrome cookie
-decryption works. The development checkout lives at `~/Documents/git/ytlive`.
+decryption works in InnerTube mode. The development checkout lives at
+`~/Documents/git/ytlive` and the private upstream is
+https://github.com/codebam/ytlive .
 
 ## Run from the checkout
 
@@ -118,28 +160,29 @@ python3 -m ytlive --print @SkyNews
 ```
 
 Requirements: Python 3.10+ (standard library only). On Linux, `secret-tool`
-(libsecret) is needed to read Chrome/Chromium/Brave/Edge cookies on a keyring;
-Firefox cookies and Netscape cookie files do not need it.
+(libsecret) is needed only for reading Chromium-family cookies in InnerTube
+mode; the Data API backend and Firefox/Netscape cookies do not need it.
 
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -v          # offline unit tests
-YTLIVE_LIVE_TEST=1 python3 -m unittest tests.test_live -v   # live network checks
+python3 -m unittest discover -s tests -v                    # offline unit tests
+YTLIVE_LIVE_TEST=1 python3 -m unittest tests.test_live -v  # live network checks
 ```
 
-The live test connects to a real livestream, verifies reading and continuation,
-checks the signed-in send path with an over-long draft so YouTube rejects it
-(no message is ever posted by the test), and confirms an anonymous send gets
-HTTP 401.
+The live tests cover both backends: real read + continuation against a live
+stream, and the signed-in send path with an over-long draft so YouTube rejects
+it (no message is ever posted by the tests), plus the anonymous 401.
 
 ## How it is put together
 
 | File | Responsibility |
 | --- | --- |
-| `ytlive/cli.py` | argument parsing, `--print` mode, `format_message` |
-| `ytlive/client.py` | target resolution, watch page parsing, polling, send state and sending |
-| `ytlive/youtube.py` | InnerTube HTTP client, SAPISIDHASH headers, chat JSON parsing |
+| `ytlive/cli.py` | argument parsing, `--login` / `--logout`, `--print` mode, `format_message` |
+| `ytlive/client.py` | InnerTube session, target resolution, send state and sending, backend factory |
+| `ytlive/dataapi.py` | YouTube Data API v3 backend (videos/channels/search/liveChat) |
+| `ytlive/oauth.py` | PKCE loopback OAuth flow, token storage/refresh, config/secret resolution |
+| `ytlive/youtube.py` | HTTP client, SAPISIDHASH headers, InnerTube chat JSON parsing |
 | `ytlive/cookies.py` | Chrome/Chromium/Brave/Edge/Firefox/`cookies.txt` cookie loading |
 | `ytlive/aes.py` | minimal pure-Python AES-128-CBC decryption for OSCrypt v10 values |
 | `ytlive/ui.py` | curses TUI, wrapping, scrolling, input editing, background workers |
@@ -147,8 +190,12 @@ HTTP 401.
 ## Limitations
 
 - Live chat only; chat replay on finished streams is not shown.
-- Read-only when YouTube restricts participation or the browser is not signed in.
+- The Data API backend does not know about subscribers-only / members-only
+restrictions until you try to send; YouTube's rejection message is shown.
+- Read-only when YouTube restricts participation or the OAuth/browser login is
+missing.
 - Emoji render as their text shortcut (e.g. `:face_with_tears_of_joy:`) or glyph;
 custom channel emotes are shown as their shortcut when YouTube provides one.
 - No moderation actions (delete/timeout/ban), polls, or Super Chat purchase.
-- YouTube's InnerTube endpoints are undocumented and can change.
+- YouTube's InnerTube endpoints and the Data API quota rules are controlled by
+YouTube and can change.

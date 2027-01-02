@@ -11,10 +11,8 @@ hands out.
 """
 from __future__ import annotations
 
-import base64
 import hashlib
 import json
-import os
 import re
 import time
 import urllib.error
@@ -22,8 +20,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
-from . import __version__
-from .cookies import Cookie, cookie_header, has_youtube_login, youtube_cookies
+from .cookies import Cookie, cookie_header, youtube_cookies
 
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "

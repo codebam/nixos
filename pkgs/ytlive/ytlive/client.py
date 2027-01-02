@@ -8,7 +8,7 @@ import re
 import time
 import urllib.parse
 
-from .cookies import Cookie, candidate_cookie_sources, has_youtube_login, youtube_cookies
+from .cookies import Cookie, candidate_cookie_sources, has_youtube_login
 from .youtube import (
     YOUTUBE_ORIGIN,
     AuthError,
@@ -26,7 +26,6 @@ from .youtube import (
     extract_ytinitialdata,
     extract_ytinitialplayerresponse,
     parse_chat_response,
-    parse_target,
 )
 
 
@@ -280,7 +279,9 @@ def parse_live_chat_input(html: str) -> SendState:
 
 
 class LiveChatSession:
-    """One connected live chat: target resolution, polling state, sending."""
+    """One connected live chat over InnerTube: target resolution, polling state, sending."""
+
+    backend_name = "InnerTube"
 
     def __init__(self, target: Target, http: HttpClient | None = None, prefer_top_chat: bool = False,
                  cookie_source: str = "auto"):
@@ -440,3 +441,29 @@ class LiveChatSession:
         if msg:
             raise SendError(msg)
         return data
+
+
+def create_session(target: Target, prefer_top_chat: bool = False, cookie_source: str = "auto",
+                   backend: str = "auto", api_key: str | None = None, config: dict | None = None,
+                   client_file: str | None = None, poll_interval: float = 0.0):
+    """Pick the YouTube Data API backend when an API key is configured, else InnerTube."""
+    from .oauth import load_config, resolve_api_key
+
+    if backend not in ("auto", "data", "innertube"):
+        raise TargetError("Unknown backend: " + str(backend))
+    cfg = config if config is not None else load_config()
+    key = resolve_api_key(api_key, cfg)
+    if backend == "data" or (backend == "auto" and key):
+        if not key:
+            raise TargetError(
+                "The YouTube Data API backend needs an API key: pass --api-key, set YTLIVE_API_KEY, "
+                "or put \"api_key\" in ~/.config/ytlive/config.json"
+            )
+        from .dataapi import DataApiSession
+
+        return DataApiSession(
+            target, prefer_top_chat=prefer_top_chat, cookie_source=cookie_source, api_key=key,
+            config=cfg, client_file=client_file, poll_interval=poll_interval,
+        )
+    return LiveChatSession(target, prefer_top_chat=prefer_top_chat, cookie_source=cookie_source)
+
