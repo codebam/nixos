@@ -45,6 +45,12 @@ in
           user = "llama-cpp";
           group = "llama-cpp";
         }
+        # Strata model data: downloaded/prepared model packs and saved launch
+        # presets for the rootful podman containers llama-swap starts
+        # (/var/lib/strata/<model-id> mounted as the container's /data, plus
+        # the read-only model views under /var/lib/strata/models). Root-owned
+        # because the containers run as rootful podman.
+        "/var/lib/strata"
         # Pirate Face Smart Seeding node (pirateface-smart-seed): the seeded
         # files live under /var/cache/pirateface and the pf cache/index under
         # /var/lib/pirateface; both must survive the boot-time root wipe.

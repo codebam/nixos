@@ -86,14 +86,14 @@
         };
       };
 
-      # Dedicated tailnet HTTPS endpoint on :8443 for llama-server so Tailscale
+      # Dedicated tailnet HTTPS endpoint on :8443 for llama-swap so Tailscale
       # Grants can expose LLM access to friends without opening :443 (which
       # fronts /dsh/, /lidarr, /prowlarr, and /navidrome).
       tailscale-serve-llama = {
-        description = "Expose desktop llama-server over Tailscale Serve HTTPS on :8443";
+        description = "Expose desktop llama-swap over Tailscale Serve HTTPS on :8443";
         after = [
           "tailscaled.service"
-          "llama-cpp.service"
+          "llama-swap.service"
         ];
         requires = [ "tailscaled.service" ];
         wantedBy = [ "multi-user.target" ];

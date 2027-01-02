@@ -3,7 +3,6 @@
     ../hardware-configuration.nix
     ./sops.nix
     ./boot.nix
-    ./build-tmpfs.nix
     ./cloudflared.nix
     ./environment.nix
     ./flaresolverr.nix

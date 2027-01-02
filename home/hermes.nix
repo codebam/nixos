@@ -326,7 +326,6 @@ let
   cfCli = import ./cf.nix;
   commitTrailer = import ./commit-trailer.nix;
   followThrough = import ./follow-through.nix;
-  buildGuidance = import ./build-guidance.nix;
 
   xerjGuidance = "\n\n" + xerj.guidanceMcpSearchOnly;
   obsidianGuidance = lib.optionalString isDesktop ("\n\n" + obsidianMcp.guidance);
@@ -375,7 +374,7 @@ let
     NEVER run `cargo clean` against the main checkout's target and
     never touch source mtimes to force rebuilds: that nukes the
     artifacts the merge train is waiting on and defeats the cache.
-    ${lib.optionalString isDesktop buildGuidance.guidance}Commit gates: commit with `git commit --no-verify`. Do not run the repo's
+    Commit gates: commit with `git commit --no-verify`. Do not run the repo's
     pre-commit hook, whole-repo formatters, or repo-wide linters.
     Terminal execution: the direct `terminal` tool is disabled; execute shell
     commands through `psychoscript_execute` (discover via `tool_search` /
@@ -1779,9 +1778,7 @@ in
       Environment=CARGO_BUILD_JOBS=${cargoBuildJobs}
       # No global CARGO_TARGET_DIR on purpose: every checkout (the main
       # checkout and each .worktrees/t_*) must build into its own target
-      # directory. Workers on nixos-desktop set a unique
-      # CARGO_TARGET_DIR=/build/targets/<repo>-<unique> per checkout (the
-      # /build tmpfs), while the main checkout's target/ stays on disk.
+      # directory; the main checkout's target/ stays on disk.
       # Cargo hashes a workspace member's path relative to the workspace
       # root, so a shared directory gives every checkout the same artifact
       # name and mtime freshness then links another tree's rlib into this
@@ -2538,9 +2535,7 @@ in
           - Run only narrow gates that cover your change (`cargo test -p <crate> <module>`,
             `node tests/<suite>.test.js <module>`). Never whole-suite sweeps, never `cargo clean`
             against the main target, never touch source mtimes. Each checkout builds into its
-            own target directory; on nixos-desktop use a unique
-            `CARGO_TARGET_DIR=/build/targets/<repo>-<unique>` and `TMPDIR=/build/tmp` (the
-            `/build` tmpfs), and still never point `CARGO_TARGET_DIR` at the main checkout or
+            own target directory; still never point `CARGO_TARGET_DIR` at the main checkout or
             another worktree.
           - Commit with `git commit --no-verify`, one coherent commit per card, with the
             Assisted-by trailer required by your instructions.

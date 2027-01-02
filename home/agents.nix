@@ -940,7 +940,7 @@ let
   #     simply errors if selected.
   piModels = {
     providers = {
-      # llama-server router (desktop/configuration/services.nix); the endpoint
+      # llama-swap model router (desktop/configuration/services.nix); the endpoint
       # comes from llamaBaseUrl (loopback on the desktop, tailnet elsewhere).
       # Qwen4 accepts reasoning_effort in {off, low, high, xhigh}.
       llama-cpp = {
@@ -985,6 +985,27 @@ let
               high = "high";
               xhigh = "xhigh";
               max = "xhigh";
+            };
+          }
+          {
+            _launch = true;
+            contextWindow = 114688; # 128k ctx less 16k output headroom
+            id = "mistral-5-nano";
+            input = [
+              "text"
+              "image"
+            ];
+            maxTokens = 32768;
+            name = "Mistral 5 Nano 95B-A7B (GSQ-RCO-IQ3_XXS, 128k)";
+            reasoning = true;
+            thinkingLevelMap = {
+              off = "off";
+              minimal = "low";
+              low = "low";
+              medium = "high";
+              high = "high";
+              xhigh = "max";
+              max = "max";
             };
           }
         ];
@@ -1293,7 +1314,6 @@ let
   # dsh, pi, opencode and qwen global instruction files, so the default --
   # verify, commit atomically, push, deploy after CI -- cannot drift per harness.
   followThrough = import ./follow-through.nix;
-  buildGuidance = import ./build-guidance.nix;
 
   # ripwire's use-when blurb, copied verbatim from the packaged binary's own
   # `ripwire wrap opencode` output (v0.6.10): the CLI-first protocol both
@@ -1558,7 +1578,7 @@ let
     };
 
     llama-cpp = {
-      name = "llama.cpp (Local)";
+      name = "Local LLMs (Strata)";
       api = llamaBaseUrl;
       key_env = "LLAMA_API_KEY";
       transport = "chat_completions";
@@ -1687,7 +1707,6 @@ in
         ${followThrough.guidance}
 
         ${commitTrailer.guidance}
-        ${lib.optionalString isDesktop buildGuidance.guidance}
       '';
     };
   };

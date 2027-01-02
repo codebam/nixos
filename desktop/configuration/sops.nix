@@ -30,7 +30,8 @@ in
         group = "llama-cpp";
         mode = "0400";
       };
-      # Bearer key enforced by llama-server (--api-key-file) so exposing
+      # Bearer key enforced by llama-swap (apiKeys) and each upstream engine
+      # (Strata API_KEY_FILE / llama-server --api-key-file) so exposing
       # 127.0.0.1:8080 through cloudflared requires auth; mounted separately
       # for llama-cpp and codebam so both stay 0400 without group sharing.
       llama-cpp-api-key = {

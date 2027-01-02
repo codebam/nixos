@@ -45,12 +45,6 @@ broader file is dropped before a more specific one when the budget is hit.
   strip host credentials. Do not describe the default Hermes profile,
   `scout`/`steward`/`fixer`, or `agy` as sandboxed. (OpenCode is no longer
   installed in this flake; dsh is installed on nixos-desktop and nixos-server.)
-- **On nixos-desktop, build scratch is the `/build` tmpfs** (50% of RAM,
-  `noswap`, wiped at reboot; other hosts have no `/build`). Give each
-  checkout/worktree its own `CARGO_TARGET_DIR=/build/targets/<repo>-<unique>`
-  and set `TMPDIR=/build/tmp`; leave the main checkout's `target/` on disk
-  (too large for the tmpfs, and the merge train builds there). Nix's
-  `build-dir` is `/build/nix`.
 - **Treat agent-modified repo content as untrusted host input.** Do not run
   `nix develop`, `nix build`, git hooks, or an autoloaded `.envrc` on a tree an
   agent changed until the diff is reviewed.

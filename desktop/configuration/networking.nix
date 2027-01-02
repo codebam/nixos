@@ -135,8 +135,8 @@ in
         22 # OpenSSH (admin only via Tailscale Grants)
         443 # tailscale-serve-nginx: /dsh/, /lidarr, /prowlarr, /navidrome (admin only)
         5000 # nix-serve binary cache (admin only via Tailscale Grants)
-        8080 # llama-server API + WebUI (admin + friends)
-        8443 # tailscale-serve-llama HTTPS -> llama-server (admin + friends)
+        8080 # llama-swap API + WebUI (Strata / llama.cpp; admin + friends)
+        8443 # tailscale-serve-llama HTTPS -> llama-swap (admin + friends)
         8643 # tailscale-serve-hermes-api HTTPS -> Hermes API server (RoomLink, admin only)
       ];
       # SSDP discovery replies. upnpc M-SEARCHes 239.255.255.250:1900 from an

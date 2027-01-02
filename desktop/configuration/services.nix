@@ -293,21 +293,110 @@ in
     ];
 
     services = {
-      llama-cpp.serviceConfig = {
-        DynamicUser = lib.mkForce false;
-        PrivateUsers = lib.mkForce false;
-        User = "llama-cpp";
-        Group = "llama-cpp";
-        CacheDirectory = lib.mkForce "llama-server";
-        StateDirectory = lib.mkForce "llama-server";
-        WorkingDirectory = lib.mkForce "/var/lib/llama-server";
-        Environment = lib.mkForce [
-          "LLAMA_CACHE=/var/cache/llama-server"
-          "XDG_CACHE_HOME=/var/lib/llama-server/.cache"
-        ];
-        MemoryDenyWriteExecute = lib.mkForce false;
-      };
-
+      # Local model router on 0.0.0.0:8080 (llama-swap). It keeps one model
+      # loaded at a time and swaps on demand, replacing llama-server's router
+      # mode. Clients still talk OpenAPI to :8080 with the llama-cpp-api-key
+      # bearer token (enforced here and again by each upstream engine).
+      #
+      # qwen4-35b-a3b and mistral-5-nano run on Strata inside a rootful
+      # podman container (AMD HIP/ROCm engine packages are bundled in the
+      # image). Strata has no Nemotron-Cascade-3 engine, so that model stays
+      # on llama.cpp, started and stopped by llama-swap under the same port.
+      llama-swap =
+        let
+          # Existing Unsloth Qwen4-35B-A3B UD-IQ4_XS weights. This is exactly
+          # the revision Strata pins (qwen4_family.GGUF_REVISION
+          # e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda: shard 1, shard 2 and
+          # mmproj-BF16 hashes match), so Strata uses the files in place and
+          # writes only its own prepared pack under the container's /data.
+          qwen4ModelDir = "/var/lib/strata/models/qwen4-35b-a3b";
+          qwen4DataDir = "/var/lib/strata/qwen4-35b-a3b";
+          # Strata's own data folder for Mistral 5 Nano (it holds the downloaded
+          # GSQ-RCO-IQ3_XXS weights, prepared pack and draft layer).
+          mistralDataDir = "/var/lib/strata/mistral-5-nano";
+          # bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF Q4_K_S: NVIDIA
+          # NemotronH hybrid (Mamba + MoE + attention, 52 layers, 128 experts
+          # with 6 active, 1M native ctx), text-only, no mmproj and no MTP head.
+          # Q4_K_S is 22.45 GB; Q4_K_M (24.73 GB) alone filled 23.75 GiB of the
+          # 24 GiB VRAM at 32k ctx, leaving no room for context.
+          nemotronGgufDir = "/var/cache/llama-server/hf-hub/models--bartowski--Nemotron-Labs-Cascade-3-30B-A3B-GGUF/snapshots/c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5";
+          # Pinned by digest: v0.2.49, the linux-x86_64 hip-rx7900 (gfx1100 /
+          # gfx1101 / gfx1102, RX 7000) engine packages for Qwen4 and NemoChonk.
+          strataImage = "ghcr.io/niko1221/strata:0.2.49-rocm-gfx110x@sha256:6ead47c47a574543d4dd82ff9be23707ef5e9d4bf58308c2b94f4372d81eac8b";
+          podman = lib.getExe' config.virtualisation.podman.package "podman";
+          apiKeyFile = config.sops.secrets.llama-cpp-api-key.path;
+          # Shared container flags: the GPU device nodes, rootful podman's render
+          # group (needed to open /dev/dri/renderD128), the sops bearer key
+          # mounted read-only for the container's API_KEY_FILE, and the port
+          # llama-swap assigned to this model. The image's entrypoint runs
+          # `strata launch --no-tui --access lan --port 8080`; the model
+          # arguments come from the environment below.
+          strataRun =
+            extraArgs:
+            "${podman} run --rm --replace --name \${MODEL_ID} --device /dev/kfd --device /dev/dri --group-add video --group-add ${toString config.users.groups.render.gid} -p 127.0.0.1:\${PORT}:8080 --ulimit memlock=-1:-1 --shm-size=2g --stop-timeout 120 -v ${apiKeyFile}:${apiKeyFile}:ro -e API_KEY_FILE=${apiKeyFile} ${extraArgs} ${strataImage}";
+          # Export HF_TOKEN from sops before exec'ing llama-server so gated repos
+          # authenticate regardless of whether the secret stores `hf_...` or
+          # `HF_TOKEN=hf_...`.
+          llamaServerWithHfToken = pkgs.writeShellApplication {
+            name = "llama-server";
+            text = ''
+              token_file=${lib.escapeShellArg config.sops.secrets.hf-token.path}
+              if [ -r "$token_file" ]; then
+                raw="$(tr -d '\r\n' < "$token_file")"
+                raw="''${raw#HF_TOKEN=}"
+                raw="''${raw#\"}"
+                raw="''${raw%\"}"
+                export HF_TOKEN="$raw"
+              fi
+              exec ${lib.getExe' pkgs.llama-cpp-vulkan "llama-server"} "$@"
+            '';
+          };
+          llamaSwapConfig = pkgs.writeText "llama-swap.yaml" ''
+            healthCheckTimeout: 900
+            logLevel: info
+            globalTTL: 1800
+            unloadTimeout: 130
+            apiKeys:
+              - "''${env.LLAMA_API_KEY}"
+            models:
+              qwen4-35b-a3b:
+                cmd: ${strataRun "-v ${qwen4ModelDir}:/models:ro -v /var/cache/llama-server/hf-hub:/var/cache/llama-server/hf-hub:ro -v ${qwen4DataDir}:/data -e FAMILY=qwen4-35b-a3b -e MODEL=UD-IQ4_XS -e MODEL_PATH=/models -e CONTEXT=262144 -e VISION=on -e PRESET=qwen4-35b-a3b"}
+                cmdStop: ${podman} stop -t 120 ''${MODEL_ID}
+              mistral-5-nano:
+                cmd: ${strataRun "-v ${mistralDataDir}:/data -e FAMILY=nemochonk -e MODEL=GSQ-RCO-IQ3_XXS -e CONTEXT=131072 -e VISION=on -e PRESET=mistral-5-nano"}
+                cmdStop: ${podman} stop -t 120 ''${MODEL_ID}
+              nemotron-cascade-3-30b-a3b:
+                cmd: ${llamaServerWithHfToken}/bin/llama-server --host 127.0.0.1 --port ''${PORT} --jinja --log-colors off --no-mmproj-offload --alias nemotron-cascade-3-30b-a3b --model ${nemotronGgufDir}/Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_S.gguf --ctx-size 262144 --parallel 1 --ubatch-size 1024 --lazy-mode auto --flash-attn on --cache-type-k q4_0 --cache-type-v q4_0 --n-gpu-layers 999 --temp 1.0 --top-p 0.95 --top-k 0 --min-p 0.0 --repeat-penalty 1.0
+                unloadTimeout: 30
+          '';
+          llamaSwapWithKey = pkgs.writeShellApplication {
+            name = "llama-swap";
+            runtimeInputs = [ pkgs.coreutils ];
+            text = ''
+              key_file=${lib.escapeShellArg apiKeyFile}
+              raw="$(tr -d '\r\n' < "$key_file")"
+              export LLAMA_API_KEY="$raw"
+              exec ${lib.getExe pkgs.llama-swap} --listen 0.0.0.0:8080 --config ${llamaSwapConfig}
+            '';
+          };
+        in
+        {
+          description = "llama-swap model router (Strata AMD HIP + llama.cpp) on 0.0.0.0:8080";
+          after = [
+            "network.target"
+            "podman.socket"
+          ];
+          wants = [ "podman.socket" ];
+          wantedBy = [ "multi-user.target" ];
+          environment.HOME = "/root";
+          serviceConfig = {
+            ExecStart = lib.getExe llamaSwapWithKey;
+            Restart = "on-failure";
+            RestartSec = "5s";
+            LimitMEMLOCK = "infinity";
+            TimeoutStopSec = "180s";
+          };
+        };
       # Pirate Face Smart Seeding node: pledges a disk budget and keeps the
       # model files the swarm needs most (ranked by scarcity and demand)
       # downloaded and seeded from its own directory, re-planning about every
@@ -1001,113 +1090,6 @@ in
     hardware.openrgb = {
       enable = true;
     };
-    # Local llama-server (Vulkan/RADV) in router mode serving the most popular
-    # Qwen4-35B-A3B GGUF (unsloth/Qwen4-35B-A3B-GGUF) on 0.0.0.0:8080 with
-    # `models-max = 1` (auto-swapping in VRAM on demand, 30m idle sleep), at
-    # UD-IQ4_XS: the quant Unsloth recommends for a 24 GiB GPU like the 7900
-    # XTX. Shard 1 holds the 35B core weights (~20.5 GB) and shard 2 the 20B-
-    # param engram (~11.5 GB); `lazy-mode = auto` (engram tensors > 4 GiB)
-    # reads its rows from disk on demand and `override-tensor =
-    # per_layer_token_embd=CPU` pins the engram to CPU memory, so it never
-    # takes VRAM. The MTP head is built into every Qwen4 GGUF, so `spec-type =
-    # draft-mtp` drafts with it (`spec-draft-n-max = 2` is the model card recommendation),
-    # and `ubatch-size = 1024` speeds up tool-result prefill. Model files
-    # fetched with `pf download` live in the shared HF cache (HF_HUB_CACHE) in
-    # the standard blobs/snapshots layout.
-    llama-cpp =
-      let
-        # unsloth/Qwen4-35B-A3B-GGUF UD-IQ4_XS: the most popular Qwen4-35B-A3B
-        # GGUF repo at the quant Unsloth recommends for 24 GiB GPUs. Fetched
-        # with `pf download` into the shared HF cache (HF_HUB_CACHE); the
-        # snapshot is the standard blobs/snapshots layout.
-        qwen4GgufDir = "/var/cache/llama-server/hf-hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda";
-        # bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF Q4_K_S: NVIDIA
-        # NemotronH hybrid (Mamba + MoE + attention, 52 layers, 128 experts
-        # with 6 active, 1M native ctx), text-only, no mmproj and no MTP head.
-        # Q4_K_S is 22.45 GB; Q4_K_M (24.73 GB) alone filled 23.75 GiB of the
-        # 24 GiB VRAM at 32k ctx, leaving no room for context.
-        nemotronGgufDir = "/var/cache/llama-server/hf-hub/models--bartowski--Nemotron-Labs-Cascade-3-30B-A3B-GGUF/snapshots/c7f1d2f6a84bee199e8f31f2d7ae92b308beb1f5";
-        llamaPresets = pkgs.writeText "llama-models.ini" ''
-          version = 1
-
-          [*]
-          dedup-cache-models = true
-          ctx-size = 262144
-          parallel = 1
-          ubatch-size = 1024
-          lazy-mode = auto
-          flash-attn = on
-          cache-type-k = q4_0
-          cache-type-v = q4_0
-          n-gpu-layers = 999
-          no-mmproj-offload = true
-          sleep-idle-seconds = 1800
-          temp = 1.0
-          top-p = 0.95
-          top-k = 20
-          jinja = true
-
-          [qwen4-35b-a3b]
-          model = ${qwen4GgufDir}/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
-          mmproj = ${qwen4GgufDir}/mmproj-BF16.gguf
-          ctx-size = 262144
-          parallel = 1
-          override-tensor = per_layer_token_embd=CPU
-          spec-type = draft-mtp
-          spec-draft-n-max = 2
-          load-on-startup = false
-
-          [nemotron-cascade-3-30b-a3b]
-          model = ${nemotronGgufDir}/Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_S.gguf
-          ctx-size = 262144
-          parallel = 1
-          load-on-startup = false
-          ; NVIDIA's official Cascade-3 sampling: temp 1.0, top-p 0.95,
-          ; top-k/min-p/repeat-penalty off (model card vLLM override and
-          ; eval setup; official GGUF packings use the same values).
-          ; Pinned per-model: the [*] top-k 20 is qwen4 tuning and this
-          ; build's default min-p 0.05 would otherwise apply.
-          temp = 1.0
-          top-p = 0.95
-          top-k = 0
-          min-p = 0.0
-          repeat-penalty = 1.0
-        '';
-
-        # Export HF_TOKEN from sops before exec'ing llama-server so gated repos
-        # authenticate regardless of whether the secret stores `hf_...` or
-        # `HF_TOKEN=hf_...`.
-        llamaServerWithHfToken = pkgs.writeShellApplication {
-          name = "llama-server";
-          text = ''
-            token_file=${lib.escapeShellArg config.sops.secrets.hf-token.path}
-            if [ -r "$token_file" ]; then
-              raw="$(tr -d '\r\n' < "$token_file")"
-              raw="''${raw#HF_TOKEN=}"
-              raw="''${raw#\"}"
-              raw="''${raw%\"}"
-              export HF_TOKEN="$raw"
-            fi
-            exec ${lib.getExe' pkgs.llama-cpp-vulkan "llama-server"} "$@"
-          '';
-        };
-      in
-      {
-        enable = true;
-        openFirewall = false;
-        package = llamaServerWithHfToken;
-        settings = {
-          # Bind 0.0.0.0 with openFirewall = false so loopback (agents +
-          # cloudflared) and tailscale0 (explicit allowlist in networking.nix)
-          # can reach 8080 while LAN/WAN stay blocked. Requests still require
-          # the SOPS bearer token enforced by api-key-file.
-          host = "0.0.0.0";
-          port = 8080;
-          api-key-file = config.sops.secrets.llama-cpp-api-key.path;
-          models-preset = toString llamaPresets;
-          models-max = 1;
-        };
-      };
   };
 
   # Static user with pinned UID/GID so preservation owns the GGUF cache with a
