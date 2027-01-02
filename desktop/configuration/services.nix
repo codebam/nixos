@@ -325,6 +325,11 @@ in
           strataImage = "ghcr.io/niko1221/strata:0.2.49-rocm-gfx110x@sha256:6ead47c47a574543d4dd82ff9be23707ef5e9d4bf58308c2b94f4372d81eac8b";
           podman = lib.getExe' config.virtualisation.podman.package "podman";
           apiKeyFile = config.sops.secrets.llama-cpp-api-key.path;
+          # Keep 3 GiB of VRAM free for the desktop (Strata's own
+          # DESKTOP_RESERVE_MIB for AMD Linux desktops): without it the engine
+          # plans ~23.3 of 24 GiB and, once the compositor and apps use VRAM
+          # too, amdgpu's KFD allocation loops in the kernel and can take the
+          # Wayland compositor down with it.
           # Shared container flags: the GPU device nodes, rootful podman's render
           # group (needed to open /dev/dri/renderD128), the sops bearer key
           # mounted read-only for the container's API_KEY_FILE, and the port
@@ -360,10 +365,10 @@ in
               - "''${env.LLAMA_API_KEY}"
             models:
               qwen4-35b-a3b:
-                cmd: ${strataRun "-v ${qwen4ModelDir}:/models:ro -v /var/cache/llama-server/hf-hub:/var/cache/llama-server/hf-hub:ro -v ${qwen4DataDir}:/data -e FAMILY=qwen4-35b-a3b -e MODEL=UD-IQ4_XS -e MODEL_PATH=/models -e CONTEXT=262144 -e VISION=on -e PRESET=qwen4-35b-a3b"}
+                cmd: ${strataRun "-v ${qwen4ModelDir}:/models:ro -v /var/cache/llama-server/hf-hub:/var/cache/llama-server/hf-hub:ro -v ${qwen4DataDir}:/data -e FAMILY=qwen4-35b-a3b -e MODEL=UD-IQ4_XS -e MODEL_PATH=/models -e CONTEXT=262144 -e VISION=on -e PRESET=qwen4-35b-a3b -e STRATA_SET=vram-reserve-mib=3072"}
                 cmdStop: ${podman} stop -t 120 ''${MODEL_ID}
               mistral-5-nano:
-                cmd: ${strataRun "-v ${mistralDataDir}:/data -e FAMILY=nemochonk -e MODEL=GSQ-RCO-IQ3_XXS -e CONTEXT=131072 -e VISION=on -e PRESET=mistral-5-nano"}
+                cmd: ${strataRun "-v ${mistralDataDir}:/data -e FAMILY=nemochonk -e MODEL=GSQ-RCO-IQ3_XXS -e CONTEXT=131072 -e VISION=on -e PRESET=mistral-5-nano -e STRATA_SET=vram-reserve-mib=3072"}
                 cmdStop: ${podman} stop -t 120 ''${MODEL_ID}
               nemotron-cascade-3-30b-a3b:
                 cmd: ${llamaServerWithHfToken}/bin/llama-server --host 127.0.0.1 --port ''${PORT} --jinja --log-colors off --no-mmproj-offload --alias nemotron-cascade-3-30b-a3b --model ${nemotronGgufDir}/Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_S.gguf --ctx-size 262144 --parallel 1 --ubatch-size 1024 --lazy-mode auto --flash-attn on --cache-type-k q4_0 --cache-type-v q4_0 --n-gpu-layers 999 --temp 1.0 --top-p 0.95 --top-k 0 --min-p 0.0 --repeat-penalty 1.0
